@@ -19,8 +19,8 @@ A **Game** that extends a base **Game**, with its own **Owner** and **Rulebook**
 _Avoid_: Add-on, DLC, module
 
 **Rule**:
-A single findable, citable unit within a **Rulebook**.
-_Avoid_: Section, clause
+The smallest citable unit of a **Rulebook**: the text under one heading (or one glossary entry, reference table, FAQ answer or errata note), named by its heading path and page(s).
+_Avoid_: Section, clause, chunk
 
 **Question**:
 Something a player asks about a **Game**; its answer cites the **Rules** it rests on.
