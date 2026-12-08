@@ -1,0 +1,39 @@
+/* PROTOTYPE, throwaway. Phone-width Thread screen. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #e9e6df; color: #1d1b18; }
+.phone { max-width: 430px; margin: 0 auto; min-height: 100vh; background: #faf8f4; display: flex; flex-direction: column; padding-bottom: 120px; }
+header { padding: 14px 16px 10px; border-bottom: 1px solid #e2ddd3; position: sticky; top: 0; background: #faf8f4; z-index: 10; }
+.game { font-weight: 700; font-size: 18px; }
+.sub { font-size: 12px; color: #8a8378; }
+main { flex: 1; padding: 12px 12px 0; }
+.empty p { color: #6b655b; margin: 4px 4px 12px; }
+.chip { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; border: 1px solid #ddd6c9; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; }
+.chip .kind { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #9b5c2e; margin-right: 6px; }
+.turn { margin-bottom: 20px; }
+.q { margin-left: 15%; background: #2f4a3a; color: #fff; padding: 10px 12px; border-radius: 14px 14px 4px 14px; }
+.a { margin-top: 8px; background: #fff; border: 1px solid #e2ddd3; border-radius: 14px 14px 14px 4px; padding: 10px 12px; }
+.a p { margin: 4px 0 8px; }
+.not-covered { color: #8a3b2a; font-style: italic; }
+.meta { font-size: 11px; color: #9a9387; }
+.thinking { color: #6b655b; padding: 8px 0; }
+.err { color: #a12; white-space: pre-wrap; }
+.cites { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cite { font-size: 12px; background: #f1ece2; border-radius: 8px; padding: 2px 8px; cursor: help; }
+.sketch { position: relative; height: 380px; border: 1px solid #e2ddd3; border-radius: 10px; overflow: hidden; }
+.nosketch { font-size: 12px; color: #9a9387; }
+.debug { margin-top: 8px; font-size: 11px; color: #8a8378; }
+.warn { color: #9b5c2e; }
+.debug-actions { display: flex; gap: 8px; margin-top: 4px; }
+.debug button { font-size: 11px; }
+pre { max-height: 260px; overflow: auto; background: #f4f1ea; padding: 8px; border-radius: 6px; }
+.composer { position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); width: min(430px, 100%); display: flex; gap: 8px; padding: 8px 12px; background: #faf8f4; border-top: 1px solid #e2ddd3; }
+.composer input { flex: 1; padding: 10px 12px; border-radius: 20px; border: 1px solid #d6cfc1; font: inherit; }
+.composer button { padding: 0 16px; border-radius: 20px; border: 0; background: #2f4a3a; color: #fff; font: inherit; }
+.switcher { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; background: #1d1b18; color: #fff; padding: 6px 10px; border-radius: 999px; font-size: 12px; z-index: 20; white-space: nowrap; }
+.switcher span { color: #f0b36b; font-weight: 700; }
+.switcher button { background: #3a3631; color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.switcher button.on { background: #f0b36b; color: #1d1b18; }
+.switcher select { font-size: 12px; }
+.intent { font-size: 12px; color: #6b655b; background: #f6f2ea; border-radius: 8px; padding: 4px 8px; margin-bottom: 8px; }
+.sketch .expand { position: absolute; top: 6px; right: 6px; z-index: 400; font-size: 11px; border: 1px solid #ddd6c9; background: #fff; border-radius: 6px; padding: 2px 8px; }
+.sketch.big { position: fixed; inset: 0; height: auto; z-index: 100; border-radius: 0; background: #fff; }
