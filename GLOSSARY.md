@@ -39,13 +39,13 @@ A guided path for learning a **Game**.
 _Avoid_: Walkthrough, guide
 
 **Sketch**:
-A diagram that illustrates one or more **Rules**.
-_Avoid_: Illustration, drawing
+A picture drawn into an answer in a **Thread** when the conversation calls for one (a flowchart, a scene of the table, the parts of a component, or a comparison), illustrating the **Rules** that answer cites.
+_Avoid_: Illustration, diagram, chart
 
 ### The group
 
 **Member**:
-One of the friends in the group, identified by name alone.
+One of the friends in the group, identified by name alone; **present** on a **Game Night** once they have picked their name (or someone has marked them present).
 _Avoid_: User, account, player profile
 
 **Game Night**:
@@ -60,6 +60,14 @@ _Avoid_: Admin, server owner
 The **Games** the group has, held in common, and only those; a **Game** can be in the Library with or without a **Rulebook**.
 _Avoid_: Collection, shelf, catalogue
 
+**Pick**:
+The group deciding which **Game** to play next on a **Game Night**: present **Members** nominate candidates, then a **Wheel** or a **Vote** chooses one.
+_Avoid_: Selection, choice, poll
+
 **Vote**:
-The **Members**' ranking of candidate **Games** to decide what to play on a **Game Night**.
-_Avoid_: Poll, pick
+The ranked way to run a **Pick**: each present **Member** ranks their top three candidates.
+_Avoid_: Poll, ballot
+
+**Wheel**:
+The random way to run a **Pick**: one spin, every candidate equally likely.
+_Avoid_: Spinner, roulette, draw
