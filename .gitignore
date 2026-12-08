@@ -1,0 +1,11 @@
+# Agent skills (installed locally, not part of the repo)
+.claude/skills/
+skills-lock.json
+.impeccable/
+
+# Local Claude Code state
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS
+.DS_Store
