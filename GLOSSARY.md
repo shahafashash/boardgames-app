@@ -15,8 +15,12 @@ The source text of a **Game**'s rules, supplied by the group as one or more docu
 _Avoid_: Manual, rules PDF
 
 **Expansion**:
-A **Game** that extends a base **Game**, with its own **Owner** and **Rulebook**; it can change what the base supports (player count, co-op or competitive).
+A **Game** that extends a base **Game** in the **Library**, with its own **Rulebook**; it can change what the base supports, such as its player count, or add **Modes**.
 _Avoid_: Add-on, DLC, module
+
+**Mode**:
+A way a **Game** can be played: competitive, co-op or solo; a **Game** can have several.
+_Avoid_: Play style, game type
 
 **Rule**:
 The smallest citable unit of a **Rulebook**: the text under one heading, or one numbered clause where the **Rulebook** numbers them (or one glossary entry, reference table, FAQ answer or errata note), named by its heading path or clause number and page(s).
@@ -53,12 +57,8 @@ The **Member** whose home every **Game Night** happens at, and who starts the ap
 _Avoid_: Admin, server owner
 
 **Library**:
-The **Games** the group owns, and only those; a **Game** can be in the Library with or without a **Rulebook**.
+The **Games** the group has, held in common, and only those; a **Game** can be in the Library with or without a **Rulebook**.
 _Avoid_: Collection, shelf, catalogue
-
-**Owner**:
-A **Member** with a copy of a **Game** in the **Library** on their shelf; a **Game** can have several.
-_Avoid_: Holder
 
 **Vote**:
 The **Members**' ranking of candidate **Games** to decide what to play on a **Game Night**.
