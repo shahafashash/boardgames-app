@@ -44,6 +44,10 @@ _Avoid_: User, account, player profile
 One evening of play; a **Member** who has picked their name stays known for the rest of it.
 _Avoid_: Session, event, meetup
 
+**Host**:
+The **Member** whose home every **Game Night** happens at, and who starts the app for it.
+_Avoid_: Admin, server owner
+
 **Library**:
 The **Games** the group owns, and only those; a **Game** can be in the Library with or without a **Rulebook**.
 _Avoid_: Collection, shelf, catalogue
