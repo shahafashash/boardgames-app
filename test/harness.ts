@@ -2,13 +2,15 @@
 //
 // Every route handler under src/app/api is discovered automatically, so new
 // routes need no registration here. Each test app gets fresh SQLite storage
-// in a temporary directory and an adjustable clock. A `phone()` is one
-// browser: it keeps its own cookies, like a Member's phone does.
+// in a temporary directory, an adjustable clock and scripted randomness. A
+// `phone()` is one browser: it keeps its own cookies, like a Member's phone
+// does, and can `listen()` to the live-update channel.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createLive } from "@/server/live";
 import { openStorage } from "@/server/storage";
 import { setRuntime } from "@/server/runtime";
 
@@ -55,6 +57,9 @@ export class Phone {
   post<T = any>(path: string, body?: unknown) {
     return this.request<T>("POST", path, body);
   }
+  put<T = any>(path: string, body?: unknown) {
+    return this.request<T>("PUT", path, body);
+  }
   patch<T = any>(path: string, body?: unknown) {
     return this.request<T>("PATCH", path, body);
   }
@@ -70,11 +75,31 @@ export class Phone {
 
   /** JSON responses come back parsed; anything else (e.g. page images) as raw bytes. */
   async request<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+    const response = await this.send(method, path, body);
+    const type = response.headers.get("content-type") ?? "";
+    if (type && !type.includes("json")) {
+      return { status: response.status, body: Buffer.from(await response.arrayBuffer()) as T, type };
+    }
+    const text = await response.text();
+    return { status: response.status, body: (text ? JSON.parse(text) : undefined) as T };
+  }
+
+  /**
+   * Open the live-update stream (server-sent events), as a phone's
+   * EventSource does. Read pushes in order with `next()`; `close()` hangs up.
+   */
+  async listen(path = "/api/live"): Promise<Feed> {
+    const response = await this.send("GET", path);
+    if (!response.ok || !response.body) throw new Error(`Could not listen to ${path} (${response.status})`);
+    return new Feed(response.body);
+  }
+
+  private async send(method: string, path: string, body?: unknown): Promise<Response> {
     const url = new URL(path, "http://game-night.test");
     const route = matchRoute(url.pathname);
-    if (!route) return { status: 404, body: undefined as T };
+    if (!route) return new Response(null, { status: 404 });
     const handler = (await route.load())[method];
-    if (!handler) return { status: 405, body: undefined as T };
+    if (!handler) return new Response(null, { status: 405 });
 
     const headers = new Headers();
     const isForm = body instanceof FormData;
@@ -90,12 +115,7 @@ export class Phone {
 
     const response = await handler(request, { params: Promise.resolve(route.params) });
     this.keepCookies(response);
-    const type = response.headers.get("content-type") ?? "";
-    if (type && !type.includes("json")) {
-      return { status: response.status, body: Buffer.from(await response.arrayBuffer()) as T, type } as ApiResponse<T>;
-    }
-    const text = await response.text();
-    return { status: response.status, body: (text ? JSON.parse(text) : undefined) as T };
+    return response;
   }
 
   private keepCookies(response: Response) {
@@ -111,11 +131,57 @@ export class Phone {
   }
 }
 
+export type LiveEvent = { event: string; data: any };
+
+/** One phone's open live-update stream: the server's pushes, in order. */
+export class Feed {
+  private reader: ReadableStreamDefaultReader<Uint8Array>;
+  private decoder = new TextDecoder();
+  private buffer = "";
+  private queued: LiveEvent[] = [];
+
+  constructor(body: ReadableStream<Uint8Array>) {
+    this.reader = body.getReader();
+  }
+
+  /**
+   * The next push of this event type (skipping pushes of other types), or of
+   * any type; fails if the stream ends first.
+   */
+  async next(event?: string): Promise<any> {
+    for (;;) {
+      const i = this.queued.findIndex((e) => event === undefined || e.event === event);
+      if (i >= 0) return this.queued.splice(0, i + 1)[i].data;
+      const { value, done } = await this.reader.read();
+      if (done) throw new Error(`The live stream ended before ${event ?? "a push"} arrived`);
+      this.buffer += this.decoder.decode(value, { stream: true });
+      let end;
+      while ((end = this.buffer.indexOf("\n\n")) >= 0) {
+        const block = this.buffer.slice(0, end);
+        this.buffer = this.buffer.slice(end + 2);
+        const data = /^data: (.*)$/m.exec(block)?.[1];
+        if (data === undefined) continue; // comment line, e.g. a keep-alive ping
+        this.queued.push({ event: /^event: (.*)$/m.exec(block)?.[1] ?? "message", data: JSON.parse(data) });
+      }
+    }
+  }
+
+  /** Hang up, as a phone does when its screen closes. */
+  close(): Promise<void> {
+    return this.reader.cancel();
+  }
+}
+
 export type TestApp = {
   /** A new browser with no cookies. */
   phone(): Phone;
   /** Move the server's clock, e.g. to the next evening. */
   setTime(time: Date | string): void;
+  /**
+   * Script the server's randomness: its next draws return these numbers
+   * (each in [0, 1)), in order. Once they run out, draws return 0.
+   */
+  setRandom(...draws: number[]): void;
   /** Stop and start the server on the same storage, as the Host might mid-evening. */
   restart(): void;
   close(): void;
@@ -125,10 +191,13 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
   const dir = mkdtempSync(join(tmpdir(), "game-night-test-"));
   const file = join(dir, "test.sqlite");
   let now = new Date(options.now ?? "2026-12-10T20:00:00");
+  let draws: number[] = [];
   const start = () =>
     setRuntime({
       storage: openStorage(file),
       now: () => now,
+      random: () => draws.shift() ?? 0,
+      live: createLive(),
       files: join(dir, "files"),
       // Docling faked at its process boundary: same arguments and outputs, fixture JSON in.
       docling: [process.execPath, fileURLToPath(new URL("./fake-docling.mjs", import.meta.url))],
@@ -140,6 +209,9 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
     restart: start,
     setTime(time) {
       now = new Date(time);
+    },
+    setRandom(...next) {
+      draws = next;
     },
     close() {
       setRuntime(undefined);

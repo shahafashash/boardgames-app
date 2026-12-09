@@ -85,7 +85,7 @@ function Tonight({ me, members, act }: { me: Member; members: Member[]; act: Act
         <button onClick={act(() => call("DELETE", "/api/me"))}>Not you?</button>
       </p>
       <p>
-        <Link href="/library">Library</Link>
+        <Link href="/library">Library</Link> · <Link href="/pick">Pick a Game</Link>
       </p>
       <h2>Members</h2>
       <ul>

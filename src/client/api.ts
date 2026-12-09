@@ -57,6 +57,41 @@ export type Expansion = {
   display: Display;
 };
 
+/** Subscribe to a live-update event (server-sent events from /api/live). Returns an unsubscribe. */
+export function onLive<T>(event: string, handler: (data: T) => void): () => void {
+  const source = new EventSource("/api/live");
+  source.addEventListener(event, (e) => handler(JSON.parse((e as MessageEvent).data)));
+  return () => source.close();
+}
+
+export type Filters = {
+  players: number;
+  time: number | null;
+  complexity: { min: number; max: number } | null;
+  modes: Mode[];
+};
+
+export type Candidate = {
+  game: { id: number; name: string };
+  /** The Expansions the filters need ("with Homeland"). */
+  expansions: { id: number; name: string }[];
+  display: Display;
+  notSet: ("players" | "playTime" | "complexity" | "modes")[];
+};
+
+export type Pick = {
+  phase: "filtering" | "nominating" | "running" | "winner";
+  starter: { id: number; name: string } | null;
+  filters: Filters;
+  candidates: Candidate[];
+  loosen: { filter: keyof Filters; removed: number } | null;
+  nominations: (Candidate & { by: { id: number; name: string } | null })[];
+  way: "wheel" | "vote" | null;
+  running: { candidates: Candidate[]; suggested: boolean } | null;
+  wheel: { landing: number } | null;
+  winner: (Candidate & { link: string }) | null;
+};
+
 export type Removal = {
   game: Game;
   goesWith: {
