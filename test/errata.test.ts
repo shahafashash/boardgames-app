@@ -1,0 +1,326 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { heading, listItem, rulebookPdf, text, unreadablePdf, words } from "./docling";
+import { createTestApp, type Phone, type TestApp } from "./harness";
+import { ruleChangesSince } from "@/server/rulebooks";
+
+let app: TestApp;
+let dana: Phone;
+let gameId: number;
+beforeEach(async () => {
+  app = createTestApp({ now: "2026-12-10T20:00:00" });
+  dana = app.phone();
+  await dana.post("/api/me", { name: "Dana" });
+  gameId = (await dana.post("/api/games", { name: "Spire Climb", minPlayers: 1, maxPlayers: 4 })).body.game.id;
+});
+afterEach(() => app.close());
+
+/** Wait for Docling to finish and return the Rulebook as phones see it. */
+async function imported(phone: Phone = dana, path = `/api/games/${gameId}/rulebook`) {
+  for (let i = 0; i < 200; i++) {
+    const { body } = await phone.get(path);
+    if (body.rulebook?.status !== "importing") return body.rulebook;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("import never finished");
+}
+
+const spireRules = () =>
+  rulebookPdf("Spire Rules", [
+    [heading("Setup"), text(`Deal five cards to each player. ${words(25)}`)],
+    [heading("Combat"), text(`Fight the enemy. ${words(25)}`)],
+  ]);
+
+/** The Spire Rules, imported and accepted. */
+async function acceptedRulebook() {
+  await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [spireRules()]);
+  await imported();
+  return (await dana.post(`/api/games/${gameId}/rulebook/accept`)).body.rulebook;
+}
+
+/** Add a document to the Game's Rulebook and wait for the re-import. */
+async function addAndImport(pdf: ReturnType<typeof rulebookPdf>) {
+  expect((await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [pdf])).status).toBe(202);
+  return imported();
+}
+
+describe("adding documents to a Rulebook", () => {
+  it("a Member adds a document to an accepted Rulebook; its Rules join, the others keep their identity", async () => {
+    const before = await acceptedRulebook();
+
+    const added = await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [
+      rulebookPdf("Spire FAQ", [[heading("Rewards"), text(`Skipping a reward is allowed. ${words(25)}`)]]),
+    ]);
+
+    expect(added.status).toBe(202);
+    expect(added.body.rulebook.status).toBe("importing");
+    const after = await imported();
+    expect(after.documents.map((d: any) => d.name)).toEqual(["Spire Rules.pdf", "Spire FAQ.pdf"]);
+    expect(after.rules.map((r: any) => [r.id, r.citation])).toEqual([
+      [before.rules[0].id, "Setup, p. 1 (Spire Rules)"],
+      [before.rules[1].id, "Combat, p. 2 (Spire Rules)"],
+      [expect.any(Number), "Rewards, p. 1 (Spire FAQ)"],
+    ]);
+  });
+});
+
+describe("errata", () => {
+  it("an errata document's notes link automatically to the Rules they correct, which show their errata", async () => {
+    await acceptedRulebook();
+
+    await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [
+      rulebookPdf("Spire Errata", [[heading("Errata"), listItem("Setup (p. 1): Deal six cards to each player, not five.")]]),
+    ]);
+    await imported();
+
+    const rules = (await app.phone().get(`/api/games/${gameId}/rules`)).body.rules;
+    const setup = rules.find((r: any) => r.label === "Setup");
+    const errata = rules.find((r: any) => r.kind === "errata");
+    expect(errata).toMatchObject({
+      label: "Errata › Setup (p. 1)",
+      text: "Setup (p. 1): Deal six cards to each player, not five.",
+      corrects: { id: setup.id, label: "Setup", citation: "Setup, p. 1 (Spire Rules)" },
+    });
+    expect(setup.errata).toEqual([
+      { id: errata.id, label: errata.label, citation: errata.citation, text: "Setup (p. 1): Deal six cards to each player, not five." },
+    ]);
+    expect(rules.find((r: any) => r.label === "Combat").errata).toEqual([]);
+  });
+
+  it("an errata note under a heading corrects the Rule with that heading, however short the note", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(rulebookPdf("Spire Corrections", [[heading("Combat"), text("Enemies act twice.")]]));
+
+    const rules = (await dana.get(`/api/games/${gameId}/rules`)).body.rules;
+    expect(rules.find((r: any) => r.kind === "errata")).toMatchObject({ label: "Combat", corrects: { label: "Combat" } });
+  });
+
+  it("an errata section of another document, e.g. a FAQ, has one Rule per note", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(
+      rulebookPdf("Spire FAQ", [
+        [
+          heading("Rewards"),
+          text(`Skipping a reward is allowed. ${words(25)}`),
+          heading("Errata"),
+          text("These correct the first printing."),
+          text("Setup: Deal six cards."),
+          text("Page 2 - Fight two enemies."),
+        ],
+      ]),
+    );
+
+    const rules = (await dana.get(`/api/games/${gameId}/rules`)).body.rules;
+    expect(rules.slice(2).map((r: any) => [r.label, r.kind, r.corrects?.label ?? null])).toEqual([
+      ["Rewards", "section", null],
+      ["Errata", "section", null],
+      ["Errata › Setup", "errata", "Setup"],
+      ["Errata › Page 2", "errata", "Combat"],
+    ]);
+  });
+
+  it("a note that could correct several Rules equally well is linked to none", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Setup"), text(`Deal five cards. ${words(25)}`), heading("Boss Setup"), text(`Place the boss. ${words(25)}`)],
+      ]),
+    ]);
+    await imported();
+
+    await addAndImport(rulebookPdf("Spire Errata", [[text("Page 1: Deal six cards.")]]));
+
+    const errata = (await imported()).rules.find((r: any) => r.kind === "errata");
+    expect(errata).toMatchObject({ label: "Page 1", corrects: null });
+  });
+
+  it("errata win over Rules of the same Rulebook only", async () => {
+    const expansionId = (await dana.post(`/api/games/${gameId}/expansions`, { name: "Downfall" })).body.expansion.id;
+    await acceptedRulebook();
+    await dana.upload(`/api/expansions/${expansionId}/rulebook`, "documents", [
+      rulebookPdf("Downfall Rules", [[heading("Bosses"), text(`Play the bosses in reverse. ${words(25)}`)]]),
+    ]);
+    await imported(dana, `/api/expansions/${expansionId}/rulebook`);
+
+    const added = await dana.upload(`/api/expansions/${expansionId}/rulebook/documents`, "documents", [
+      rulebookPdf("Downfall Errata", [[text("Bosses: Play them in order. Setup: Deal four cards.")]]),
+    ]);
+
+    expect(added.status).toBe(202);
+    const rules = (await imported(dana, `/api/expansions/${expansionId}/rulebook`)).rules;
+    expect(rules.find((r: any) => r.kind === "errata").corrects.label).toBe("Bosses");
+    expect((await imported()).rules.every((r: any) => r.errata.length === 0)).toBe(true);
+  });
+});
+
+describe("replacing a document", () => {
+  const firstPrinting = () =>
+    rulebookPdf("Spire Rules", [
+      [heading("Setup"), text(`Deal five cards to each player. ${words(25)}`)],
+      [heading("Combat"), text(`Fight the enemy. ${words(25)}`)],
+      [heading("Shop"), text(`Buy cards with gold. ${words(25)}`)],
+    ]);
+  const secondPrinting = () =>
+    rulebookPdf("Spire Rules 2nd printing", [
+      [heading("Rewards"), text(`Take one reward. ${words(25)}`)],
+      [heading("Setup"), text(`Deal five cards to each player. ${words(25)}`)],
+      [heading("Combat"), text(`Fight every enemy at once. ${words(25)}`)],
+    ]);
+
+  it("unchanged Rules keep their identity, changed Rules keep it with their new text, lost Rules go", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [firstPrinting()]);
+    await imported();
+    const before = (await dana.post(`/api/games/${gameId}/rulebook/accept`)).body.rulebook;
+    const [setup, combat, shop] = before.rules;
+
+    const replaced = await dana.upload(`/api/rulebook-documents/${before.documents[0].id}`, "documents", [secondPrinting()], "PUT");
+
+    expect(replaced.status).toBe(202);
+    const after = await imported();
+    expect(after.documents.map((d: any) => d.name)).toEqual(["Spire Rules 2nd printing.pdf"]);
+    expect(after.rules.map((r: any) => [r.id, r.citation, r.text])).toEqual([
+      [expect.any(Number), "Rewards, p. 1", `Take one reward. ${words(25)}`],
+      [setup.id, "Setup, p. 2", `Deal five cards to each player. ${words(25)}`],
+      [combat.id, "Combat, p. 3", `Fight every enemy at once. ${words(25)}`],
+    ]);
+    expect(after.rules[0].id).not.toBe(shop.id);
+    expect((await dana.get(after.rules[1].pages[0].image)).body.toString()).toBe("PNG Spire Rules 2nd printing page 2");
+  });
+
+  it("a heading fixed in review stays fixed when its Rule is unchanged", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [firstPrinting()]);
+    const [setup] = (await imported()).rules;
+    await dana.patch(`/api/rules/${setup.id}`, { path: ["Getting Ready"] });
+    const document = (await imported()).documents[0];
+
+    await dana.upload(`/api/rulebook-documents/${document.id}`, "documents", [secondPrinting()], "PUT");
+
+    expect((await imported()).rules.find((r: any) => r.id === setup.id).label).toBe("Getting Ready");
+  });
+
+  it("only an imported document of a settled Rulebook can be replaced, with one PDF, by a Member", async () => {
+    const before = await acceptedRulebook();
+    const document = before.documents[0].id;
+
+    expect((await dana.upload(`/api/rulebook-documents/999`, "documents", [secondPrinting()], "PUT")).status).toBe(404);
+    expect((await dana.upload(`/api/rulebook-documents/${document}`, "documents", [secondPrinting(), firstPrinting()], "PUT")).status).toBe(400);
+    expect((await app.phone().upload(`/api/rulebook-documents/${document}`, "documents", [secondPrinting()], "PUT")).status).toBe(401);
+    await dana.upload(`/api/rulebook-documents/${document}`, "documents", [secondPrinting()], "PUT");
+    expect((await dana.upload(`/api/rulebook-documents/${document}`, "documents", [secondPrinting()], "PUT")).status).toBe(409);
+    await imported();
+    expect((await dana.upload(`/api/rulebook-documents/${document}`, "documents", [secondPrinting()], "PUT")).status).toBe(404);
+  });
+});
+
+// Threads (#33) mark answers "may be out of date" from this record; it has no route of its own.
+describe("which Rules changed or went", () => {
+  it("a replaced document's changed and lost Rules are recorded with the time of the re-import", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Setup"), text(`Deal five cards to each player. ${words(25)}`)],
+        [heading("Combat"), text(`Fight the enemy. ${words(25)}`)],
+        [heading("Shop"), text(`Buy cards with gold. ${words(25)}`)],
+      ]),
+    ]);
+    const before = await imported();
+    const ids = before.rules.map((r: any) => r.id);
+    const [setup, combat, shop] = ids;
+    app.setTime("2026-12-10T21:00:00");
+
+    await dana.upload(
+      `/api/rulebook-documents/${before.documents[0].id}`,
+      "documents",
+      [
+        rulebookPdf("Spire Rules", [
+          [heading("Setup"), text(`Deal five cards to each player. ${words(25)}`)],
+          [heading("Combat"), text(`Fight every enemy at once. ${words(25)}`)],
+        ]),
+      ],
+      "PUT",
+    );
+    await imported();
+
+    const at = new Date("2026-12-10T21:00:00").toISOString();
+    expect(ruleChangesSince(ids, new Date("2026-12-10T20:30:00"))).toEqual([
+      { rule: combat, change: "changed", at },
+      { rule: shop, change: "removed", at },
+    ]);
+    expect(ruleChangesSince([setup], new Date("2026-12-10T20:30:00"))).toEqual([]);
+    expect(ruleChangesSince(ids, new Date("2026-12-10T21:00:00"))).toEqual([]);
+  });
+
+  it("a Rule changes when errata come to correct it, change, or go", async () => {
+    const [setup, combat] = (await acceptedRulebook()).rules.map((r: any) => r.id);
+    const since = (time: string) => ruleChangesSince([setup, combat], new Date(time)).map((c) => [c.rule, c.change]);
+
+    app.setTime("2026-12-10T21:00:00");
+    const errataDocument = (await addAndImport(rulebookPdf("Spire Errata", [[text("Setup: Deal six cards.")]]))).documents[1].id;
+    expect(since("2026-12-10T20:30:00")).toEqual([[setup, "changed"]]);
+
+    app.setTime("2026-12-10T22:00:00");
+    await dana.upload(`/api/rulebook-documents/${errataDocument}`, "documents", [rulebookPdf("Spire Errata", [[text("Setup: Deal seven cards.")]])], "PUT");
+    await imported();
+    expect(since("2026-12-10T21:30:00")).toEqual([[setup, "changed"]]);
+
+    app.setTime("2026-12-10T23:00:00");
+    const second = (await imported()).documents[1].id;
+    await dana.upload(`/api/rulebook-documents/${second}`, "documents", [rulebookPdf("Spire Errata", [[text("Combat: Fight twice.")]])], "PUT");
+    await imported();
+    expect(since("2026-12-10T22:30:00")).toEqual([
+      [setup, "changed"],
+      [combat, "changed"],
+    ]);
+  });
+
+  it("edits in a later outline review are recorded too", async () => {
+    const before = await acceptedRulebook();
+    const [setup, combat] = before.rules.map((r: any) => r.id);
+    await addAndImport(rulebookPdf("Spire FAQ", [[heading("Rewards"), text(`Skipping a reward is allowed. ${words(25)}`)]]));
+    app.setTime("2026-12-10T21:00:00");
+
+    await dana.post(`/api/rules/${combat}/merge`);
+
+    expect(ruleChangesSince([setup, combat], new Date("2026-12-10T20:30:00")).map((c) => [c.rule, c.change])).toEqual([
+      [setup, "changed"],
+      [combat, "removed"],
+    ]);
+  });
+});
+
+describe("re-importing", () => {
+  it("rules features stay on while added documents import, and the new outline goes back to review", async () => {
+    await acceptedRulebook();
+
+    const added = await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [
+      rulebookPdf("Spire FAQ", [[heading("Rewards"), text(`Skipping a reward is allowed. ${words(25)}`)]]),
+    ]);
+
+    expect(added.body.rulebook).toMatchObject({ status: "importing", rulesFeatures: true });
+    expect((await dana.get(`/api/games/${gameId}/rules`)).status).toBe(200);
+    expect((await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [spireRules()])).status).toBe(409);
+    const after = await imported();
+    expect(after).toMatchObject({ status: "review", rulesFeatures: true });
+    expect((await dana.get(`/api/games/${gameId}/rules`)).body.rules).toHaveLength(3);
+    expect((await dana.delete(`/api/rules/${after.rules[2].id}`)).status).toBe(200);
+    expect((await dana.post(`/api/games/${gameId}/rulebook/accept`)).body.rulebook.status).toBe("accepted");
+  });
+
+  it("a document Docling cannot read leaves the Rulebook as it was, saying why", async () => {
+    const before = await acceptedRulebook();
+
+    await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [unreadablePdf("Spire FAQ", "scrambled")]);
+
+    const after = await imported();
+    expect(after).toMatchObject({ status: "accepted", rulesFeatures: true, problem: expect.stringContaining("Spire FAQ.pdf") });
+    expect(after.documents).toEqual(before.documents);
+    expect(after.rules.map((r: any) => r.id)).toEqual(before.rules.map((r: any) => r.id));
+  });
+
+  it("documents are added only to a Rulebook that has been imported, by a Member", async () => {
+    expect((await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [spireRules()])).status).toBe(404);
+    await acceptedRulebook();
+    const stranger = app.phone();
+    expect((await stranger.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [spireRules()])).status).toBe(401);
+    expect((await dana.upload(`/api/games/${gameId}/rulebook/documents`, "documents", [])).status).toBe(400);
+  });
+});

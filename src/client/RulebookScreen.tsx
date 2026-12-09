@@ -49,6 +49,16 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
       await upload(`${api}/rulebook`, "documents", [...(input.files ?? [])]);
     });
 
+  const addDocuments = (form: HTMLFormElement) =>
+    act(async () => {
+      const input = form.elements.namedItem("documents") as HTMLInputElement;
+      await upload(`${api}/rulebook/documents`, "documents", [...(input.files ?? [])]);
+    });
+  const replace = (documentId: number, input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    if (file) void act(() => upload(`/api/rulebook-documents/${documentId}`, "documents", [file], "PUT"));
+  };
+
   const rename = (rule: Rule) => {
     const typed = window.prompt("Heading path (separate headings with ›)", rule.path.join(" › "));
     if (typed !== null) void act(() => call("PATCH", `/api/rules/${rule.id}`, { path: typed.split("›") }));
@@ -86,6 +96,32 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
 
       {rulebook?.status === "importing" && <p>Importing {rulebook.documents.map((d) => d.name).join(", ")}… this takes a minute or two per PDF.</p>}
 
+      {(rulebook?.status === "review" || rulebook?.status === "accepted") && (
+        <section>
+          <h2>Documents</h2>
+          {rulebook.problem && <p role="alert">The last import failed: {rulebook.problem}</p>}
+          <ul>
+            {rulebook.documents.map((d) => (
+              <li key={d.id}>
+                {d.name}{" "}
+                <label>
+                  Replace with: <input type="file" accept="application/pdf,.pdf" onChange={(e) => replace(d.id, e.currentTarget)} />
+                </label>
+              </li>
+            ))}
+          </ul>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addDocuments(e.currentTarget);
+            }}
+          >
+            <input type="file" name="documents" accept="application/pdf,.pdf" multiple required />{" "}
+            <button type="submit">Add documents (e.g. errata, FAQ)</button>
+          </form>
+        </section>
+      )}
+
       {rulebook?.status === "review" && (
         <>
           <p>Check the outline: fix heading paths, merge, split or delete Rules. Then accept it to turn on the rules features.</p>
@@ -103,7 +139,14 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
                 <summary>
                   {rule.citation}
                   {rule.kind !== "section" && ` (${rule.kind})`}
+                  {rule.errata.length > 0 && " (corrected by errata)"}
                 </summary>
+                {rule.errata.map((e) => (
+                  <p key={e.id} style={{ whiteSpace: "pre-wrap" }}>
+                    <strong>Errata ({e.citation}), wins over the text below:</strong> {e.text}
+                  </p>
+                ))}
+                {rule.kind === "errata" && <p>{rule.corrects ? `Corrects ${rule.corrects.citation}` : "The Rule it corrects was not found."}</p>}
                 {rule.paragraphs.map((p, i) => (
                   <p key={i} style={{ whiteSpace: "pre-wrap", fontStyle: p.example ? "italic" : undefined }}>
                     {rulebook.status === "review" && <small>[{i + 1}] </small>}
