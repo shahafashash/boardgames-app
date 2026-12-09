@@ -105,7 +105,16 @@ export const migrations: string[] = [
   );
   CREATE INDEX rule_by_rulebook ON rule (rulebook_id, position);
   `,
-  // 6: numbered clauses: a Rule's clause number, and links between Rules.
+  // 6: each Member's ranking in the open Pick's Vote, secret until it closes. Gone with the Pick.
+  `
+  CREATE TABLE ranking (
+    pick_id   INTEGER NOT NULL REFERENCES pick(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+    games     TEXT NOT NULL, -- JSON: game ids, first choice first (3/2/1 points)
+    PRIMARY KEY (pick_id, member_id)
+  );
+  `,
+  // 7: numbered clauses: a Rule's clause number, and links between Rules.
   `
   -- e.g. '9.2.9'; NULL for Rules of Rulebooks (or pages) without clause numbers.
   ALTER TABLE rule ADD COLUMN clause TEXT;

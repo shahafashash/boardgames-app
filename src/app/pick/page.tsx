@@ -1,12 +1,12 @@
 "use client";
 
-// A Pick: filters, live nominations, the Wheel, the winner. Every phone shows
+// A Pick: filters, live nominations, the Wheel or the Vote, the winner. Every phone shows
 // the same Pick, kept up to date over the live-update channel.
 // Plain, functional screen: the phone design is still open (At-the-table UI).
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { call, MODES, onLive, type Candidate, type Filters, type Member, type Mode, type Pick } from "@/client/api";
+import { call, MODES, onLive, type Candidate, type Filters, type Member, type Mode, type Pick, type Ref } from "@/client/api";
 
 export default function PickScreen() {
   const [me, setMe] = useState<Member | null | undefined>(undefined);
@@ -50,7 +50,7 @@ export default function PickScreen() {
       {pick && (pick.phase === "filtering" || pick.phase === "nominating") && (
         <Choosing pick={pick} isStarter={isStarter} act={act} />
       )}
-      {pick?.phase === "running" && <p>The {pick.way} is running…</p>}
+      {pick?.phase === "running" && pick.way === "vote" && <Voting pick={pick} isStarter={isStarter} act={act} />}
       {pick?.phase === "winner" && <Winner pick={pick} act={act} />}
     </main>
   );
@@ -110,10 +110,87 @@ function Choosing({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; ac
       {isStarter && pick.phase === "nominating" && (
         <p>
           <button onClick={act(() => call("POST", "/api/pick/start", { way: "wheel" }))}>Start: spin the Wheel</button>{" "}
-          <button disabled>Start a Vote (coming soon)</button>
+          <StartVote act={act} />
         </p>
       )}
       {!isStarter && pick.phase === "filtering" && <p>Waiting for {pick.starter?.name} to set the filters…</p>}
+    </>
+  );
+}
+
+function StartVote({ act }: { act: Act }) {
+  const [minutes, setMinutes] = useState("");
+  return (
+    <>
+      <button onClick={act(() => call("POST", "/api/pick/start", { way: "vote", timer: minutes ? Math.round(Number(minutes) * 60) : null }))}>
+        Start a Vote
+      </button>{" "}
+      <label>
+        timer (min, optional){" "}
+        <input type="number" min={0.1} step="any" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+      </label>
+    </>
+  );
+}
+
+const nameList = (refs: Ref[]) => refs.map((r) => r.name).join(", ");
+
+function Voting({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; act: Act }) {
+  const vote = pick.vote!;
+  const candidates = pick.running?.candidates ?? [];
+  const needed = Math.min(3, candidates.length);
+  const [ranking, setRanking] = useState<number[]>([]);
+  const [mine, setMine] = useState<Ref[] | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    call<{ ranking: Ref[] | null }>("GET", "/api/pick/vote").then((r) => setMine(r.ranking), () => {});
+  }, []);
+  useEffect(() => {
+    if (!vote.timer) return;
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [vote.timer]);
+
+  const toggle = (id: number) =>
+    setRanking(ranking.includes(id) ? ranking.filter((x) => x !== id) : ranking.length < needed ? [...ranking, id] : ranking);
+  const send = act(async () => {
+    const r = await call<{ pick: Pick; ranking: Ref[] | null }>("PUT", "/api/pick/vote", { games: ranking });
+    setMine(r.ranking);
+    setRanking([]);
+    return r;
+  });
+  const left = vote.timer ? Math.max(0, Math.ceil((Date.parse(vote.timer.endsAt) - now) / 1000)) : null;
+
+  return (
+    <>
+      <h2>Vote{pick.running?.suggested ? " (candidates suggested by the app)" : ""}</h2>
+      <p>
+        Tap your top {needed}, first choice first ({[3, 2, 1].slice(0, needed).join("/")} points).
+      </p>
+      <ul>
+        {candidates.map((c) => {
+          const place = ranking.indexOf(c.game.id);
+          return (
+            <li key={c.game.id}>
+              <button onClick={() => toggle(c.game.id)}>{place >= 0 ? `#${place + 1}` : "rank"}</button> {c.game.name}
+              {withExpansions(c)}
+            </li>
+          );
+        })}
+      </ul>
+      <button disabled={ranking.length !== needed} onClick={send}>
+        {mine ? "Change my vote" : "Vote"}
+      </button>
+      {mine && <p>Your vote: {nameList(mine)}.</p>}
+      <p>Voted: {vote.voted.length ? nameList(vote.voted) : "nobody yet"}.</p>
+      {vote.waitingFor.length > 0 && <p>Waiting for: {nameList(vote.waitingFor)}.</p>}
+      {left !== null && (
+        <p>
+          Closes in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}.
+        </p>
+      )}
+      {isStarter && <button onClick={act(() => call("POST", "/api/pick/vote/close"))}>Close the Vote now</button>}
     </>
   );
 }
@@ -191,6 +268,34 @@ function Winner({ pick, act }: { pick: Pick; act: Act }) {
               </li>
             ))}
           </ol>
+        </>
+      )}
+      {pick.way === "vote" && pick.vote?.table && (
+        <>
+          <h2>Points</h2>
+          <table>
+            <tbody>
+              {pick.vote.table.map((row) => (
+                <tr key={row.game.id}>
+                  <td>{row.game.name}</td>
+                  <td>{row.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pick.vote.draw && (
+            <p>
+              Tie between {nameList(pick.vote.draw.between)}: the draw chose {pick.vote.draw.drawn.name}.
+            </p>
+          )}
+          <p>Voted: {pick.vote.voted.length ? nameList(pick.vote.voted) : "nobody"}.</p>
+          <ul>
+            {pick.vote.rankings?.map((r) => (
+              <li key={r.member.id}>
+                {r.member.name}: {nameList(r.games)}
+              </li>
+            ))}
+          </ul>
         </>
       )}
       <h2>

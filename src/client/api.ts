@@ -90,6 +90,19 @@ export type Pick = {
   running: { candidates: Candidate[]; suggested: boolean } | null;
   wheel: { landing: number } | null;
   winner: (Candidate & { link: string }) | null;
+  vote: Vote | null;
+};
+
+export type Ref = { id: number; name: string };
+
+/** Who has voted shows live; the table, draw and rankings only once the Vote closes. */
+export type Vote = {
+  voted: Ref[];
+  waitingFor: Ref[];
+  timer: { endsAt: string } | null;
+  table: { game: Ref; expansions: Ref[]; points: number }[] | null;
+  draw: { between: Ref[]; drawn: Ref } | null;
+  rankings: { member: Ref; games: Ref[] }[] | null;
 };
 
 export type Removal = {
