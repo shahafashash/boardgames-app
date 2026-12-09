@@ -135,4 +135,18 @@ export const migrations: string[] = [
   );
   CREATE INDEX rule_change_by_rule ON rule_change (rule_id, at);
   `,
+  // 8: numbered clauses: a Rule's clause number, and links between Rules.
+  `
+  -- e.g. '9.2.9'; NULL for Rules of Rulebooks (or pages) without clause numbers.
+  ALTER TABLE rule ADD COLUMN clause TEXT;
+  -- kind 'reference': the Rule's text cites the target's clause number ("see 4.3.5.II").
+  -- kind 'exception': the Rule (a faction or character Rule) changes the general target Rule.
+  CREATE TABLE rule_link (
+    rule_id   INTEGER NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
+    target_id INTEGER NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
+    kind      TEXT NOT NULL CHECK (kind IN ('reference', 'exception')),
+    PRIMARY KEY (rule_id, target_id, kind)
+  );
+  CREATE INDEX rule_link_by_target ON rule_link (target_id);
+  `,
 ];

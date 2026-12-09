@@ -17,7 +17,7 @@ import type { Paragraph, RuleDraft, RuleKind } from "./rules";
  */
 
 export type StoredKind = RuleKind | "errata";
-export type Draft = { path: string[]; kind: StoredKind; paragraphs: Paragraph[] };
+export type Draft = { path: string[]; kind: StoredKind; paragraphs: Paragraph[]; clause?: string };
 
 const ERRATA = /\berrat(a|um)\b|\bcorrections?\b/i;
 

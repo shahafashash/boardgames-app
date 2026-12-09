@@ -1,4 +1,5 @@
 import "server-only";
+import { clauseRules } from "./clauses";
 import type { Item } from "./docling";
 
 /**
@@ -7,21 +8,22 @@ import type { Item } from "./docling";
  *
  * The pipeline is: sections (one per heading) → clean-up (excluded sections,
  * folding short headings, example sections) → units within each section → Rules.
- * Rulebooks that number their clauses (#27) get their own splitter over the same
- * Items; errata (#28) link Rules across documents after this step.
+ * Rulebooks that number their clauses get their own splitter over the same Items
+ * (clauses.ts); errata (#28) link Rules across documents after this step.
  */
 
 export type Paragraph = { text: string; page: number; example?: boolean };
-export type RuleKind = "section" | "table" | "entry" | "faq";
-export type RuleDraft = { path: string[]; kind: RuleKind; paragraphs: Paragraph[] };
+export type RuleKind = "section" | "clause" | "table" | "entry" | "faq";
+/** `clause`: the clause or numbered heading number ("9.2.9", "9.2") in a numbered Rulebook. */
+export type RuleDraft = { path: string[]; kind: RuleKind; paragraphs: Paragraph[]; clause?: string };
 
 /** A heading with about this many words of its own or fewer folds into the next label. */
 const FOLD_WORDS = 20;
 
 /** Headings whose section illustrates the Rule before it rather than being a Rule. */
-const EXAMPLE_HEADING = /\bexamples?\b|designer'?s'? notes?|\bsidebar\b/i;
+export const EXAMPLE_HEADING = /\bexamples?\b|designer'?s'? notes?|\bsidebar\b/i;
 /** Paragraphs inside a section that are worked examples. */
-const EXAMPLE_TEXT = /^(example|for example)\b/i;
+export const EXAMPLE_TEXT = /^(example|for example)\b/i;
 
 /** An Item as placed in a section; examples are kept apart from the Rule's own text. */
 type Piece = Item & { example?: boolean };
@@ -29,17 +31,24 @@ type Piece = Item & { example?: boolean };
 type Section = { path: string[]; items: Piece[]; last?: boolean };
 
 /** Headings of pages that are not Rules: contents, index, credits, key-rules summaries. */
-const EXCLUDED_HEADING = /^(contents|table of contents|index|credits|key rules|rules summary|summary of (the )?rules)\b/i;
+export const EXCLUDED_HEADING = /^(contents|table of contents|index|credits|key rules|rules summary|summary of (the )?rules)\b/i;
 
 /**
- * The Rules of one document. Heading-scoped for now; a Rulebook that numbers its
- * clauses (#27) is detected here and cut at its clause numbers instead.
+ * The Rules of one document, and whether a Member needs to review the outline:
+ * a document that numbers its clauses is cut at its clause numbers, and needs no
+ * review when the numbers form a complete tree; any other is heading-scoped.
  */
-export function buildRules(items: Item[]): RuleDraft[] {
-  return headingRules(items);
+export function buildOutline(items: Item[]): { rules: RuleDraft[]; needsReview: boolean } {
+  const numbered = clauseRules(items);
+  return numbered ? { rules: numbered.rules, needsReview: !numbered.completeTree } : { rules: headingRules(items), needsReview: true };
 }
 
-function headingRules(items: Item[]): RuleDraft[] {
+/** The Rules of one document. */
+export function buildRules(items: Item[]): RuleDraft[] {
+  return buildOutline(items).rules;
+}
+
+export function headingRules(items: Item[]): RuleDraft[] {
   return fold(attachExamples(sections(items)))
     .flatMap(sectionRules)
     .filter((rule) => rule.paragraphs.length > 0);
@@ -175,7 +184,7 @@ function looksLikeIndex(section: Section): boolean {
 }
 
 /** A contents table: early in the document, and mostly page numbers. */
-function isContentsTable(item: Item & { kind: "table" }): boolean {
+export function isContentsTable(item: Item & { kind: "table" }): boolean {
   const cells = item.rows.flat().filter(Boolean);
   const numeric = cells.filter((c) => /\d+\s*$/.test(c)).length;
   return item.page <= 2 && cells.length > 0 && numeric / cells.length >= 0.35;
@@ -223,7 +232,7 @@ function wordCount(items: Item[]): number {
   return items.reduce((n, i) => n + (i.kind === "table" ? 0 : i.text.split(/\s+/).filter(Boolean).length), 0);
 }
 
-function paragraphs(items: Piece[]): Paragraph[] {
+export function paragraphs(items: Piece[]): Paragraph[] {
   return items.map((i) => {
     const text = i.kind === "table" ? i.rows.map((row) => row.join(" | ")).join("\n") : i.text;
     return i.example ? { text, page: i.page, example: true } : { text, page: i.page };

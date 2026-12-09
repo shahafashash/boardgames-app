@@ -123,12 +123,15 @@ export type Rule = {
   document: number;
   label: string;
   path: string[];
-  kind: "section" | "table" | "entry" | "faq" | "errata";
+  kind: "section" | "clause" | "table" | "entry" | "faq" | "errata";
+  clause: string | null;
   citation: string;
   text: string;
   examples: string[];
   paragraphs: Paragraph[];
   pages: { page: number; image: string }[];
+  /** Ids of linked Rules: clause references, and faction Rules changing general ones. */
+  links: { references: number[]; referencedBy: number[]; changes: number[]; changedBy: number[] };
   /** For an errata Rule: the Rule it corrects (and wins over). */
   corrects: RuleRef | null;
   /** Errata correcting this Rule; they win over its text. */

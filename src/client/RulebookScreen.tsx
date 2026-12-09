@@ -134,11 +134,11 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
       {rulebook && rulebook.rules.length > 0 && (
         <ol>
           {rulebook.rules.map((rule) => (
-            <li key={rule.id}>
+            <li key={rule.id} id={`rule-${rule.id}`}>
               <details>
                 <summary>
                   {rule.citation}
-                  {rule.kind !== "section" && ` (${rule.kind})`}
+                  {rule.kind !== "section" && rule.kind !== "clause" && ` (${rule.kind})`}
                   {rule.errata.length > 0 && " (corrected by errata)"}
                 </summary>
                 {rule.errata.map((e) => (
@@ -153,6 +153,7 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
                     {p.text}
                   </p>
                 ))}
+                <RuleLinks rule={rule} rules={rulebook.rules} />
                 <p>
                   {rule.pages.map((p) => (
                     <a key={p.page} href={p.image} target="_blank" rel="noreferrer">
@@ -174,5 +175,35 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
         </ol>
       )}
     </main>
+  );
+}
+
+/** Links to the Rules this one cites, is cited by, changes or is changed by. */
+function RuleLinks({ rule, rules }: { rule: Rule; rules: Rule[] }) {
+  const lines: [string, number[]][] = [
+    ["Changes", rule.links.changes],
+    ["Changed by", rule.links.changedBy],
+    ["See", rule.links.references],
+    ["Cited by", rule.links.referencedBy],
+  ];
+  const name = (id: number) => {
+    const target = rules.find((r) => r.id === id);
+    return target ? (target.clause ?? target.label) : String(id);
+  };
+  return (
+    <>
+      {lines
+        .filter(([, ids]) => ids.length > 0)
+        .map(([title, ids]) => (
+          <p key={title}>
+            {title}:{" "}
+            {ids.map((id) => (
+              <a key={id} href={`#rule-${id}`}>
+                {name(id)}{" "}
+              </a>
+            ))}
+          </p>
+        ))}
+    </>
   );
 }

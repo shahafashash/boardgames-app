@@ -5,7 +5,8 @@ import { ApiError } from "./http";
 import { requireExpansion, requireGame } from "./library";
 import { extract, readItems } from "./rulebook/docling";
 import { correctedRule, errataNotes, isErrataDocument, markErrataSections, type Draft, type StoredKind } from "./rulebook/errata";
-import { buildRules, type Paragraph } from "./rulebook/rules";
+import { linkRules } from "./rulebook/links";
+import { buildOutline, type Paragraph } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
 
 /**
@@ -26,6 +27,8 @@ export type RuleView = {
   label: string;
   path: string[];
   kind: StoredKind;
+  /** The clause number ("9.2.9") in a Rulebook that numbers its clauses, else null. */
+  clause: string | null;
   /** How an answer cites it, e.g. "Combat Setup › Boss Setup, p. 11". */
   citation: string;
   /** The Rule's own text, paragraphs separated by blank lines. */
@@ -39,6 +42,19 @@ export type RuleView = {
   corrects: RuleRef | null;
   /** The errata Rules correcting this Rule; they win over its text. */
   errata: (RuleRef & { text: string })[];
+  /** Ids of linked Rules of the same Rulebook, for rule search and for phones to open. */
+  links: RuleLinks;
+};
+
+export type RuleLinks = {
+  /** Rules whose clause numbers this Rule's text cites (a sub-clause reference opens its clause). */
+  references: number[];
+  /** Rules whose text cites this Rule's clause number. */
+  referencedBy: number[];
+  /** General Rules this faction or character Rule changes. */
+  changes: number[];
+  /** Faction or character Rules that change this general Rule. */
+  changedBy: number[];
 };
 
 export type RuleRef = { id: number; label: string; citation: string };
@@ -79,6 +95,7 @@ type RuleRow = {
   kind: StoredKind;
   paragraphs: string;
   corrects: number | null;
+  clause: string | null;
 };
 
 // ---- Reading ----
@@ -104,7 +121,7 @@ function ruleRows(rulebookId: number): RuleRow[] {
   return runtime().storage.prepare("SELECT * FROM rule WHERE rulebook_id = ? ORDER BY position").all(rulebookId) as RuleRow[];
 }
 
-function toRule(row: RuleRow, documents: DocumentRow[]): Omit<RuleView, "corrects" | "errata"> {
+function toRule(row: RuleRow, documents: DocumentRow[]): Omit<RuleView, "corrects" | "errata" | "links"> {
   const path = JSON.parse(row.path) as string[];
   const paragraphs = JSON.parse(row.paragraphs) as Paragraph[];
   const pages = [...new Set(paragraphs.map((p) => p.page))].sort((a, b) => a - b);
@@ -117,6 +134,7 @@ function toRule(row: RuleRow, documents: DocumentRow[]): Omit<RuleView, "correct
     label,
     path,
     kind: row.kind,
+    clause: row.clause,
     citation: `${label}, ${pagesText(pages)}${from}`,
     text: paragraphs.filter((p) => !p.example).map((p) => p.text).join("\n\n"),
     examples: paragraphs.filter((p) => p.example).map((p) => p.text),
@@ -136,6 +154,7 @@ function pagesText(pages: number[]): string {
 function rulesOf(rulebookId: number, documents: DocumentRow[]): RuleView[] {
   const rows = ruleRows(rulebookId);
   const views = new Map(rows.map((r) => [r.id, toRule(r, documents)]));
+  const links = linksOf(rulebookId);
   const ref = (id: number): RuleRef => {
     const { label, citation } = views.get(id)!;
     return { id, label, citation };
@@ -144,7 +163,29 @@ function rulesOf(rulebookId: number, documents: DocumentRow[]): RuleView[] {
     ...views.get(r.id)!,
     corrects: r.corrects === null ? null : ref(r.corrects),
     errata: rows.filter((e) => e.corrects === r.id).map((e) => ({ ...ref(e.id), text: views.get(e.id)!.text })),
+    links: links(r.id),
   }));
+}
+
+type LinkRow = { rule_id: number; target_id: number; kind: "reference" | "exception" };
+
+function linksOf(rulebookId: number): (ruleId: number) => RuleLinks {
+  const rows = runtime()
+    .storage.prepare(
+      `SELECT l.* FROM rule_link l JOIN rule r ON r.id = l.rule_id JOIN rule t ON t.id = l.target_id
+       WHERE r.rulebook_id = ? ORDER BY r.position, t.position`,
+    )
+    .all(rulebookId) as LinkRow[];
+  return (ruleId) => {
+    const ids = (kind: LinkRow["kind"], from: "rule_id" | "target_id", to: "rule_id" | "target_id") =>
+      rows.filter((l) => l.kind === kind && l[from] === ruleId).map((l) => l[to]);
+    return {
+      references: ids("reference", "rule_id", "target_id"),
+      referencedBy: ids("reference", "target_id", "rule_id"),
+      changes: ids("exception", "rule_id", "target_id"),
+      changedBy: ids("exception", "target_id", "rule_id"),
+    };
+  };
 }
 
 function toRulebook(row: RulebookRow): RulebookView {
@@ -333,9 +374,14 @@ function startImport(rt: Runtime, rulebookId: number) {
   q.queue = q.queue.then(() => runImport(rt, rulebookId)).finally(() => q.running.delete(rulebookId));
 }
 
-/** The Rules of one document: errata documents are read as errata notes, others outlined. */
-function draftsOf(name: string, items: ReturnType<typeof readItems>): Draft[] {
-  return isErrataDocument(name) ? errataNotes(items) : markErrataSections(buildRules(items));
+/**
+ * The Rules of one document: errata documents are read as errata notes, others
+ * outlined. A Member reviews the outline unless its clause numbers form a complete tree.
+ */
+function draftsOf(name: string, items: ReturnType<typeof readItems>): { drafts: Draft[]; needsReview: boolean } {
+  if (isErrataDocument(name)) return { drafts: errataNotes(items), needsReview: true };
+  const outline = buildOutline(items);
+  return { drafts: markErrataSections(outline.rules), needsReview: outline.needsReview };
 }
 
 /** Imports the Rulebook's documents waiting to be imported (all of them, the first time). */
@@ -344,6 +390,7 @@ async function runImport(rt: Runtime, rulebookId: number) {
   try {
     const pending = documentsOf(rulebookId).filter((d) => d.pages === null);
     const built: { document: DocumentRow; pages: number; drafts: Draft[] }[] = [];
+    let needsReview = false;
     for (const document of pending) {
       const dir = documentDir(rt, rulebookId, document.id);
       let extraction;
@@ -352,7 +399,9 @@ async function runImport(rt: Runtime, rulebookId: number) {
       } catch (error) {
         throw new Error(`Docling could not read ${document.name}: ${(error as Error).message}`);
       }
-      built.push({ document, pages: extraction.pageCount, drafts: draftsOf(document.name, readItems(extraction.document)) });
+      const { drafts, needsReview: review } = draftsOf(document.name, readItems(extraction.document));
+      needsReview ||= review;
+      built.push({ document, pages: extraction.pageCount, drafts });
     }
     changingRules(rt, rulebookId, (changes) => {
       for (const { document, pages, drafts } of built) {
@@ -366,7 +415,13 @@ async function runImport(rt: Runtime, rulebookId: number) {
         }
       }
       renumberRules(rt, rulebookId);
-      rt.storage.prepare("UPDATE rulebook SET status = 'review', problem = NULL WHERE id = ?").run(rulebookId);
+      // The review is skipped when the imported documents' clause numbers form a complete
+      // tree (and, on a re-import, the outline had been accepted as it stood).
+      const status = rulebookById(rulebookId)!.status;
+      const skip = !needsReview && (first || status === "accepted");
+      rt.storage
+        .prepare("UPDATE rulebook SET status = ?, accepted = MAX(accepted, ?), problem = NULL WHERE id = ?")
+        .run(skip ? "accepted" : "review", skip ? 1 : 0, rulebookId);
     });
   } catch (error) {
     try {
@@ -388,8 +443,9 @@ async function runImport(rt: Runtime, rulebookId: number) {
 function insertRule(rt: Runtime, rulebookId: number, documentId: number, position: number, draft: Draft): number {
   return Number(
     rt.storage
-      .prepare("INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(rulebookId, documentId, position, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs)).lastInsertRowid,
+      .prepare("INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs, clause) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(rulebookId, documentId, position, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs), draft.clause ?? null)
+      .lastInsertRowid,
   );
 }
 
@@ -429,12 +485,12 @@ function reconcileRules(rt: Runtime, rulebookId: number, oldDocument: number, ne
     if (o.wording === wording(draft.paragraphs)) {
       // Unchanged: keep the heading path (it may have been fixed in review); pages may have moved.
       rt.storage
-        .prepare("UPDATE rule SET document_id = ?, position = ?, paragraphs = ? WHERE id = ?")
-        .run(newDocument, i, JSON.stringify(draft.paragraphs), o.row.id);
+        .prepare("UPDATE rule SET document_id = ?, position = ?, paragraphs = ?, clause = ? WHERE id = ?")
+        .run(newDocument, i, JSON.stringify(draft.paragraphs), draft.clause ?? null, o.row.id);
     } else {
       rt.storage
-        .prepare("UPDATE rule SET document_id = ?, position = ?, path = ?, kind = ?, paragraphs = ? WHERE id = ?")
-        .run(newDocument, i, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs), o.row.id);
+        .prepare("UPDATE rule SET document_id = ?, position = ?, path = ?, kind = ?, paragraphs = ?, clause = ? WHERE id = ?")
+        .run(newDocument, i, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs), draft.clause ?? null, o.row.id);
       changes.changed(o.row.id);
     }
   });
@@ -463,8 +519,8 @@ function renumberRules(rt: Runtime, rulebookId: number) {
 type Changes = { changed(ruleId: number): void; removed(ruleId: number): void };
 
 /**
- * Rewrites a Rulebook's Rules in one transaction, then links its errata again
- * and records what changed: Rules whose text changed or that were removed,
+ * Rewrites a Rulebook's Rules in one transaction, then links its errata and
+ * clause references and exceptions again, and records what changed: Rules whose text changed or that were removed,
  * and Rules whose errata were added, changed or lost (errata win over them,
  * so what they say changed too).
  */
@@ -477,6 +533,7 @@ function changingRules<T>(rt: Runtime, rulebookId: number, work: (changes: Chang
     const result = work({ changed: (id) => changed.add(id), removed: (id) => removed.add(id) });
 
     linkErrata(rt, rulebookId);
+    linkClauses(rt, rulebookId);
     const linksAfter = errataLinks(rt, rulebookId);
     const corrected = new Set([...linksBefore.values(), ...linksAfter.values()]);
     for (const ruleId of corrected) {
@@ -506,11 +563,32 @@ function errataLinks(rt: Runtime, rulebookId: number): Map<number, number> {
 function linkErrata(rt: Runtime, rulebookId: number) {
   const rows = rt.storage.prepare("SELECT * FROM rule WHERE rulebook_id = ?").all(rulebookId) as RuleRow[];
   const drafts = rows.map((r) => ({ id: r.id, path: JSON.parse(r.path) as string[], kind: r.kind, paragraphs: JSON.parse(r.paragraphs) as Paragraph[] }));
-  const candidates = drafts.filter((d) => d.kind !== "errata").map((d) => ({ id: d.id, path: d.path, pages: d.paragraphs.map((p) => p.page) }));
+  // A clause Rule is named by its number ("9.2.9"), as errata of numbered Rulebooks cite it.
+  const candidates = rows
+    .filter((r) => r.kind !== "errata")
+    .map((r) => {
+      const path = JSON.parse(r.path) as string[];
+      const pages = (JSON.parse(r.paragraphs) as Paragraph[]).map((p) => p.page);
+      return { id: r.id, path: r.clause ? [...path.slice(0, -1), r.clause] : path, pages };
+    });
   const update = rt.storage.prepare("UPDATE rule SET corrects = ? WHERE id = ?");
   for (const draft of drafts) {
     update.run(draft.kind === "errata" ? (correctedRule(draft, candidates) ?? null) : null, draft.id);
   }
+}
+
+/** Links Rules citing clause numbers, and faction Rules to the general Rules they change (see rulebook/links.ts). */
+function linkClauses(rt: Runtime, rulebookId: number) {
+  const rows = ruleRows(rulebookId);
+  rt.storage.prepare("DELETE FROM rule_link WHERE rule_id IN (SELECT id FROM rule WHERE rulebook_id = ?)").run(rulebookId);
+  const drafts = rows.map((r) => ({
+    path: JSON.parse(r.path) as string[],
+    kind: r.kind,
+    paragraphs: JSON.parse(r.paragraphs) as Paragraph[],
+    clause: r.clause ?? undefined,
+  }));
+  const insert = rt.storage.prepare("INSERT INTO rule_link (rule_id, target_id, kind) VALUES (?, ?, ?)");
+  for (const { from, to, kind } of linkRules(drafts)) insert.run(rows[from].id, rows[to].id, kind);
 }
 
 /**
