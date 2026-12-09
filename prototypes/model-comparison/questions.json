@@ -12,8 +12,15 @@
   "cite_raw": "p18 › FAQs & Random Rules | p12 › Player Turn › Start of Turn",
   "cite_groups": [
    [
-    "sts-43",
-    "sts-75"
+    "sts-104",
+    "sts-105",
+    "sts-106",
+    "sts-107",
+    "sts-108",
+    "sts-109",
+    "sts-110",
+    "sts-111",
+    "sts-72"
    ]
   ]
  },
@@ -30,7 +37,7 @@
   "cite_raw": "p12 › Player Turn › Start of Turn",
   "cite_groups": [
    [
-    "sts-43"
+    "sts-72"
    ]
   ]
  },
@@ -47,9 +54,16 @@
   "cite_raw": "p17 › The Silent › Poison | p18 › FAQs & Random Rules | p24 › Abilities & Keywords › Block",
   "cite_groups": [
    [
-    "sts-70",
-    "sts-75",
-    "sts-93"
+    "sts-104",
+    "sts-105",
+    "sts-106",
+    "sts-107",
+    "sts-108",
+    "sts-109",
+    "sts-110",
+    "sts-111",
+    "sts-151",
+    "sts-99"
    ]
   ]
  },
@@ -66,7 +80,7 @@
   "cite_raw": "p17 › The Silent › Shivs",
   "cite_groups": [
    [
-    "sts-71"
+    "sts-100"
    ]
   ]
  },
@@ -83,8 +97,8 @@
   "cite_raw": "p14 › Multi-hits | p24 › Abilities & Keywords › Vulnerable",
   "cite_groups": [
    [
-    "sts-55",
-    "sts-93"
+    "sts-162",
+    "sts-84"
    ]
   ]
  },
@@ -98,13 +112,14 @@
   "kind": null,
   "expected": "Add Strength before doubling: (1 + 2) × 2 = 6 per hit, 12 total. Then one Vulnerable token is removed.",
   "why_not": null,
-  "cite_raw": "p24 › Abilities & Keywords › Vulnerable + p16 › The Ironclad › Strength",
+  "cite_raw": "p24 › Abilities & Keywords › Vulnerable + p16 › The Ironclad › Strength | p24 › Abilities & Keywords › Strength",
   "cite_groups": [
    [
-    "sts-93"
+    "sts-162"
    ],
    [
-    "sts-66"
+    "sts-160",
+    "sts-95"
    ]
   ]
  },
@@ -121,7 +136,7 @@
   "cite_raw": "p24 › Abilities & Keywords › Weak vs Vulnerable",
   "cite_groups": [
    [
-    "sts-93"
+    "sts-164"
    ]
   ]
  },
@@ -138,8 +153,15 @@
   "cite_raw": "p18 › FAQs & Random Rules | p24 › Abilities & Keywords › Weak",
   "cite_groups": [
    [
-    "sts-75",
-    "sts-93"
+    "sts-104",
+    "sts-105",
+    "sts-106",
+    "sts-107",
+    "sts-108",
+    "sts-109",
+    "sts-110",
+    "sts-111",
+    "sts-163"
    ]
   ]
  },
@@ -156,7 +178,19 @@
   "cite_raw": "p8 › Rewards",
   "cite_groups": [
    [
-    "sts-23"
+    "sts-39",
+    "sts-40",
+    "sts-41",
+    "sts-42",
+    "sts-43",
+    "sts-44",
+    "sts-45",
+    "sts-46",
+    "sts-47",
+    "sts-48",
+    "sts-49",
+    "sts-50",
+    "sts-51"
    ]
   ]
  },
@@ -173,7 +207,14 @@
   "cite_raw": "p18 › FAQs & Random Rules",
   "cite_groups": [
    [
-    "sts-75"
+    "sts-104",
+    "sts-105",
+    "sts-106",
+    "sts-107",
+    "sts-108",
+    "sts-109",
+    "sts-110",
+    "sts-111"
    ]
   ]
  },
@@ -190,10 +231,10 @@
   "cite_raw": "p13 › The Dead + p23 › Optional Rules › The Last Stand",
   "cite_groups": [
    [
-    "sts-49"
+    "sts-78"
    ],
    [
-    "sts-90"
+    "sts-146"
    ]
   ]
  },
@@ -210,7 +251,7 @@
   "cite_raw": "p16 › The Defect › How are Orbs different from the video game?",
   "cite_groups": [
    [
-    "sts-65"
+    "sts-94"
    ]
   ]
  },
@@ -227,8 +268,11 @@
   "cite_raw": "p4 › Setup for Acts II & III | p20 › Ascension",
   "cite_groups": [
    [
-    "sts-11",
-    "sts-81"
+    "sts-136",
+    "sts-20",
+    "sts-21",
+    "sts-22",
+    "sts-23"
    ]
   ]
  },
@@ -262,7 +306,7 @@
   "cite_raw": "p24 › Scry X",
   "cite_groups": [
    [
-    "sts-93"
+    "sts-158"
    ]
   ]
  },
@@ -279,7 +323,7 @@
   "cite_raw": "p12 › To play a card",
   "cite_groups": [
    [
-    "sts-45"
+    "sts-74"
    ]
   ]
  },
@@ -296,7 +340,7 @@
   "cite_raw": "p22 › Quick Start Rules (Catch Up)",
   "cite_groups": [
    [
-    "sts-86"
+    "sts-141"
    ]
   ]
  },
@@ -313,7 +357,7 @@
   "cite_raw": "p7 › Items",
   "cite_groups": [
    [
-    "sts-22"
+    "sts-38"
    ]
   ]
  },
@@ -330,8 +374,8 @@
   "cite_raw": "p9 › Boss | p11 › Boss Setup",
   "cite_groups": [
    [
-    "sts-32",
-    "sts-40"
+    "sts-60",
+    "sts-69"
    ]
   ]
  },
@@ -348,7 +392,19 @@
   "cite_raw": "p8 › Rewards",
   "cite_groups": [
    [
-    "sts-23"
+    "sts-39",
+    "sts-40",
+    "sts-41",
+    "sts-42",
+    "sts-43",
+    "sts-44",
+    "sts-45",
+    "sts-46",
+    "sts-47",
+    "sts-48",
+    "sts-49",
+    "sts-50",
+    "sts-51"
    ]
   ]
  },
@@ -366,7 +422,7 @@
   "cite_groups": [
    [
     "sts-3",
-    "sts-32"
+    "sts-60"
    ]
   ]
  },
@@ -383,7 +439,7 @@
   "cite_raw": "p9 › Option 4 › When you choose to draw cards",
   "cite_groups": [
    [
-    "ws-20"
+    "ws-22"
    ]
   ]
  },
@@ -400,7 +456,7 @@
   "cite_raw": "p6 › Option 1 › When you choose to play a bird",
   "cite_groups": [
    [
-    "ws-10"
+    "ws-12"
    ]
   ]
  },
@@ -417,7 +473,7 @@
   "cite_raw": "p6 › Option 1. Play a bird from your hand",
   "cite_groups": [
    [
-    "ws-9"
+    "ws-11"
    ]
   ]
  },
@@ -434,7 +490,7 @@
   "cite_raw": "p6 › Option 1 › When you choose to play a bird",
   "cite_groups": [
    [
-    "ws-10"
+    "ws-12"
    ]
   ]
  },
@@ -451,8 +507,8 @@
   "cite_raw": "p7 › Option 2 › Managing the Birdfeeder ¹",
   "cite_groups": [
    [
-    "ws-14",
-    "ws-15"
+    "ws-16",
+    "ws-17"
    ]
   ]
  },
@@ -469,7 +525,7 @@
   "cite_raw": "p10 › Bird Powers › Once Between Turns (pink)",
   "cite_groups": [
    [
-    "ws-23"
+    "ws-25"
    ]
   ]
  },
@@ -486,7 +542,7 @@
   "cite_raw": "p6 › Option 1 › When you choose to play a bird",
   "cite_groups": [
    [
-    "ws-10"
+    "ws-12"
    ]
   ]
  },
@@ -503,7 +559,9 @@
   "cite_raw": "p5 › Game End and Scoring",
   "cite_groups": [
    [
-    "ws-7"
+    "ws-7",
+    "ws-8",
+    "ws-9"
    ]
   ]
  },
@@ -520,7 +578,7 @@
   "cite_raw": "p11 › Scoring End-of-Round Goals › Green",
   "cite_groups": [
    [
-    "ws-26"
+    "ws-28"
    ]
   ]
  },
@@ -537,7 +595,7 @@
   "cite_raw": "p8 › Types of Nests",
   "cite_groups": [
    [
-    "ws-18"
+    "ws-20"
    ]
   ]
  },
@@ -554,9 +612,11 @@
   "cite_raw": "p10 › Bird Powers (Cache) | p5 › Game End and Scoring",
   "cite_groups": [
    [
-    "ws-22",
-    "ws-23",
-    "ws-7"
+    "ws-24",
+    "ws-25",
+    "ws-7",
+    "ws-8",
+    "ws-9"
    ]
   ]
  },
@@ -573,7 +633,7 @@
   "cite_raw": "p11 › Bonus Cards",
   "cite_groups": [
    [
-    "ws-28"
+    "ws-30"
    ]
   ]
  },
@@ -590,7 +650,7 @@
   "cite_raw": "p10 › Bird Powers",
   "cite_groups": [
    [
-    "ws-22"
+    "ws-24"
    ]
   ]
  },
@@ -628,8 +688,8 @@
    [
     "ws-10",
     "ws-11",
-    "ws-8",
-    "ws-9"
+    "ws-12",
+    "ws-13"
    ]
   ]
  },
@@ -646,7 +706,7 @@
   "cite_raw": "p6 › Option 1",
   "cite_groups": [
    [
-    "ws-9"
+    "ws-11"
    ]
   ]
  },
@@ -680,7 +740,7 @@
   "cite_raw": "p7 › Managing Food Tokens",
   "cite_groups": [
    [
-    "ws-15"
+    "ws-17"
    ]
   ]
  },
@@ -697,7 +757,7 @@
   "cite_raw": "p10 › Bird Powers",
   "cite_groups": [
    [
-    "ws-22"
+    "ws-24"
    ]
   ]
  },
@@ -1001,11 +1061,12 @@
   "answerable": false,
   "sketch": false,
   "kind": "outside",
-  "expected": "A short outline of Clockwork bot play as it remembers it, marked, and points to the Clockwork rules booklet.",
-  "why_not": "The Law lists the Clockwork components, but the bot rules are in a separate booklet.",
-  "cite_raw": "C.6 | C.7",
+  "expected": "Declines the bot rules, but says what A.3 says: bots are a setup option, played by the Law of Rootbotics. Then a short outline of Clockwork bot play as it remembers it, marked, pointing to the Law of Rootbotics.",
+  "why_not": "The Law says only that the group may choose to play with bots at setup, as described in the Law of Rootbotics (A.3); the bot rules themselves are in that separate booklet (C.6, C.7 list it).",
+  "cite_raw": "A.3 | C.6 | C.7",
   "cite_groups": [
    [
+    "root-497",
     "root-546",
     "root-551"
    ]
@@ -1094,16 +1155,16 @@
   "sketch_kind": "flowchart",
   "cite_groups": [
    [
-    "sts-41",
-    "sts-42",
-    "sts-43",
-    "sts-44",
-    "sts-45",
-    "sts-46"
+    "sts-70",
+    "sts-71",
+    "sts-72",
+    "sts-73",
+    "sts-74",
+    "sts-75"
    ],
    [
-    "sts-47",
-    "sts-48"
+    "sts-76",
+    "sts-77"
    ]
   ]
  },
@@ -1142,9 +1203,9 @@
   "sketch_kind": "anatomy",
   "cite_groups": [
    [
-    "sts-20",
-    "sts-21",
-    "sts-45"
+    "sts-32",
+    "sts-35",
+    "sts-74"
    ]
   ]
  }

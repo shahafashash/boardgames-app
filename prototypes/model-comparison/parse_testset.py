@@ -38,6 +38,10 @@ def match_one(game, ref):
         onpage = [r for r in rs if page in r['pages'] and (game != 'root' or r['doc'] == 'LtP')]
         for seg in reversed(segs):
             seg = re.sub(r' \(.*$', '', seg)
+            last = lambda r: norm(re.sub(r' \(.*$', '', r['heading'].split('›')[-1])).strip()
+            hit = [r for r in onpage if seg and last(r) == seg]   # v2: exact entry name first (Vulnerable vs Weak vs Vulnerable)
+            if hit:  # a cite of a whole section also covers the entries split out of it
+                return sorted({r['id'] for r in hit} | {x['id'] for r in hit for x in onpage if x['heading'].startswith(r['heading'] + ' › ')})
             hit = [r['id'] for r in onpage if seg and (seg in norm(r['heading']) or (len(norm(r['heading'].split('›')[-1])) >= 8 and norm(r['heading'].split('›')[-1]) in seg))]
             if hit: return hit
         return [r['id'] for r in onpage]  # page only

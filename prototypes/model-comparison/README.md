@@ -22,3 +22,25 @@ Search found the right Rule for 36/43 answerable Questions. When it did, Qwen3.5
 
 ## Files
 `run.py` (harness), `build_rules.py`, `parse_testset.py` (cites → Rule ids), `grades.py` (the agent's grades), `score.py`, `side.py` / `sheet.py` (review views), `SPOTCHECK.md` (20 rows for the Host), `results-*.jsonl`, `exp-fast.jsonl`.
+
+---
+
+# Rerun after search and prompt fixes ([Do search and prompt fixes bring Qwen3.5-9B over the bars?](https://github.com/shahafashash/boardgames-app/issues/18))
+
+Same laptop (mains power, `caffeinate`), Ollama 0.40.21, Qwen3.5-9B and Gemma 4 12B, all 64 Questions with RU2 back in. The previous run's results are in this branch's history (`b059a8d`); the files above are now the rerun's.
+
+## What changed
+- **Rule split** (`build_rules.py`): Rules follow the Docling body's reading order. There is one Rule per glossary or keyword entry ("Term - …") where the section is a glossary (its heading says so, or it has ≥4 entries in alphabetical order) or too long to search as one (>1,200 chars), plus one Rule per FAQ answer and per table (contents tables skipped). Procedure steps ("Reset - …", "Draw - …") stay in their section. Slay the Spire went from 95 to 165 Rules; *p24 Abilities & Keywords* is now 16 Rules.
+- **Exception Rules** (`run.py`): faction Rules in the *Law* (N.2.x, N≥6) are linked to the general clause they change (nearest by embedding, ≥0.6). Any clause that references a candidate (e.g. 9.2.3 → "(4.2.1)", 7.7 → "(7.5.2)") joins the rerank pool, and naming a faction (cats/Marquise, Eyrie, Alliance, Vagabond) adds that faction's Rules. Up to 2 extra slots go to linked or exception Rules the reranker scores ≥0.5, so the context is 6 to 8 Rules. Law clauses are searched with their chapter title, and keywords are plural-stemmed.
+- **Prompt**: a `quote` field comes first in the answer shape (the deciding sentence, word for word, or "" when the Rules are silent). The prompt says "silence is not a rule", with two examples from another game, and asks the model to keep every condition, to let a specific faction Rule win over a general one, and to cite every Rule used. `quote_found` records whether the quote is really in the context.
+- **Test set**: RU2 is now a partial decline: it must say what *Law* A.3 says (bots are a setup option, played by the Law of Rootbotics) and cite A.3 (C.6/C.7 also count). S06 also accepts the new p24 *Strength* Rule, which the split created and which states the same rule as p16.
+
+## Results (agent's grades in `grades.py`; `python score.py`)
+| Model | Correct | Correct + cites right Rule (bar 80%) | Correctly declined (bar 80%) | Gap rows without a ruling | Answerable wrongly declined | Cut off at 700 tokens | First words (median) | Full answer (median, bar ~15 s) | Search (median) |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3.5-9B | 33/43 | 27/43 = 63% | 13/21 = 62% | 3/6 | 0 | 4 | 13.2 s | 21.2 s | 6.8 s |
+| **Gemma 4 12B** | 37/43 | **33/43 = 77%** | **18/21 = 86%** | 4/6 | 1 | 0 | 22.0 s | 29.7 s | 6.9 s |
+
+The search check (`RETRIEVE_ONLY=1 python run.py x`) found the right Rule for 38/43 Questions (36 before). Still missed: W07 (Wingspan's play-a-bird section), R10 (Turmoil 7.7), R14 (Recruit 6.5.3, ranked 14th by the reranker) and K3 (card anatomy, p7). Qwen3.5-9B got worse with the quote field. It still turns silence into "no, you can't" (SU1, WU4b), and 4 answers ran to the 700-token limit after the suggestion and never closed the JSON. Gemma 4 12B declines cleanly and asks back when it helps (WU4). It misses mostly on citations: it uses an exception Rule without citing it (K2), or cites the LtP Rule where the test set wants the *Law* clause. Sketches: Gemma chose flowchart and anatomy right (+20–23 s) but no Sketch for the scene (K2). Qwen chose anatomy for the scene again (+19–36 s).
+
+**Decision (Host): Gemma 4 12B, quality first**, accepting about 30 s per answer for now. Speed is to be improved later.

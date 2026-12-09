@@ -25,8 +25,14 @@ def post(path, body, stream=False):
 # ---------- retrieval ----------
 TOK = re.compile(r'[a-z0-9]+')
 STOP = set('the a an of to and or in on is are be it you your i my can do does if for with at as this that what how when we our they their from by not'.split())
-def toks(s): return [t for t in TOK.findall(s.lower()) if t not in STOP]
-def doc_text(r): return f"{r['label']}\n{r['text']}"
+def stem(t): return t[:-1] if len(t) > 3 and t.endswith('s') and not t.endswith('ss') else t
+def toks(s): return [stem(t) for t in TOK.findall(s.lower()) if t not in STOP]
+CHAPTER = {}  # game -> {chapter number: chapter title}, Law only
+for g, rs in rules.items():
+    CHAPTER[g] = {r['clause']: re.sub(r'\s+[A-Z]{2}$', '', r['heading'].split('. ', 1)[-1]) for r in rs if r.get('clause') and '.' not in r['clause']}
+def doc_text(r):  # v2: a Law clause carries its chapter title (so "Eyrie" / "Marquise" reach clauses that only say "they")
+    ch = CHAPTER.get(r['id'].split('-')[0], {}).get(r.get('chapter')) if r.get('chapter') else None
+    return f"{ch + ' › ' if ch else ''}{r['label']}\n{r['text']}"
 
 class Index:
     def __init__(self, game):
@@ -78,19 +84,54 @@ def rerank(q, docs):
         out += torch.log_softmax(torch.stack([logits[:, NO], logits[:, YES]], 1).float(), 1)[:, 1].exp().tolist()
     return out
 
+# ---------- v2: exception Rules ----------
+# A faction's own Rules (Law N.2.x, N>=6) change general Rules. At import each one is linked to the general
+# Rules it changes: every clause it references explicitly, plus its nearest general clause by embedding
+# (chapters 1-4) above SIM. When a linked general Rule is a candidate, its exceptions join the rerank pool;
+# when the Question names a faction, that faction's exception Rules and best chapter matches join too.
+SIM = float(os.environ.get('SIM', 0.6)); LINKED = int(os.environ.get('LINKED', 2)); LINK_MIN = float(os.environ.get('LINK_MIN', 0.5)); EXC = os.environ.get('EXC', '1') == '1'
+ALIASES = {'root': {'6': ['cat', 'marquise'], '7': ['eyrie', 'dynastie'], '8': ['alliance', 'woodland'], '9': ['vagabond', 'vagabot']}}
+def build_links(ix):
+    byclause = {r.get('clause'): i for i, r in enumerate(ix.rules) if r.get('clause')}
+    general = [i for i, r in enumerate(ix.rules) if r.get('chapter') in ('1', '2', '3', '4') and r['clause'].count('.') >= 1]
+    links = {}
+    for i, r in enumerate(ix.rules):  # v2b: any clause that references X joins the pool when X is a candidate
+        for c in r.get('refs', []):
+            if c in byclause: links.setdefault(byclause[c], []).append(i)
+        if not r.get('exception'): continue
+        tg = set()
+        sims = ix.E[general] @ ix.E[i]; j = int(np.argmax(sims))
+        if sims[j] >= SIM: tg.add(general[j])
+        for t in tg: links.setdefault(t, []).append(i)
+    return links
+
 INDEX = {}
 def retrieve(game, query):
-    if game not in INDEX: INDEX[game] = Index(game)
+    if game not in INDEX:
+        INDEX[game] = Index(game); INDEX[game].links = build_links(INDEX[game]) if EXC else {}
     ix = INDEX[game]; t0 = time.time()
     cand = ix.candidates(query, NCAND)
+    if EXC:
+        extra = [e for c in cand for e in ix.links.get(c, [])]
+        qt = set(toks(query))
+        for ch, al in ALIASES.get(game, {}).items():
+            if qt & set(al):
+                inch = [i for i, r in enumerate(ix.rules) if r.get('chapter') == ch]
+                extra += [i for i in inch if ix.rules[i].get('exception')]
+                extra += [i for i in ix.candidates(query, ix.N) if i in set(inch)][:5]
+        n0 = len(cand); cand += [e for e in dict.fromkeys(extra) if e not in cand]
     sc = rerank(query, [doc_text(ix.rules[i]) for i in cand])
-    top = [cand[i] for i in np.argsort(-np.array(sc))[:TOPK]]
+    order = list(np.argsort(-np.array(sc)))
+    top = [cand[i] for i in order[:TOPK]]
+    if EXC:  # up to LINKED more slots (5-8 Rules in all) for linked or faction Rules the reranker scored well but cut
+        top += [cand[i] for i in order[TOPK:] if (i >= n0 or ix.rules[cand[i]].get('exception')) and sc[i] >= LINK_MIN][:LINKED]
     return [ix.rules[i] for i in top], time.time() - t0
 
 # ---------- answer call ----------
 def answer_schema(n):
-    return {'type': 'object', 'required': ['answer', 'cited', 'answerable', 'ask_back', 'suggestion', 'visual'],
+    return {'type': 'object', 'required': (['quote'] if QUOTE else []) + ['answer', 'cited', 'answerable', 'ask_back', 'suggestion', 'visual'],
             'properties': {
+                **({'quote': {'type': 'string', 'description': 'the Rule sentence(s) that settle it, word for word, or ""'}} if QUOTE else {}),
                 'answer': {'type': 'string'},
                 'cited': {'type': 'array', 'items': {'type': 'integer', 'minimum': 1, 'maximum': n}},
                 'answerable': {'type': 'boolean'},
@@ -99,12 +140,20 @@ def answer_schema(n):
                 'visual': {'type': 'object', 'required': ['kind', 'brief'], 'properties': {
                     'kind': {'type': 'string', 'enum': ['none', 'flowchart', 'scene', 'anatomy', 'grid']}, 'brief': {'type': 'string'}}}}}
 
+QUOTE = os.environ.get('QUOTE', '1') == '1'
+QUOTE_TXT = '''First fill "quote": copy, word for word, the sentence(s) from the Rules that directly settle the Question. If no sentence settles it, "quote" is "" and the Question is not answerable.
+Silence is not a rule: never answer "no, you can't" (or "yes, you can") because the Rules don't mention something. Only a Rule that says so settles it.
+Examples of silence (from another game): "Can I give my cards to another player?" when no Rule mentions giving cards: quote "", answerable=false, suggestion "Not covered: agree as a table." Wrong: "No, the rules don't allow giving cards." "Can I take back my move?" when no Rule mentions taking back: quote "", answerable=false. Wrong: "No, once moved it can't be undone."
+A Rule about something nearby (looking at the top X cards, placing a card) does not settle a different Question (looking through the whole pile, removing a card).
+Keep every condition from the quoted Rule in "answer": who it applies to, limits, "only when", "even if", and exceptions.
+When a Rule for one faction or character changes a general Rule, that specific Rule wins: say so and cite both. "cited" must include every Rule your answer relies on.
+'''
 def system_prompt(game, ctx):
     rb = '\n\n'.join(f"[{i + 1}] {r['label']}\n{r['text'].strip()}" for i, r in enumerate(ctx))
     return f"""You help a board game group at the table with {GAME_NAME[game]}.
 Answer ONLY from the numbered Rules below. Put the numbers of every Rule you used in "cited".
 Keep "answer" short: 1-4 sentences, plain language.
-
+{QUOTE_TXT if QUOTE else ''}
 If the Rules do not answer the Question: set answerable=false, start "answer" with "The rulebook doesn't cover this." and point to the closest Rules (cite them). Never invent or guess a rule. Then:
 - If the Question is outside the rules (strategy, how long a game takes, packing or saving a game, a player leaving, what a specific card says, expansions, solo modes), put a short helpful suggestion from your general knowledge in "suggestion". It is shown under the heading "Not from the Rulebook", so say it may be wrong when you are unsure.
 - If it is a gap in the rules themselves (undoing a move, what is allowed in a situation the Rules don't cover), do NOT state a ruling, not even as a suggestion. Put in "suggestion" only that the table should agree on a ruling.
@@ -168,6 +217,15 @@ def sketch(game, kind, brief, question, ctx):
 def cite_ok(groups, cited_ids):
     return all(any(i in g for i in cited_ids) for g in groups) if groups else None
 
+if os.environ.get('RETRIEVE_ONLY'):  # v2: search-only check, no model calls
+    hits = 0; ans = [q for q in qs if q['answerable']]
+    for q in ans:
+        prev = next((p for p in qs if p['id'] == q['thread']), None) if q['thread'] else None
+        ctx, rt = retrieve(q['game'], (prev['question'] + ' ' + q['question']) if prev else q['question'])
+        ok = cite_ok(q['cite_groups'], [r['id'] for r in ctx]); hits += bool(ok)
+        if not ok: print('MISS', q['id'], q['question'][:60], '|', [r['label'][:28] for r in ctx])
+        else: print('ok  ', q['id'], f'{rt:.1f}s', len(ctx))
+    print(f'right Rule found {hits}/{len(ans)}'); sys.exit()
 done = {json.loads(l)['id'] for l in open(OUT)} if os.path.exists(OUT) else set()
 history = {}  # qid -> (question, answer) for Threads
 for q in qs:
@@ -199,7 +257,8 @@ for q in qs:
            'gold_in_context': cite_ok(q['cite_groups'], [r['id'] for r in ctx]),
            'parsed': parsed, 'raw': None if parsed else raw, 'cited_ids': cited_ids,
            'cited_labels': [next(r['label'] for r in ctx if r['id'] == i) for i in cited_ids],
-           'cite_ok': cite_ok(q['cite_groups'], cited_ids) if q['answerable'] else None}
+           'cite_ok': cite_ok(q['cite_groups'], cited_ids) if q['answerable'] else None,
+           'quote_found': (lambda qu: None if not qu else any(qu[:60].lower() in r['text'].lower().replace('\n', ' ') for r in ctx))((parsed or {}).get('quote', ''))}
     if q['sketch'] and parsed:
         kind = parsed['visual']['kind']
         rec['sketch_kind_chosen'] = kind; rec['sketch_kind_expected'] = q['sketch_kind']

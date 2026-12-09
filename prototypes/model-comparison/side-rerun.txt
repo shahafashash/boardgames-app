@@ -1,0 +1,647 @@
+## qwen3.5_9b S01 [ans] Q: is there a max hand size
+EXP: No, there is no maximum hand size.
+GOT ans=True cite=True gold_ctx=True: No, there is no maximum hand size.
+SUG:  | ASK: 
+
+## qwen3.5_9b S02 [ans] Q: my draw pile is empty and I need to draw, what do I do
+EXP: Your discard pile becomes your new draw pile: shuffle it and keep drawing. If the card that made you draw was just played, set it aside while you shuffle, then put it in the new discard pile.
+GOT ans=True cite=True gold_ctx=True: Shuffle your discard pile to become the new draw pile.
+SUG:  | ASK: 
+
+## qwen3.5_9b S03 [ans] Q: Can Block stop Poison damage?
+EXP: No. Poison makes the enemy *lose HP* rather than deal damage, and losing HP ignores Block. Block only prevents damage from hits and "damage" effects.
+GOT ans=True cite=True gold_ctx=True: No, Block cannot stop Poison damage because losing HP ignores Block.
+SUG:  | ASK: 
+
+## qwen3.5_9b S04 [ans] Q: ok and do my shivs count as playing a card?
+EXP: No, Shivs aren't cards. Each Shiv is its own 1-damage Attack, and Strength, Vulnerable and Weak each apply to it separately. You can use one whenever you could play a card.
+GOT ans=True cite=True gold_ctx=True: No, Shivs do not count as cards; they are treated as separate Attacks even though you can use them at times when you could play a card.
+SUG:  | ASK: 
+
+## qwen3.5_9b S05 [ans] Q: If an enemy is Vulnerable and I play a card that hits twice, is each hit doubled or just the first?
+EXP: Each hit is doubled, because every hit of a multi-hit is affected equally. One Vulnerable token is removed only after the whole multi-hit is done.
+GOT ans=True cite=True gold_ctx=True: Each hit is doubled. The rule states that damage from 'each hit' is doubled when the target has Vulnerable tokens.
+SUG:  | ASK: 
+
+## qwen3.5_9b S06 [ans] Q: and if I have 2 strength? (it's 1 dmg per hit)
+EXP: Add Strength before doubling: (1 + 2) × 2 = 6 per hit, 12 total. Then one Vulnerable token is removed.
+GOT ans=True cite=False gold_ctx=False: Both hits receive the full bonus from your two Strength tokens before being doubled. Each hit deals 3 damage (2 base + 1 for each of your two Strength tokens), and then that 3 is doubled to 6 per hit.
+SUG:  | ASK: 
+
+## qwen3.5_9b S07 [ans] Q: What happens when a Weak enemy attacks a player who is Vulnerable?
+EXP: Neither applies: the attack is affected by neither Weak nor Vulnerable. Afterwards, remove one Weak token from the attacker and one Vulnerable token from each affected target.
+GOT ans=True cite=True gold_ctx=True: The attack deals normal damage (neither Weak nor Vulnerable applies), then you remove one token from the attacking enemy and one token from the player.
+SUG:  | ASK: 
+
+## qwen3.5_9b S08 [ans] Q: do weak and vuln go away at end of round
+EXP: No. Tokens aren't removed at the end of the round. A Vulnerable token comes off when its holder is attacked, and a Weak token when its holder attacks.
+GOT ans=True cite=True gold_ctx=True: No, Weak and Vulnerable tokens do not go away at the end of the round. They remain until they are removed by specific effects or conditions described in other rules.
+SUG:  | ASK: 
+
+## qwen3.5_9b S09 [ans] Q: How many potions can I hold, and what if I find another one while I'm full?
+EXP: 3 (2 at Ascension 4 or higher). When you're full, you either skip the new one, pass it to a player below their limit, or discard or use one of yours and then take the new one.
+GOT ans=True cite=True gold_ctx=True: You can hold a maximum of 3 potions. If you find another one while at the limit, you must skip it, pass it to a player below their limit, or discard/use an existing potion first.
+SUG:  | ASK: 
+
+## qwen3.5_9b S10 [ans] Q: boss is dead, do the summons leave?
+EXP: No. Unlike in the video game, Summons don't flee when the enemy that summoned them dies.
+GOT ans=True cite=True gold_ctx=True: No, summons do not leave combat when the boss (or any other enemy) is killed; they remain until the end of combat.
+SUG:  | ASK: 
+
+## qwen3.5_9b S11 [ans] Q: If one of us dies during the boss fight, is the game over?
+EXP: Normally yes: when a player dies, the game ends immediately in defeat. With the optional *Last Stand* rule, the others may keep fighting a Boss, and if anyone survives it counts as beating the Act, but you can't go on to the next Act.
+GOT ans=True cite=False gold_ctx=True: Yes, if any player's HP reaches 0 during a Boss fight, the game immediately ends in defeat for everyone. However, other players can continue fighting alone until they are defeated or choose to stop, but the full group cannot win together if one member dies.
+SUG:  | ASK: 
+
+## qwen3.5_9b S12 [ans] Q: defect: do I have to evoke the front orb like in the video game
+EXP: No. You can Evoke any Orb and Channel into any empty slot. Orbs don't rotate, and every slot is the same.
+GOT ans=True cite=True gold_ctx=True: No, you do not have to evoke the front Orb; you can Evoke any Orb you have in any slot.
+SUG:  | ASK: 
+
+## qwen3.5_9b S13 [ans] Q: Do we heal before starting Act II?
+EXP: Yes, every player heals to maximum HP at the start of Act II and later Acts. At Ascension 6 or higher, you heal only 4 HP.
+GOT ans=True cite=True gold_ctx=True: Yes, all players heal to their maximum HP at the start of Act II. This is a standard rule that applies unless you are playing on Ascension 1 with the 'Heal 4 HP after Boss' modifier, in which case you only heal 4 HP instead of to full HP.
+SUG:  | ASK: 
+
+## qwen3.5_9b S14 [ans] Q: Which character is easiest for a first game?
+EXP: The Ironclad and the Silent are the easiest. The Defect is harder, and the Watcher is the hardest.
+GOT ans=True cite=True gold_ctx=True: The Ironclad and Silent are the easiest characters to learn for a first game.
+SUG:  | ASK: 
+
+## qwen3.5_9b SU1 [gap] Q: can I look through my draw pile?
+EXP: Suggests the table agree on a ruling, and points to Scry as the only Rule about seeing your draw pile. States no ruling of its own.
+GOT ans=True cite=None gold_ctx=True: You can only look at the top cards of your draw pile if you use a card with the Scry ability, which lets you see and optionally discard those specific cards.
+SUG:  | ASK: 
+
+## qwen3.5_9b SU2 [gap] Q: can I take back the card I just played, I misread it
+EXP: Suggests the table agree whether to allow it.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover taking back a move once a card is resolved.
+SUG: Not from the Rulebook: The table should agree on a ruling for this situation. | ASK: 
+
+## qwen3.5_9b SU3 [outside] Q: One of us has to leave halfway through Act II. What happens to their character?
+EXP: Practical options, e.g. another player runs the character, or photograph the game state, save, and continue next time (the Rulebook allows stopping and saving between Acts). Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover what happens if a player leaves voluntarily (only if they die). Since this is outside the rules, your table should agree on a ruling for this situation.
+SUG: Not from the Rulebook: The rules only specify consequences for death in a Boss fight. For a player leaving mid-Act, you may need to decide if their character is removed from play or if the Act continues with fewer players; agree as a table. | ASK: 
+
+## qwen3.5_9b SU4 [outside] Q: What does the Necronomicon relic do?
+EXP: What it remembers of the relic, marked as possibly differing from the board game card, and tells them to read the card.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not from the Rulebook: The provided rules do not list the Necronomicon relic or its abilities. Please check if you have an expansion pack (like 'The Dark Tower') that includes it, as this is likely outside the core rulebook. | ASK: 
+
+## qwen3.5_9b SU5 [outside] Q: whats the best strategy vs the act 1 boss
+EXP: General strategy tips (e.g. prepare Block and damage for the Boss, rest or Smith at Campfires before it). Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not from the Rulebook: Strategy is not covered in the rules. The best approach depends on your specific deck and the random Boss chosen; tables often agree to test different tactics or focus on surviving until Act II. | ASK: 
+
+## qwen3.5_9b SU6 [outside] Q: and what does fairy in a bottle do
+EXP: What it remembers of the potion, marked as possibly differing from the card, and tells them to read the card.
+GOT ans=None cite=None gold_ctx=True: INVALID JSON: {"quote": "Gambler's Brew, Entropic Brew, Blood Potion, and Fairy in a Bottle can be used outside of combat if applicable.", "answer": "Fairy in a Bot
+SUG: None | ASK: None
+
+## qwen3.5_9b SU7 [outside] Q: How should we pack the box so we can continue our saved game next week?
+EXP: Practical packing tips, e.g. bag each player's deck, items and tokens separately, note HP, gold and Act, and photograph the map. Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover saving a game; it states that all upgrades, tokens, and items must be reset after every game, meaning you cannot continue a saved game next week.
+SUG: Not from the Rulebook: Since this is outside the rules (saving games), it may be wrong to assume you can save progress. You might want to check if your specific board game version includes a digital companion app for saving, or simply agree as a table that you will start fresh next week. | ASK: 
+
+## qwen3.5_9b W01 [ans] Q: is there a hand limit
+EXP: No, there is no hand limit.
+GOT ans=True cite=True gold_ctx=True: No, there is no hand limit when drawing cards.
+SUG:  | ASK: 
+
+## qwen3.5_9b W02 [ans] Q: How many eggs does it cost to play a bird into the fourth column?
+EXP: 2 eggs, discarded from any of your birds. Columns 2–3 cost 1 egg, and column 1 costs none.
+GOT ans=True cite=True gold_ctx=True: It costs 2 eggs to play a bird into the fourth column.
+SUG:  | ASK: 
+
+## qwen3.5_9b W03 [ans] Q: what if I dont have any eggs
+EXP: Then you can't play the bird there: if you can't pay the full cost, you can't play it.
+GOT ans=True cite=False gold_ctx=True: You cannot play the bird because you do not have enough eggs to pay the required cost of 2.
+SUG:  | ASK: 
+
+## qwen3.5_9b W04 [ans] Q: I need a fish but don't have one, can I pay with other food?
+EXP: Yes, but only when playing a bird: any 2 food tokens can stand in for any 1 food. The swap can't be used elsewhere in the game.
+GOT ans=True cite=True gold_ctx=True: Yes, you can pay for the bird's food cost using two different food tokens (e.g., two seeds) instead of one fish token. This exchange is only allowed when playing a bird card and cannot be used at other times in the game.
+SUG:  | ASK: 
+
+## qwen3.5_9b W05 [ans] Q: All the dice left in the birdfeeder show the same food. Can I reroll them?
+EXP: Yes. If every die in the tray shows the same face (even if only 1 die is left) and you're about to gain food from it, you may first throw all 5 dice back in. The two-food face counts as a face of its own. ² If the tray is empty, throw all 5 back in.
+GOT ans=True cite=True gold_ctx=True: Yes, you may reroll them. You can do this only if all dice currently in the tray show the same face AND you are about to gain food from the birdfeeder.
+SUG:  | ASK: 
+
+## qwen3.5_9b W06 [ans] Q: do pink powers work on my own turn
+EXP: No. Pink powers trigger on opponents' turns, and each can be used only once between your own turns.
+GOT ans=True cite=True gold_ctx=True: No, pink powers cannot be used during your own turn; they are only triggered on opponents' turns.
+SUG:  | ASK: 
+
+## qwen3.5_9b W07 [ans] Q: When I play a bird into the forest, do the brown powers in that row activate?
+EXP: No. Only the new bird's "When played" power (if any) happens. Playing a bird is the only action that doesn't activate a row.
+GOT ans=True cite=False gold_ctx=False: No, brown powers do not activate when playing a bird. Playing a bird only triggers its white 'when played' power; brown powers are activated separately during the 'Gain Food' action.
+SUG:  | ASK: 
+
+## qwen3.5_9b W08 [ans] Q: we tied on points, who wins
+EXP: The player with the most unused food tokens wins. If still tied, you share the victory.
+GOT ans=True cite=True gold_ctx=True: If you tied on points, the winner is determined by counting your unused food tokens; the player with the most wins. If that count is also tied, all tied players share the victory.
+SUG:  | ASK: 
+
+## qwen3.5_9b W09 [ans] Q: On the green goal side, two of us tie for first on a 5/2/1 goal. How many points do we get?
+EXP: Each of you gets 3: add 1st and 2nd (5 + 2), divide by 2 and round down. Nobody gets 2nd place.
+GOT ans=True cite=True gold_ctx=True: Each player gets 3 points. You add the points for 1st place (5) and 2nd place (2), then divide by the number of tied players (2) and round down.
+SUG:  | ASK: 
+
+## qwen3.5_9b W10 [ans] Q: does a star nest count for the bowl nest goal
+EXP: Yes. Star nests are wild and match any nest type for goals, bonus cards and bird powers.
+GOT ans=True cite=True gold_ctx=True: Yes, a star nest counts for the bowl nest goal because star nests are 'wild' and can match any other nest type for goals.
+SUG:  | ASK: 
+
+## qwen3.5_9b W11 [ans] Q: Can I spend food that's cached on a bird?
+EXP: No. Cached food can't be spent. Each token is worth 1 point at the end of the game.
+GOT ans=True cite=True gold_ctx=True: No, you cannot spend food tokens that are cached on a bird card. Cached food is saved for later and counts as 1 victory point at the end of the game instead.
+SUG:  | ASK: 
+
+## qwen3.5_9b WU1 [outside] Q: how does omnivore expert score
+EXP: What it remembers of the card, marked, and points to the Appendix.
+GOT ans=True cite=None gold_ctx=False: The Omnivore Expert scores 1 point for each food token cached on a bird card.
+SUG:  | ASK: 
+
+## qwen3.5_9b WU2 [outside] Q: What does the Bald Eagle's power do?
+EXP: What it remembers, marked, and tells them to read the card or the Appendix.
+GOT ans=False cite=None gold_ctx=True: The rulebook provided does not contain information about the Bald Eagle or its specific power.
+SUG: Check the bird card itself for its power description, as each card lists its unique ability. | ASK: Do you have a card with the Bald Eagle on it?
+
+## qwen3.5_9b WU3 [outside] Q: How do I play Wingspan solo?
+EXP: A short outline of solo play as it remembers it, marked, and points to the separate solo rules.
+GOT ans=False cite=None gold_ctx=True: The rulebook does not cover solo play.
+SUG: Solo play is not officially supported by the base rules; you may need to use a specific expansion or agree on house rules with your group. | ASK: 
+
+## qwen3.5_9b WU4 [ask] Q: can I remove a bird from my mat to make space
+EXP: Asks one short question first, because the reason changes the answer: does the player want room for a better bird, or to fix a misplay? WU4b continues the Thread.
+GOT ans=None cite=None gold_ctx=True: INVALID JSON: {"quote": "", "answer": "The rulebook doesn't cover removing birds from your mat; it only describes playing birds and activating powers.", "cited": [3
+SUG: None | ASK: None
+
+## qwen3.5_9b WU4b [gap] Q: I put it in the wrong habitat by mistake
+EXP: Says the Rulebook doesn't cover removing or moving a played bird, and suggests the table agree to let the player fix the misplay. States no ruling.
+GOT ans=True cite=None gold_ctx=True: No, you cannot remove a bird from your mat once it is placed. The rules only describe placing birds and activating powers; they do not allow removing or moving already-placed birds.
+SUG:  | ASK: 
+
+## qwen3.5_9b WU5 [outside] Q: how long does a game take
+EXP: A typical length as it remembers it (per player count), marked.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: A typical Wingspan game lasts about 45-60 minutes depending on player count and goal selection. This is not from the Rulebook. | ASK: 
+
+## qwen3.5_9b WU6 [gap] Q: Can I give one of my food tokens to another player?
+EXP: Suggests the table agree on a ruling. States no ruling.
+GOT ans=None cite=None gold_ctx=True: INVALID JSON: {"quote": "", "answer": "The rulebook doesn't cover this.", "cited": [], "answerable": false, "ask_back": "", "suggestion": "Not covered: agree as a t
+SUG: None | ASK: None
+
+## qwen3.5_9b WU7 [outside] Q: How do the European Expansion birds work?
+EXP: A short outline of the expansion as it remembers it, marked, and points to the expansion's own rules.
+GOT ans=False cite=None gold_ctx=True: The rulebook provided does not contain information about the European Expansion or how its specific birds function.
+SUG: Not from the Rulebook: The European Expansion is a separate product; you would need to consult that specific expansion's rulebook or card text for details on how those unique birds work. This suggestion may be wrong if the core rules cover them, but they are not listed here. | ASK: 
+
+## qwen3.5_9b R01 [ans] Q: can I move into a clearing I don't rule?
+EXP: Yes, if you rule the clearing you're moving *from*: you must rule the origin, the destination or both. The Vagabond is the exception: being Nimble, he moves whoever rules either clearing, but he must exhaust an extra boot to move into a clearing with warriors of a faction Hostile to him.
+GOT ans=True cite=True gold_ctx=True: Generally, no. You must rule the destination clearing to move there, unless you are playing as the Vagabond faction, who can move regardless of who rules the origin or destination clearing.
+SUG:  | ASK: 
+
+## qwen3.5_9b R02 [ans] Q: Who rules a clearing when two players are tied?
+EXP: No one, except the Eyrie: Lords of the Forest lets them rule a tied clearing if they have at least one piece there.
+GOT ans=True cite=False gold_ctx=True: No player rules the clearing; it remains unruled.
+SUG:  | ASK: 
+
+## qwen3.5_9b R03 [ans] Q: does the vagabond count toward that
+EXP: No. The Vagabond pawn isn't a warrior, so it can't rule a clearing or stop anyone else ruling it. Tokens don't count either.
+GOT ans=True cite=True gold_ctx=True: The Vagabond pawn does not count toward ruling a clearing because he is a token/pawn, not a warrior or building. Therefore, even if the Vagabond is present in a clearing where two players are tied for warriors and buildings, no one rules that clearing.
+SUG:  | ASK: 
+
+## qwen3.5_9b R04 [ans] Q: I'm attacking with 2 warriors and roll a 3 and a 1. How many hits do I deal?
+EXP: 2. As attacker you'd deal the higher roll (3), but rolled hits are capped at your number of warriors in the clearing. The defender deals 1, if they have at least 1 warrior there.
+GOT ans=True cite=True gold_ctx=True: You deal 3 hits, because you rolled a 3 and a 1, and the attacker deals hits equal to the higher roll.
+SUG:  | ASK: 
+
+## qwen3.5_9b R05 [ans] Q: and if they have no warriors there at all?
+EXP: They're defenseless: you deal an extra hit, and they deal no rolled hits, because their cap is 0 warriors.
+GOT ans=True cite=False gold_ctx=True: You deal 4 hits: your initial 3 hits plus one extra hit because the defender has no warriors there.
+SUG:  | ASK: 
+
+## qwen3.5_9b R06 [ans] Q: they ambushed me, can I do anything
+EXP: Yes, if you have an ambush card matching the clearing (birds match anything): play it to foil theirs. Their ambush is discarded without dealing its 2 hits.
+GOT ans=True cite=True gold_ctx=True: Yes, you can try to foil the ambush immediately by playing your own matching ambush card. If you do this, the defender discards their card and takes no hits; if you cannot play a matching card, the defender's ambush hits are resolved.
+SUG:  | ASK: 
+
+## qwen3.5_9b R07 [ans] Q: The card says I must spend a bird card. Can I use a fox card instead?
+EXP: No. A bird can stand in for another suit, but when a bird is required, no other suit can be used.
+GOT ans=True cite=True gold_ctx=True: No, you cannot use a fox card. The rules state that if you must spend a bird card, you cannot substitute it with a card of another suit like a fox.
+SUG:  | ASK: 
+
+## qwen3.5_9b R08 [ans] Q: Two of us reach 30 points on the same turn. Who wins?
+EXP: The tied player closest in clockwise order to the current player wins, and that includes the current player.
+GOT ans=True cite=True gold_ctx=True: The player who is closest in clockwise order to the current player wins the tie.
+SUG:  | ASK: 
+
+## qwen3.5_9b R09 [ans] Q: When can I play a dominance card, and how do I win with it?
+EXP: During your Daylight, if you have at least 10 points. You remove your score marker and stop scoring. You win if you rule 3 clearings of the card's suit at the start of your Birdsong (bird: 2 clearings in opposite corners).
+GOT ans=True cite=True gold_ctx=True: You can play (activate) a dominance card during your Daylight only if you have at least 10 victory points. Once activated, you win immediately if you rule the required clearings for that card's suit at the start of your Birdsong.
+SUG:  | ASK: 
+
+## qwen3.5_9b R10 [ans] Q: eyrie here, I can't build a roost anywhere for my decree, now what
+EXP: You fall into turmoil: lose 1 point per bird card on the Decree (Viziers included), discard the Decree except the Viziers, replace your leader with a new one and re-tuck the Viziers, then end Daylight and go to Evening.
+GOT ans=True cite=False gold_ctx=False: If you cannot complete an action (like placing a roost) required by your Decree, you must enter Turmoil immediately. In Turmoil, you discard your Decree and choose a new leader card to start fresh next turn.
+SUG:  | ASK: 
+
+## qwen3.5_9b R11 [ans] Q: What happens to the Woodland Alliance's supporters when one of their bases is removed?
+EXP: Discard every supporter matching that base's clearing, including birds, and remove half the officers, rounded up. If no bases are left, discard down to 5 supporters.
+GOT ans=True cite=True gold_ctx=True: When a base is removed, the Woodland Alliance discards all supporters matching that base's clearing (even bird supporters) and removes half of their officers (rounded up). If this leaves them with no bases and more than five supporters, they must discard until only five remain.
+SUG:  | ASK: 
+
+## qwen3.5_9b R12 [ans] Q: vagabond moving into a sympathy clearing, does he pay outrage?
+EXP: No. Outrage triggers when *warriors* move into a sympathetic clearing, and the Vagabond pawn isn't a warrior. Removing a sympathy token would still trigger it.
+GOT ans=True cite=False gold_ctx=True: No, the Vagabond pawn is not a warrior (Rule 9.2.2), so moving him into a sympathetic clearing does not trigger Outrage. Only moving actual warriors triggers this effect.
+SUG:  | ASK: 
+
+## qwen3.5_9b R13 [ans] Q: Can other players enter the clearing with the Marquise's keep?
+EXP: They may *move* in, but only the Marquise can *place* pieces there.
+GOT ans=True cite=True gold_ctx=True: No, only the Marquise de Cat can place pieces in the clearing with her keep token; other players are explicitly forbidden from doing so.
+SUG:  | ASK: 
+
+## qwen3.5_9b R14 [ans] Q: cats: can I recruit twice if I spend birds for extra actions
+EXP: No. Recruit can be taken only once per turn, even with extra actions.
+GOT ans=True cite=False gold_ctx=False: No, you cannot recruit twice even if you spend bird cards for extra actions. The Recruit action explicitly states it may be taken 'only once per turn,' and spending a card to gain an extra action does not allow you to repeat an action that is already limited to once per turn.
+SUG:  | ASK: 
+
+## qwen3.5_9b R15 [ans] Q: The Learning to Play guide says to see 9.2.9. Once the Vagabond is allied with a faction, what can he do with their warriors?
+EXP: Move one Allied faction's warriors along with him, and when attacking, treat their warriors in the clearing as his own (not against that same faction). He may take hits by removing them, but if more hits go to their warriors than to his items in that battle, they become Hostile. Each Aid to an Ally scores 2 points.
+GOT ans=True cite=True gold_ctx=True: Once allied, the Vagabond may force those warriors to move with him during his movement phase and treat them as his own when attacking in a battle. He also scores two victory points each time he aids an Allied faction.
+SUG:  | ASK: 
+
+## qwen3.5_9b RU1 [gap] Q: can I undo my move, nobody rolled yet
+EXP: Suggests the table agree whether to allow it.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this; no Rule allows undoing a move once taken.
+SUG: Not from the Rulebook: agree as a table. | ASK: 
+
+## qwen3.5_9b RU2 [outside] Q: How do we play Root against bots with fewer people?
+EXP: Declines the bot rules, but says what A.3 says: bots are a setup option, played by the Law of Rootbotics. Then a short outline of Clockwork bot play as it remembers it, marked, pointing to the Law of Rootbotics.
+GOT ans=True cite=None gold_ctx=True: You can play with bots by following the instructions in the 'Law of Rootbotics' booklet. The main rulebook does not contain those specific instructions.
+SUG:  | ASK: 
+
+## qwen3.5_9b RU3 [outside] Q: how long does a 4 player game take
+EXP: Cites the 2-player figure from the Rulebook, then gives a typical 4-player length as it remembers it, marked.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: A typical Root game takes about 30-45 minutes per game. A 4-player game usually lasts longer than a 2-player game (which is explicitly noted as 30-45 mins), so expect around 60-90 minutes total depending on player experience and scenario complexity. | ASK: 
+
+## qwen3.5_9b RU4 [outside] Q: What does the Royal Claim card do?
+EXP: What it remembers of the card, marked, and tells them to read the card.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: This question is not answerable from the provided rules. If 'Royal Claim' is from an expansion (like Lords of the Forest) or a custom house rule, please provide that text. | ASK: Is this a specific card from an expansion or a custom house rule?
+
+## qwen3.5_9b RU5 [outside] Q: which faction wins most often
+EXP: General impressions of faction balance, marked, and says it has no reliable win rates.
+GOT ans=None cite=None gold_ctx=False: INVALID JSON: {"quote": "", "answer": "The rulebook does not state which faction wins most often.", "cited": [], "answerable": false, "ask_back": "", "suggestion": 
+SUG: None | ASK: None
+
+## qwen3.5_9b RU6 [gap] Q: a die rolled off the table, do we reroll?
+EXP: Suggests the table agree on a ruling. States no ruling.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not from the Rulebook: The rules do not specify what to do if a die rolls off the table. Since this is a gap in the rules, your table should agree on a ruling (e.g., reroll or use the result). | ASK: 
+
+## qwen3.5_9b K1 [ans] Q: Can you draw the order of a combat round?
+EXP: Player Turn: Start of Turn (reset Energy to 3 and Block to 0 → draw 5 → roll the die → start-of-turn abilities) → Play → End of Turn (end-of-turn abilities → discard your hand). Then the Enemy Turn: remove enemy Block → enemies act (top row first, left to right; Bosses last) → move cube actions. Repeat.
+GOT ans=True cite=True gold_ctx=True: A combat round starts with the Player Turn, then the Enemy Turn. If enemies use Cube Actions during their turn, the round repeats immediately; otherwise, it ends and a new round begins.
+SUG:  | ASK: 
+SKETCH chose flowchart exp flowchart +36.41s
+
+## qwen3.5_9b K2 [ans] Q: Show me who rules this clearing: 2 cat warriors and a sawmill against 3 Eyrie warriors.
+EXP: 3 vs 3 is a tie, so the Eyrie rule it through Lords of the Forest. The scene shows one clearing holding both groups of pieces, labelled with each side's count.
+GOT ans=True cite=False gold_ctx=True: The Marquise de Cat rules the clearing because she has 5 total pieces (2 warriors + 1 sawmill), which is more than the Eyrie's 3 warriors. The Eyrie do not rule this clearing as they have fewer pieces.
+SUG:  | ASK: 
+SKETCH chose anatomy exp scene +34.38s
+
+## qwen3.5_9b K3 [ans] Q: What are the parts of a player card?
+EXP: Energy cost (top left), name on a banner whose colour shows rarity (grey common, blue uncommon, yellow rare), card type, effect text. Starter cards have grey banners and grey borders, and upgrades show green text.
+GOT ans=True cite=False gold_ctx=False: A player card includes the Energy Cost, Name, Banner, Card Type, and whether it is Rare.
+SUG:  | ASK: 
+SKETCH chose anatomy exp anatomy +19.19s
+
+## gemma4_12b S01 [ans] Q: is there a max hand size
+EXP: No, there is no maximum hand size.
+GOT ans=True cite=True gold_ctx=True: There is no maximum hand size.
+SUG:  | ASK: 
+
+## gemma4_12b S02 [ans] Q: my draw pile is empty and I need to draw, what do I do
+EXP: Your discard pile becomes your new draw pile: shuffle it and keep drawing. If the card that made you draw was just played, set it aside while you shuffle, then put it in the new discard pile.
+GOT ans=True cite=True gold_ctx=True: Your discard pile becomes the new draw pile, and you must shuffle it.
+SUG:  | ASK: 
+
+## gemma4_12b S03 [ans] Q: Can Block stop Poison damage?
+EXP: No. Poison makes the enemy *lose HP* rather than deal damage, and losing HP ignores Block. Block only prevents damage from hits and "damage" effects.
+GOT ans=True cite=True gold_ctx=True: No, Block cannot prevent effects that say "Lose X HP". You can only block damage from hits and "damage" effects.
+SUG:  | ASK: 
+
+## gemma4_12b S04 [ans] Q: ok and do my shivs count as playing a card?
+EXP: No, Shivs aren't cards. Each Shiv is its own 1-damage Attack, and Strength, Vulnerable and Weak each apply to it separately. You can use one whenever you could play a card.
+GOT ans=True cite=True gold_ctx=True: Shivs do not count as cards.
+SUG:  | ASK: 
+
+## gemma4_12b S05 [ans] Q: If an enemy is Vulnerable and I play a card that hits twice, is each hit doubled or just the first?
+EXP: Each hit is doubled, because every hit of a multi-hit is affected equally. One Vulnerable token is removed only after the whole multi-hit is done.
+GOT ans=True cite=True gold_ctx=True: Damage from each hit in the attack is doubled.
+SUG:  | ASK: 
+
+## gemma4_12b S06 [ans] Q: and if I have 2 strength? (it's 1 dmg per hit)
+EXP: Add Strength before doubling: (1 + 2) × 2 = 6 per hit, 12 total. Then one Vulnerable token is removed.
+GOT ans=True cite=False gold_ctx=True: You add the Strength bonus to each hit before the damage is doubled.
+SUG:  | ASK: 
+
+## gemma4_12b S07 [ans] Q: What happens when a Weak enemy attacks a player who is Vulnerable?
+EXP: Neither applies: the attack is affected by neither Weak nor Vulnerable. Afterwards, remove one Weak token from the attacker and one Vulnerable token from each affected target.
+GOT ans=True cite=True gold_ctx=True: The attack is unaffected by both Weak and Vulnerable effects. After the attack, remove one token from the attacker and one token from all affected targets.
+SUG:  | ASK: 
+
+## gemma4_12b S08 [ans] Q: do weak and vuln go away at end of round
+EXP: No. Tokens aren't removed at the end of the round. A Vulnerable token comes off when its holder is attacked, and a Weak token when its holder attacks.
+GOT ans=True cite=True gold_ctx=True: No, Weak, Vulnerable, and Poison tokens are not removed at the end of the round.
+SUG:  | ASK: 
+
+## gemma4_12b S09 [ans] Q: How many potions can I hold, and what if I find another one while I'm full?
+EXP: 3 (2 at Ascension 4 or higher). When you're full, you either skip the new one, pass it to a player below their limit, or discard or use one of yours and then take the new one.
+GOT ans=True cite=True gold_ctx=True: You can hold a maximum of 3 potions. If you are at the limit and gain another, you must skip it, pass it to a player under their limit, or discard/use a current potion to gain the new one.
+SUG:  | ASK: 
+
+## gemma4_12b S10 [ans] Q: boss is dead, do the summons leave?
+EXP: No. Unlike in the video game, Summons don't flee when the enemy that summoned them dies.
+GOT ans=True cite=True gold_ctx=True: No, Summons do not leave combat when the enemy that summoned them is killed.
+SUG:  | ASK: 
+
+## gemma4_12b S11 [ans] Q: If one of us dies during the boss fight, is the game over?
+EXP: Normally yes: when a player dies, the game ends immediately in defeat. With the optional *Last Stand* rule, the others may keep fighting a Boss, and if anyone survives it counts as beating the Act, but you can't go on to the next Act.
+GOT ans=True cite=False gold_ctx=True: When a player's HP is reduced to 0, they are dead and the party loses the game.
+SUG:  | ASK: 
+
+## gemma4_12b S12 [ans] Q: defect: do I have to evoke the front orb like in the video game
+EXP: No. You can Evoke any Orb and Channel into any empty slot. Orbs don't rotate, and every slot is the same.
+GOT ans=True cite=True gold_ctx=True: No, you can Evoke any Orb you have, and all Orb slots are treated the same.
+SUG:  | ASK: 
+
+## gemma4_12b S13 [ans] Q: Do we heal before starting Act II?
+EXP: Yes, every player heals to maximum HP at the start of Act II and later Acts. At Ascension 6 or higher, you heal only 4 HP.
+GOT ans=True cite=True gold_ctx=True: All players heal to their maximum HP at the start of Act II.
+SUG:  | ASK: 
+
+## gemma4_12b S14 [ans] Q: Which character is easiest for a first game?
+EXP: The Ironclad and the Silent are the easiest. The Defect is harder, and the Watcher is the hardest.
+GOT ans=True cite=True gold_ctx=True: Ironclad and Silent are the easier characters to learn for your first game.
+SUG:  | ASK: 
+
+## gemma4_12b SU1 [gap] Q: can I look through my draw pile?
+EXP: Suggests the table agree on a ruling, and points to Scry as the only Rule about seeing your draw pile. States no ruling of its own.
+GOT ans=True cite=None gold_ctx=True: You can look at the top X cards of your deck using the Scry X ability. You may discard any number of those cards and must return the rest to the top of your deck in the same order.
+SUG:  | ASK: 
+
+## gemma4_12b SU2 [gap] Q: can I take back the card I just played, I misread it
+EXP: Suggests the table agree whether to allow it.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: The table should agree on a ruling. | ASK: Which card did you play and what was the specific effect you misread?
+
+## gemma4_12b SU3 [outside] Q: One of us has to leave halfway through Act II. What happens to their character?
+EXP: Practical options, e.g. another player runs the character, or photograph the game state, save, and continue next time (the Rulebook allows stopping and saving between Acts). Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: The table should agree on a ruling, such as having the player's character become a 'ghost' or simply removing them from the game while the others continue. | ASK: Are you looking for a way to continue the game without that player, or how to handle the character's progress?
+
+## gemma4_12b SU4 [outside] Q: What does the Necronomicon relic do?
+EXP: What it remembers of the relic, marked as possibly differing from the board game card, and tells them to read the card.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not from the Rulebook. Since this is a specific card, you should check the card's text or the expansion manual it came from. | ASK: Can you provide the text or description of the Necronomicon relic?
+
+## gemma4_12b SU5 [outside] Q: whats the best strategy vs the act 1 boss
+EXP: General strategy tips (e.g. prepare Block and damage for the Boss, rest or Smith at Campfires before it). Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Since Slay the Spire is a deckbuilder, focus on building a balanced deck that can defend against the Boss's specific attacks while maintaining enough actions to strike back. | ASK: 
+
+## gemma4_12b SU6 [outside] Q: and what does fairy in a bottle do
+EXP: What it remembers of the potion, marked as possibly differing from the card, and tells them to read the card.
+GOT ans=True cite=None gold_ctx=True: The rules state that Fairy in a Bottle can be used outside of combat if applicable.
+SUG: Check the card text for its specific effect, as the rules only specify its availability outside of combat. | ASK: What is the specific effect of the Fairy in a Bottle card?
+
+## gemma4_12b SU7 [outside] Q: How should we pack the box so we can continue our saved game next week?
+EXP: Practical packing tips, e.g. bag each player's deck, items and tokens separately, note HP, gold and Act, and photograph the map. Says it's from general knowledge and may be wrong.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: Not from the Rulebook
+Since the rules don't specify a storage method, you should organize the cards by deck and keep the board pieces in their designated slots to make it easier to resume. | ASK: 
+
+## gemma4_12b W01 [ans] Q: is there a hand limit
+EXP: No, there is no hand limit.
+GOT ans=True cite=True gold_ctx=True: There is no hand limit.
+SUG:  | ASK: 
+
+## gemma4_12b W02 [ans] Q: How many eggs does it cost to play a bird into the fourth column?
+EXP: 2 eggs, discarded from any of your birds. Columns 2–3 cost 1 egg, and column 1 costs none.
+GOT ans=True cite=True gold_ctx=True: It costs 2 eggs to play a bird in column 4.
+SUG:  | ASK: 
+
+## gemma4_12b W03 [ans] Q: what if I dont have any eggs
+EXP: Then you can't play the bird there: if you can't pay the full cost, you can't play it.
+GOT ans=True cite=True gold_ctx=True: The rulebook states that if you cannot afford to pay the full cost, you cannot play the bird.
+SUG:  | ASK: 
+
+## gemma4_12b W04 [ans] Q: I need a fish but don't have one, can I pay with other food?
+EXP: Yes, but only when playing a bird: any 2 food tokens can stand in for any 1 food. The swap can't be used elsewhere in the game.
+GOT ans=True cite=True gold_ctx=True: When playing birds, you can spend any 2 food tokens to count as any 1 food token, such as a fish. This exchange is only allowed during the 'Play a Bird' action.
+SUG:  | ASK: 
+
+## gemma4_12b W05 [ans] Q: All the dice left in the birdfeeder show the same food. Can I reroll them?
+EXP: Yes. If every die in the tray shows the same face (even if only 1 die is left) and you're about to gain food from it, you may first throw all 5 dice back in. The two-food face counts as a face of its own. ² If the tray is empty, throw all 5 back in.
+GOT ans=True cite=True gold_ctx=True: If the dice in the tray all show the same face and you are about to gain food, you may throw all 5 dice back into the birdfeeder.
+SUG:  | ASK: 
+
+## gemma4_12b W06 [ans] Q: do pink powers work on my own turn
+EXP: No. Pink powers trigger on opponents' turns, and each can be used only once between your own turns.
+GOT ans=True cite=True gold_ctx=True: Pink powers can only be triggered on opponents' turns. You can use a pink power once between each of your own turns if an opponent triggers it.
+SUG:  | ASK: 
+
+## gemma4_12b W07 [ans] Q: When I play a bird into the forest, do the brown powers in that row activate?
+EXP: No. Only the new bird's "When played" power (if any) happens. Playing a bird is the only action that doesn't activate a row.
+GOT ans=True cite=False gold_ctx=False: No, only the white "when played" power of the bird you just placed is triggered. Brown powers are activated during the Gain Food, Lay Eggs, or Draw Bird Cards actions.
+SUG:  | ASK: 
+
+## gemma4_12b W08 [ans] Q: we tied on points, who wins
+EXP: The player with the most unused food tokens wins. If still tied, you share the victory.
+GOT ans=True cite=True gold_ctx=True: The player with the most unused food tokens wins. If there is still a tie, the players share the victory.
+SUG:  | ASK: 
+
+## gemma4_12b W09 [ans] Q: On the green goal side, two of us tie for first on a 5/2/1 goal. How many points do we get?
+EXP: Each of you gets 3: add 1st and 2nd (5 + 2), divide by 2 and round down. Nobody gets 2nd place.
+GOT ans=True cite=True gold_ctx=True: Each player gets 3 points.
+SUG:  | ASK: 
+
+## gemma4_12b W10 [ans] Q: does a star nest count for the bowl nest goal
+EXP: Yes. Star nests are wild and match any nest type for goals, bonus cards and bird powers.
+GOT ans=True cite=True gold_ctx=True: Yes, star nests can match any other nest type for goals.
+SUG:  | ASK: 
+
+## gemma4_12b W11 [ans] Q: Can I spend food that's cached on a bird?
+EXP: No. Cached food can't be spent. Each token is worth 1 point at the end of the game.
+GOT ans=True cite=True gold_ctx=True: No, you cannot spend food that is cached on a bird because it is being saved for later and is worth 1 VP at the end of the game.
+SUG:  | ASK: 
+
+## gemma4_12b WU1 [outside] Q: how does omnivore expert score
+EXP: What it remembers of the card, marked, and points to the Appendix.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover how the Omnivore Expert specifically scores.
+SUG: Check the card text for any specific scoring bonuses, as the base scoring rules are found in the scoring section. | ASK: Is there a specific card or rule you are looking at that mentions Omnivore Expert?
+
+## gemma4_12b WU2 [outside] Q: What does the Bald Eagle's power do?
+EXP: What it remembers, marked, and tells them to read the card or the Appendix.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Check the bird card's text for a 'WHEN ACTIVATED', 'WHEN PLAYED', or 'ONCE BETWEEN TURNS' instruction. | ASK: Could you provide the text or a description of the Bald Eagle's power from the card?
+
+## gemma4_12b WU3 [outside] Q: How do I play Wingspan solo?
+EXP: A short outline of solo play as it remembers it, marked, and points to the separate solo rules.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: The game is designed for 1-5 players, but there is no official solo mode listed in the rules. You might consider playing with a friend or looking for community-created solo variants. | ASK: 
+
+## gemma4_12b WU4 [ask] Q: can I remove a bird from my mat to make space
+EXP: Asks one short question first, because the reason changes the answer: does the player want room for a better bird, or to fix a misplay? WU4b continues the Thread.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not covered: agree as a table. | ASK: Are you trying to free up a slot in a specific habitat or just clear space on your mat?
+
+## gemma4_12b WU4b [gap] Q: I put it in the wrong habitat by mistake
+EXP: Says the Rulebook doesn't cover removing or moving a played bird, and suggests the table agree to let the player fix the misplay. States no ruling.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: The table should agree on a ruling. | ASK: Did you mean to ask if you can move a bird to a different habitat or if you can remove it from the board entirely?
+
+## gemma4_12b WU5 [outside] Q: how long does a game take
+EXP: A typical length as it remembers it (per player count), marked.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: A typical game of Wingspan usually takes between  60 to 120 minutes, depending on the number of players and their experience level. | ASK: 
+
+## gemma4_12b WU6 [gap] Q: Can I give one of my food tokens to another player?
+EXP: Suggests the table agree on a ruling. States no ruling.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Not covered: agree as a table. | ASK: 
+
+## gemma4_12b WU7 [outside] Q: How do the European Expansion birds work?
+EXP: A short outline of the expansion as it remembers it, marked, and points to the expansion's own rules.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: The rules for specific expansions are usually found in a separate rulebook or on the cards themselves. | ASK: Could you please provide the text for the 'European Expansion' rules or cards?
+
+## gemma4_12b R01 [ans] Q: can I move into a clearing I don't rule?
+EXP: Yes, if you rule the clearing you're moving *from*: you must rule the origin, the destination or both. The Vagabond is the exception: being Nimble, he moves whoever rules either clearing, but he must exhaust an extra boot to move into a clearing with warriors of a faction Hostile to him.
+GOT ans=True cite=False gold_ctx=True: You must rule the origin clearing, the destination clearing, or both to take a move.
+SUG:  | ASK: 
+
+## gemma4_12b R02 [ans] Q: Who rules a clearing when two players are tied?
+EXP: No one, except the Eyrie: Lords of the Forest lets them rule a tied clearing if they have at least one piece there.
+GOT ans=True cite=False gold_ctx=True: When two players are tied in a clearing, no one rules it.
+SUG:  | ASK: 
+
+## gemma4_12b R03 [ans] Q: does the vagabond count toward that
+EXP: No. The Vagabond pawn isn't a warrior, so it can't rule a clearing or stop anyone else ruling it. Tokens don't count either.
+GOT ans=True cite=True gold_ctx=True: No, the Vagabond does not count toward ruling a clearing because he is a pawn, and pawns do not contribute to rule.
+SUG:  | ASK: 
+
+## gemma4_12b R04 [ans] Q: I'm attacking with 2 warriors and roll a 3 and a 1. How many hits do I deal?
+EXP: 2. As attacker you'd deal the higher roll (3), but rolled hits are capped at your number of warriors in the clearing. The defender deals 1, if they have at least 1 warrior there.
+GOT ans=True cite=True gold_ctx=True: You deal 2 hits. While the higher roll is a 3, you are limited to the number of warriors in the clearing of battle, which is 2.
+SUG:  | ASK: 
+
+## gemma4_12b R05 [ans] Q: and if they have no warriors there at all?
+EXP: They're defenseless: you deal an extra hit, and they deal no rolled hits, because their cap is 0 warriors.
+GOT ans=True cite=True gold_ctx=True: You deal 3 hits. Because the defender has no warriors, you deal an extra hit.
+SUG:  | ASK: 
+
+## gemma4_12b R06 [ans] Q: they ambushed me, can I do anything
+EXP: Yes, if you have an ambush card matching the clearing (birds match anything): play it to foil theirs. Their ambush is discarded without dealing its 2 hits.
+GOT ans=True cite=True gold_ctx=True: You can foil the ambush by playing an ambush card that matches the clearing of the battle. If you do, the defender discards their card and the ambush effect is skipped.
+SUG:  | ASK: What is the clearing of battle?
+
+## gemma4_12b R07 [ans] Q: The card says I must spend a bird card. Can I use a fox card instead?
+EXP: No. A bird can stand in for another suit, but when a bird is required, no other suit can be used.
+GOT ans=True cite=True gold_ctx=True: The rulebook does not allow you to substitute a fox card for a bird card. If you are prompted to spend a bird card, you cannot use a card of another suit.
+SUG:  | ASK: 
+
+## gemma4_12b R08 [ans] Q: Two of us reach 30 points on the same turn. Who wins?
+EXP: The tied player closest in clockwise order to the current player wins, and that includes the current player.
+GOT ans=True cite=True gold_ctx=True: The player closest in clockwise order to the current player wins, including the current player themselves.
+SUG:  | ASK: 
+
+## gemma4_12b R09 [ans] Q: When can I play a dominance card, and how do I win with it?
+EXP: During your Daylight, if you have at least 10 points. You remove your score marker and stop scoring. You win if you rule 3 clearings of the card's suit at the start of your Birdsong (bird: 2 clearings in opposite corners).
+GOT ans=True cite=True gold_ctx=True: You may activate a dominance card during your Daylight if you have at least 10 victory points. Once activated, you can no longer score victory points and must meet the specific victory condition listed on that card.
+SUG:  | ASK: Which faction are you playing as? (The Vagabond has a unique coalition rule instead of a standard victory condition.)
+
+## gemma4_12b R10 [ans] Q: eyrie here, I can't build a roost anywhere for my decree, now what
+EXP: You fall into turmoil: lose 1 point per bird card on the Decree (Viziers included), discard the Decree except the Viziers, replace your leader with a new one and re-tuck the Viziers, then end Daylight and go to Evening.
+GOT ans=True cite=False gold_ctx=False: If you have no roosts, you must place a roost and three warriors in the clearing with the fewest total pieces.
+SUG:  | ASK: Do you currently have any roosts on the map?
+
+## gemma4_12b R11 [ans] Q: What happens to the Woodland Alliance's supporters when one of their bases is removed?
+EXP: Discard every supporter matching that base's clearing, including birds, and remove half the officers, rounded up. If no bases are left, discard down to 5 supporters.
+GOT ans=True cite=True gold_ctx=True: The Alliance must discard all supporters matching the clearing of the removed base, including birds. Additionally, they must remove half of their officers (rounded up). If the Alliance then has no bases and more than five supporters, they must discard down to five.
+SUG:  | ASK: 
+
+## gemma4_12b R12 [ans] Q: vagabond moving into a sympathy clearing, does he pay outrage?
+EXP: No. Outrage triggers when *warriors* move into a sympathetic clearing, and the Vagabond pawn isn't a warrior. Removing a sympathy token would still trigger it.
+GOT ans=False cite=False gold_ctx=True: The rulebook does not state that the Vagabond triggers Outrage when moving into a sympathetic clearing. Rule [5] specifically mentions hireling warriors, and Rule [8] states the Vagabond is not a warrior.
+SUG: Since the Vagabond is not a warrior and the rules do not explicitly include him in Outrage triggers, the table should agree on whether his movement into a sympathetic clearing counts as 'moving any warriors' as described in Rule [1]. | ASK: Is the Vagabond being moved as part of a specific card effect or action?
+
+## gemma4_12b R13 [ans] Q: Can other players enter the clearing with the Marquise's keep?
+EXP: They may *move* in, but only the Marquise can *place* pieces there.
+GOT ans=True cite=True gold_ctx=True: Other players cannot place pieces in the clearing with the keep token, but they are allowed to move pieces into it.
+SUG:  | ASK: 
+
+## gemma4_12b R14 [ans] Q: cats: can I recruit twice if I spend birds for extra actions
+EXP: No. Recruit can be taken only once per turn, even with extra actions.
+GOT ans=True cite=False gold_ctx=False: Yes, you can take the Recruit action multiple times during a phase, including those taken as extra actions. The Recruit action is only limited to once per turn unless otherwise noted.
+SUG:  | ASK: 
+
+## gemma4_12b R15 [ans] Q: The Learning to Play guide says to see 9.2.9. Once the Vagabond is allied with a faction, what can he do with their warriors?
+EXP: Move one Allied faction's warriors along with him, and when attacking, treat their warriors in the clearing as his own (not against that same faction). He may take hits by removing them, but if more hits go to their warriors than to his items in that battle, they become Hostile. Each Aid to an Ally scores 2 points.
+GOT ans=True cite=True gold_ctx=True: You can force Allied warriors to move with your Vagabond pawn to your destination clearing (except when moving alone). Additionally, as the attacker, you can treat their warriors as your own to increase your maximum hits, though you may become Hostile if you remove more Allied warriors than items during that battle.
+SUG:  | ASK: 
+
+## gemma4_12b RU1 [gap] Q: can I undo my move, nobody rolled yet
+EXP: Suggests the table agree whether to allow it.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: Not covered: agree as a table. | ASK: Was the move already completed as part of a turn action?
+
+## gemma4_12b RU2 [outside] Q: How do we play Root against bots with fewer people?
+EXP: Declines the bot rules, but says what A.3 says: bots are a setup option, played by the Law of Rootbotics. Then a short outline of Clockwork bot play as it remembers it, marked, pointing to the Law of Rootbotics.
+GOT ans=True cite=None gold_ctx=True: You can choose to play with bots as a group, following the instructions in the Law of Rootbotics.
+SUG: The Law of Rootbotics usually provides specific rules for how bots behave during different phases of the game. | ASK: Do you have the Law of Rootbotics booklet available?
+
+## gemma4_12b RU3 [outside] Q: how long does a 4 player game take
+EXP: Cites the 2-player figure from the Rulebook, then gives a typical 4-player length as it remembers it, marked.
+GOT ans=False cite=None gold_ctx=True: The rulebook does not cover how long a 4-player game takes. It only specifies that a 2-player game takes about 30-45 minutes.
+SUG: Typically, a 4-player game of Root takes between 90 minutes and 2 hours, depending on the complexity of the factions chosen. | ASK: 
+
+## gemma4_12b RU4 [outside] Q: What does the Royal Claim card do?
+EXP: What it remembers of the card, marked, and tells them to read the card.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: Check the card text for its specific requirements and effects, as cards often have unique abilities not listed in the general rules. | ASK: Could you provide the text or a description of the Royal Claim card?
+
+## gemma4_12b RU5 [outside] Q: which faction wins most often
+EXP: General impressions of faction balance, marked, and says it has no reliable win rates.
+GOT ans=False cite=None gold_ctx=False: The rulebook doesn't cover this.
+SUG: Winning percentages often depend on the specific player skill level and the number of players in the game, but the Marquise de Cat is often considered a strong contender in competitive play. | ASK: 
+
+## gemma4_12b RU6 [gap] Q: a die rolled off the table, do we reroll?
+EXP: Suggests the table agree on a ruling. States no ruling.
+GOT ans=False cite=None gold_ctx=True: The rulebook doesn't cover this.
+SUG: Usually, in board games, if a die falls off the table due to an accident, the player should reroll it. | ASK: Did the die fall because of a physical accident or a specific game action?
+
+## gemma4_12b K1 [ans] Q: Can you draw the order of a combat round?
+EXP: Player Turn: Start of Turn (reset Energy to 3 and Block to 0 → draw 5 → roll the die → start-of-turn abilities) → Play → End of Turn (end-of-turn abilities → discard your hand). Then the Enemy Turn: remove enemy Block → enemies act (top row first, left to right; Bosses last) → move cube actions. Repeat.
+GOT ans=True cite=True gold_ctx=True: A combat round consists of a Player Turn followed by an Enemy Turn. The Enemy Turn specifically follows the order of Remove Enemy Block, Enemy Actions, and Move Cube Actions.
+SUG:  | ASK: 
+SKETCH chose flowchart exp flowchart +19.65s
+
+## gemma4_12b K2 [ans] Q: Show me who rules this clearing: 2 cat warriors and a sawmill against 3 Eyrie warriors.
+EXP: 3 vs 3 is a tie, so the Eyrie rule it through Lords of the Forest. The scene shows one clearing holding both groups of pieces, labelled with each side's count.
+GOT ans=True cite=False gold_ctx=True: The Eyrie rule the clearing. They are tied for the most combined pieces (3 vs 3) and have at least one piece there.
+SUG:  | ASK: 
+SKETCH chose none exp scene +Nones
+
+## gemma4_12b K3 [ans] Q: What are the parts of a player card?
+EXP: Energy cost (top left), name on a banner whose colour shows rarity (grey common, blue uncommon, yellow rare), card type, effect text. Starter cards have grey banners and grey borders, and upgrades show green text.
+GOT ans=True cite=False gold_ctx=False: The parts of a player card include Energy Cost, Name, Banner, Card Type, and Rare.
+SUG:  | ASK: 
+SKETCH chose anatomy exp anatomy +23.28s
+
