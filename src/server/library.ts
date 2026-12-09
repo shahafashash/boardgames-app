@@ -1,10 +1,19 @@
 import "server-only";
 import { ApiError } from "./http";
 import { runtime } from "./runtime";
+import {
+  MODES,
+  combine,
+  display,
+  displayChanges,
+  displayWithNotes,
+  type Changes,
+  type Display,
+  type Mode,
+  type Played,
+} from "./combinations";
 
-/** The ways a Game can be played, in the order the app lists them. */
-export const MODES = ["competitive", "co-op", "solo"] as const;
-export type Mode = (typeof MODES)[number];
+export { MODES, type Mode };
 
 /**
  * A Game's details. Name and player count are required; the rest is null
@@ -20,13 +29,55 @@ export type GameDetails = {
   modes: Mode[];
 };
 
-/** How each detail reads on a phone, with "not set" for missing ones. */
-export type GameDisplay = Record<"players" | "bestPlayers" | "playTime" | "complexity" | "modes", string>;
+/**
+ * How each detail reads on a phone, with "not set" for missing ones and a
+ * note for each Expansion that changes it ("2–4 (2–6 with Homeland)").
+ */
+export type GameDisplay = Display;
 
-/** A Game in the Library, as phones see it. */
-export type Game = GameDetails & { id: number; display: GameDisplay };
+/** An Expansion under a base Game: only what it changes (`null` = no change), plus the Modes it adds. */
+export type Expansion = Changes & { id: number; gameId: number; display: Display };
 
-const NOT_SET = "not set";
+/** A Game in the Library, as phones see it, with its Expansions. */
+export type Game = GameDetails & { id: number; display: GameDisplay; expansions: Expansion[] };
+
+type ExpansionRow = {
+  id: number;
+  game_id: number;
+  name: string;
+  min_players: number | null;
+  max_players: number | null;
+  best_players: number | null;
+  play_time: number | null;
+  complexity: number | null;
+  modes: string | null;
+};
+
+const SELECT_EXPANSIONS = `
+  SELECT e.*, (SELECT group_concat(mode) FROM expansion_mode WHERE expansion_id = e.id) AS modes
+  FROM expansion e`;
+
+const modesOf = (stored: string | null) => MODES.filter((m) => (stored ?? "").split(",").includes(m));
+
+function toExpansion(row: ExpansionRow): Expansion {
+  const changes: Changes = {
+    name: row.name,
+    minPlayers: row.min_players,
+    maxPlayers: row.max_players,
+    bestPlayers: row.best_players,
+    playTime: row.play_time,
+    complexity: row.complexity,
+    modes: modesOf(row.modes),
+  };
+  return { id: row.id, gameId: row.game_id, ...changes, display: displayChanges(changes) };
+}
+
+function expansionsOf(gameId: number): Expansion[] {
+  const rows = runtime()
+    .storage.prepare(`${SELECT_EXPANSIONS} WHERE e.game_id = ? ORDER BY e.name COLLATE NOCASE`)
+    .all(gameId) as ExpansionRow[];
+  return rows.map(toExpansion);
+}
 
 type GameRow = {
   id: number;
@@ -44,7 +95,7 @@ const SELECT_GAMES = `
   FROM game g`;
 
 function toGame(row: GameRow): Game {
-  const modes = MODES.filter((m) => (row.modes ?? "").split(",").includes(m));
+  const modes = modesOf(row.modes);
   const details: GameDetails = {
     name: row.name,
     minPlayers: row.min_players,
@@ -54,17 +105,8 @@ function toGame(row: GameRow): Game {
     complexity: row.complexity,
     modes,
   };
-  return { id: row.id, ...details, display: display(details) };
-}
-
-function display(game: GameDetails): GameDisplay {
-  return {
-    players: game.minPlayers === game.maxPlayers ? `${game.minPlayers}` : `${game.minPlayers}–${game.maxPlayers}`,
-    bestPlayers: game.bestPlayers === null ? NOT_SET : `${game.bestPlayers}`,
-    playTime: game.playTime === null ? NOT_SET : `${game.playTime} min`,
-    complexity: game.complexity === null ? NOT_SET : `${game.complexity} / 5`,
-    modes: game.modes.length === 0 ? NOT_SET : game.modes.join(", "),
-  };
+  const expansions = expansionsOf(row.id);
+  return { id: row.id, ...details, display: displayWithNotes(details, expansions), expansions };
 }
 
 export function listGames(): Game[] {
@@ -110,10 +152,10 @@ function refuseDuplicate(name: string, exceptId?: number) {
 
 // ---- Checking what a phone typed ----
 
-function cleanName(name: unknown): string {
+function cleanName(name: unknown, what = "A Game"): string {
   const trimmed = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
-  if (!trimmed) throw new ApiError(400, "A Game needs a name");
-  if (trimmed.length > 100) throw new ApiError(400, "Game names are at most 100 characters");
+  if (!trimmed) throw new ApiError(400, `${what} needs a name`);
+  if (trimmed.length > 100) throw new ApiError(400, "Names are at most 100 characters");
   return trimmed;
 }
 
@@ -200,7 +242,7 @@ export function addGame(input: Record<string, unknown>): Game {
  * optional one back to "not set". Any Member may edit any Game.
  */
 export function editGame(id: number, changes: Record<string, unknown>): Game {
-  const { id: _, display: __, ...current } = requireGame(id);
+  const { id: _, display: __, expansions: ___, ...current } = requireGame(id);
   const d = cleanDetails({ ...current, ...changes });
   refuseDuplicate(d.name, id);
   inTransaction(() => {
@@ -217,8 +259,8 @@ export function editGame(id: number, changes: Record<string, unknown>): Game {
 
 /**
  * Everything removing a Game takes with it, for the confirmation a Member
- * sees first. Expansions (#23), Rulebooks (#26) and Threads fill in their
- * lists as they arrive; storage removes them by cascading from `game`.
+ * sees first. Rulebooks (#26) and Threads fill in their lists as they
+ * arrive; storage removes them all by cascading from `game`.
  */
 export type Removal = {
   game: Game;
@@ -230,11 +272,136 @@ export type Removal = {
 };
 
 export function removalOf(id: number): Removal {
-  return { game: requireGame(id), goesWith: { expansions: [], rulebooks: [], threads: [] } };
+  const game = requireGame(id);
+  const expansions = game.expansions.map(({ id, name }) => ({ id, name }));
+  return { game, goesWith: { expansions, rulebooks: [], threads: [] } };
 }
 
 /** Remove a Game and everything its Removal lists. Any Member may. */
 export function removeGame(id: number): void {
   requireGame(id);
   runtime().storage.prepare("DELETE FROM game WHERE id = ?").run(id);
+}
+
+// ---- Expansions ----
+
+export function findExpansion(id: number): Expansion | undefined {
+  const row = runtime().storage.prepare(`${SELECT_EXPANSIONS} WHERE e.id = ?`).get(id) as ExpansionRow | undefined;
+  return row && toExpansion(row);
+}
+
+export function requireExpansion(id: number): Expansion {
+  const expansion = findExpansion(id);
+  if (!expansion) throw new ApiError(404, "No such Expansion in the Library");
+  return expansion;
+}
+
+function refuseDuplicateExpansion(game: Game, name: string, exceptId?: number) {
+  const existing = game.expansions.find((e) => e.name.toLowerCase() === name.toLowerCase() && e.id !== exceptId);
+  if (existing) throw new ApiError(409, `${existing.name} is already an Expansion of ${game.name}`, { expansion: existing });
+}
+
+/**
+ * Check what a phone typed for an Expansion. Values are the result when
+ * played with the base Game; a player count needs both ends, and a best count
+ * must lie within the players it plays with the base.
+ */
+function cleanChanges(input: Record<string, unknown>, base: Game): Changes {
+  const name = cleanName(input.name, "An Expansion");
+  const hasMin = input.minPlayers != null;
+  if (hasMin !== (input.maxPlayers != null)) {
+    throw new ApiError(400, "An Expansion's player count needs both its minimum and maximum");
+  }
+  const minPlayers = hasMin ? wholeNumber(input.minPlayers, "The minimum player count", 1, 99) : null;
+  const maxPlayers = hasMin ? wholeNumber(input.maxPlayers, "The maximum player count", 1, 99) : null;
+  if (minPlayers !== null && maxPlayers !== null && maxPlayers < minPlayers) {
+    throw new ApiError(400, "The maximum player count is below the minimum");
+  }
+  return {
+    name,
+    minPlayers,
+    maxPlayers,
+    bestPlayers: optionalNumber(
+      input.bestPlayers,
+      "The best player count",
+      Math.min(base.minPlayers, minPlayers ?? base.minPlayers),
+      Math.max(base.maxPlayers, maxPlayers ?? base.maxPlayers),
+    ),
+    playTime: optionalNumber(input.playTime, "Play time in minutes", 1, 24 * 60),
+    complexity: optionalNumber(input.complexity, "Complexity", 1, 5),
+    modes: cleanModes(input.modes),
+  };
+}
+
+function saveExpansionModes(expansionId: number, modes: Mode[]) {
+  const storage = runtime().storage;
+  storage.prepare("DELETE FROM expansion_mode WHERE expansion_id = ?").run(expansionId);
+  const insert = storage.prepare("INSERT INTO expansion_mode (expansion_id, mode) VALUES (?, ?)");
+  for (const mode of modes) insert.run(expansionId, mode);
+}
+
+/**
+ * Add an Expansion under a base Game already in the Library, recording only
+ * what it changes and the Modes it adds. Any Member may.
+ */
+export function addExpansion(gameId: number, input: Record<string, unknown>): Expansion {
+  const game = requireGame(gameId);
+  const c = cleanChanges(input, game);
+  refuseDuplicateExpansion(game, c.name);
+  const id = inTransaction(() => {
+    const { lastInsertRowid } = runtime()
+      .storage.prepare(
+        `INSERT INTO expansion (game_id, name, min_players, max_players, best_players, play_time, complexity)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(gameId, c.name, c.minPlayers, c.maxPlayers, c.bestPlayers, c.playTime, c.complexity);
+    saveExpansionModes(Number(lastInsertRowid), c.modes);
+    return Number(lastInsertRowid);
+  });
+  return requireExpansion(id);
+}
+
+/** Change an Expansion: only the details given change; `null` clears one back to "no change". */
+export function editExpansion(id: number, changes: Record<string, unknown>): Expansion {
+  const { id: _, gameId, display: __, ...current } = requireExpansion(id);
+  const game = requireGame(gameId);
+  const c = cleanChanges({ ...current, ...changes }, game);
+  refuseDuplicateExpansion(game, c.name, id);
+  inTransaction(() => {
+    runtime()
+      .storage.prepare(
+        `UPDATE expansion SET name = ?, min_players = ?, max_players = ?, best_players = ?, play_time = ?, complexity = ?
+         WHERE id = ?`,
+      )
+      .run(c.name, c.minPlayers, c.maxPlayers, c.bestPlayers, c.playTime, c.complexity, id);
+    saveExpansionModes(id, c.modes);
+  });
+  return requireExpansion(id);
+}
+
+/** Remove an Expansion from its base Game. Any Member may. */
+export function removeExpansion(id: number): void {
+  requireExpansion(id);
+  runtime().storage.prepare("DELETE FROM expansion WHERE id = ?").run(id);
+}
+
+/** A base Game as played with some of its Expansions in play, combined by the fixed rules. */
+export type PlayedWith = {
+  game: { id: number; name: string };
+  expansions: { id: number; name: string }[];
+  played: Played & { display: Display };
+};
+
+export function playedWith(gameId: number, expansionIds: number[]): PlayedWith {
+  const game = requireGame(gameId);
+  const inPlay = game.expansions.filter((e) => expansionIds.includes(e.id));
+  if (inPlay.length !== new Set(expansionIds).size) {
+    throw new ApiError(400, `Only ${game.name}'s own Expansions can be in play with it`);
+  }
+  const played = combine(game, inPlay);
+  return {
+    game: { id: game.id, name: game.name },
+    expansions: inPlay.map(({ id, name }) => ({ id, name })),
+    played: { ...played, display: display(played) },
+  };
 }

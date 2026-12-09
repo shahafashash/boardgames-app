@@ -34,4 +34,23 @@ export const migrations: string[] = [
     PRIMARY KEY (game_id, mode)
   );
   `,
+  // 3: Expansions, each under one base Game. Details are NULL where the Expansion changes nothing.
+  `
+  CREATE TABLE expansion (
+    id           INTEGER PRIMARY KEY,
+    game_id      INTEGER NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL COLLATE NOCASE,
+    min_players  INTEGER,
+    max_players  INTEGER,
+    best_players INTEGER,
+    play_time    INTEGER,
+    complexity   INTEGER,
+    UNIQUE (game_id, name)
+  );
+  CREATE TABLE expansion_mode (
+    expansion_id INTEGER NOT NULL REFERENCES expansion(id) ON DELETE CASCADE,
+    mode         TEXT NOT NULL CHECK (mode IN ('competitive', 'co-op', 'solo')),
+    PRIMARY KEY (expansion_id, mode)
+  );
+  `,
 ];
