@@ -162,7 +162,7 @@ export class Feed {
 export type TestApp = {
   /** A new browser with no cookies. */
   phone(): Phone;
-  /** Move the server's clock, e.g. to the next evening. */
+  /** Move the server's clock, e.g. to the next evening; anything scheduled up to then runs. */
   setTime(time: Date | string): void;
   /**
    * Script the server's randomness: its next draws return these numbers
@@ -179,13 +179,18 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
   const file = join(dir, "test.sqlite");
   let now = new Date(options.now ?? "2026-12-10T20:00:00");
   let draws: number[] = [];
-  const start = () =>
+  // Tasks scheduled with `at`, run when setTime reaches them. A restart drops them, as a real one would.
+  let scheduled: { when: number; task: () => void }[] = [];
+  const start = () => {
+    scheduled = [];
     setRuntime({
       storage: openStorage(file),
       now: () => now,
       random: () => draws.shift() ?? 0,
+      at: (when, task) => void scheduled.push({ when: when.getTime(), task }),
       live: createLive(),
     });
+  };
   start();
 
   return {
@@ -193,11 +198,15 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
     restart: start,
     setTime(time) {
       now = new Date(time);
+      const due = scheduled.filter((s) => s.when <= now.getTime()).sort((a, b) => a.when - b.when);
+      scheduled = scheduled.filter((s) => !due.includes(s));
+      for (const { task } of due) task();
     },
     setRandom(...next) {
       draws = next;
     },
     close() {
+      scheduled = [];
       setRuntime(undefined);
       rmSync(dir, { recursive: true, force: true });
     },

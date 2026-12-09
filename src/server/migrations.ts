@@ -73,4 +73,13 @@ export const migrations: string[] = [
     PRIMARY KEY (pick_id, game_id)
   );
   `,
+  // 5: each Member's ranking in the open Pick's Vote, secret until it closes. Gone with the Pick.
+  `
+  CREATE TABLE ranking (
+    pick_id   INTEGER NOT NULL REFERENCES pick(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+    games     TEXT NOT NULL, -- JSON: game ids, first choice first (3/2/1 points)
+    PRIMARY KEY (pick_id, member_id)
+  );
+  `,
 ];
