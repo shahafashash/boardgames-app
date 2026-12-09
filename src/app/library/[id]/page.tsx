@@ -1,12 +1,14 @@
 "use client";
 
-// One Game: its details, editing them, and removing it after a confirmation.
+// One Game: its details (with Expansion notes), editing them, its Expansions,
+// and removing it after a confirmation.
 // Plain, functional screen: the phone design is still open (At-the-table UI).
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { call, type Game, type Removal } from "@/client/api";
+import { call, type Expansion, type Game, type Removal } from "@/client/api";
+import { ExpansionForm, expansionChanges, type ExpansionInput } from "@/client/ExpansionForm";
 import { GameDetails, GameForm, type GameInput } from "@/client/GameForm";
 
 function confirmation({ game, goesWith }: Removal): string {
@@ -40,6 +42,31 @@ export default function GamePage() {
       const { game } = await call<{ game: Game }>("PATCH", `/api/games/${id}`, input);
       setGame(game);
       setEditing(false);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const reload = async () => setGame((await call<{ game: Game }>("GET", `/api/games/${id}`)).game);
+
+  const addExpansion = async (input: ExpansionInput) => {
+    setError(null);
+    try {
+      await call("POST", `/api/games/${id}/expansions`, input);
+      await reload();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  };
+
+  const removeExpansion = async (expansion: Expansion) => {
+    if (!window.confirm(`Remove ${expansion.name} from ${game?.name}?`)) return;
+    setError(null);
+    try {
+      await call("DELETE", `/api/expansions/${expansion.id}`);
+      await reload();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -83,6 +110,19 @@ export default function GamePage() {
               </p>
             </>
           )}
+          <h2>Expansions</h2>
+          {game.expansions.length === 0 ? (
+            <p>No Expansions yet.</p>
+          ) : (
+            <ul>
+              {game.expansions.map((e) => (
+                <li key={e.id}>
+                  {e.name}: {expansionChanges(e)} <button onClick={() => removeExpansion(e)}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ExpansionForm onSubmit={addExpansion} />
         </>
       )}
     </main>
