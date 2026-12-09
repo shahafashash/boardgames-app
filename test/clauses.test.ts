@@ -278,4 +278,38 @@ describe("exception links", () => {
     expect(byClause["5.1.1"].links.changes).toEqual([]);
     expect(byClause["1.1.3"].links.changedBy).toEqual([]);
   });
+
+  it("replacing a numbered document keeps its clause links", async () => {
+    const before = await importPages(law);
+    const byClause = Object.fromEntries(before.map((r) => [r.clause, r]));
+    const document = (await imported()).documents[0];
+    const secondPrinting = law.map((page) => [...page]);
+    secondPrinting[0][3] = listItem("Scoring. Each fruit picked scores two points at the end of the season.", "1.1.2");
+    secondPrinting[0].push(listItem("Ending. The game ends after winter; score as in 1.1.2.", "1.1.4"));
+
+    await dana.upload(`/api/rulebook-documents/${document.id}`, "documents", [rulebookPdf("Orchard Law", secondPrinting)], "PUT");
+
+    const after = Object.fromEntries((await imported()).rules.map((r: any) => [r.clause, r]));
+    expect(after["1.1.2"].id).toBe(byClause["1.1.2"].id);
+    expect(after["5.2.1"].links.changes).toEqual([byClause["1.1.1"].id]);
+    expect(after["5.2.2"].links).toMatchObject({ references: [byClause["1.1.2"].id], changes: [byClause["1.1.2"].id] });
+    expect(after["1.1.2"].links.referencedBy).toEqual([after["1.1.4"].id, byClause["5.2.2"].id]);
+  });
+});
+
+describe("errata of a numbered Rulebook", () => {
+  it("an errata note naming a clause number corrects that clause's Rule", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Orchard Law", [
+        [heading("1. Basics"), heading("1.1 Turns"), listItem("Order. Play clockwise.", "1.1.1"), listItem("End. The game ends after winter.", "1.1.2")],
+      ]),
+      rulebookPdf("Orchard Errata", [[text("1.1.2: The game ends after the second winter.")]]),
+    ]);
+    const { rules } = await imported();
+    const end = rules.find((r: any) => r.clause === "1.1.2");
+    const note = rules.find((r: any) => r.kind === "errata");
+
+    expect(note.corrects).toMatchObject({ id: end.id });
+    expect(end.errata.map((e: any) => e.id)).toEqual([note.id]);
+  });
 });

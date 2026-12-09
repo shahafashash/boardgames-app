@@ -18,11 +18,17 @@ export type Link = { from: number; to: number; kind: LinkKind };
 
 /** "9.2.9", "4.3", "G.4", also when followed by a sub-clause (".II.b"); not part of a longer number. */
 const CITED = /(?<![\w.])((?:\d+|[A-Z])(?:\.\d+){1,2})(?![\d])/g;
+/** A clause number opening a paragraph. */
+const OPENING = /^((?:\d+|[A-Z])(?:\.\d+){1,2})\.?\s/;
 
-export function linkRules(rules: Pick<RuleDraft, "clause" | "path" | "paragraphs" | "kind">[]): Link[] {
+export function linkRules(rules: (Pick<RuleDraft, "clause" | "path" | "paragraphs"> & { kind: string })[]): Link[] {
+  // A clause Rule holds its own number, and those of clauses merged into it in review.
+  const own = rules.map((r) =>
+    r.clause ? [r.clause, ...r.paragraphs.flatMap((p) => OPENING.exec(p.text)?.[1] ?? [])] : [],
+  );
   const byNumber = (number: string) => {
-    const exact = rules.flatMap((r, i) => (r.clause === number ? [i] : []));
-    return exact.length > 0 ? exact : rules.flatMap((r, i) => (r.clause?.startsWith(`${number}.`) ? [i] : []));
+    const exact = own.flatMap((numbers, i) => (numbers.includes(number) ? [i] : []));
+    return exact.length > 0 ? exact : own.flatMap((numbers, i) => (numbers.some((n) => n.startsWith(`${number}.`)) ? [i] : []));
   };
   const links: Link[] = [];
   const seen = new Set<string>();

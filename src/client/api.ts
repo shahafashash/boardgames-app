@@ -116,12 +116,14 @@ export type Removal = {
 
 export type Paragraph = { text: string; page: number; example?: boolean };
 
+export type RuleRef = { id: number; label: string; citation: string };
+
 export type Rule = {
   id: number;
   document: number;
   label: string;
   path: string[];
-  kind: "section" | "clause" | "table" | "entry" | "faq";
+  kind: "section" | "clause" | "table" | "entry" | "faq" | "errata";
   clause: string | null;
   citation: string;
   text: string;
@@ -130,6 +132,10 @@ export type Rule = {
   pages: { page: number; image: string }[];
   /** Ids of linked Rules: clause references, and faction Rules changing general ones. */
   links: { references: number[]; referencedBy: number[]; changes: number[]; changedBy: number[] };
+  /** For an errata Rule: the Rule it corrects (and wins over). */
+  corrects: RuleRef | null;
+  /** Errata correcting this Rule; they win over its text. */
+  errata: (RuleRef & { text: string })[];
 };
 
 export type Rulebook = {
@@ -144,10 +150,10 @@ export type Rulebook = {
 };
 
 /** Upload files as a browser form (multipart), e.g. Rulebook PDFs. */
-export async function upload<T>(path: string, field: string, files: File[]): Promise<T> {
+export async function upload<T>(path: string, field: string, files: File[], method = "POST"): Promise<T> {
   const form = new FormData();
   for (const file of files) form.append(field, file);
-  const response = await fetch(path, { method: "POST", body: form });
+  const response = await fetch(path, { method, body: form });
   const data = await response.json();
   if (!response.ok) throw new CallError(data.error ?? `Request failed (${response.status})`, response.status, data);
   return data as T;
