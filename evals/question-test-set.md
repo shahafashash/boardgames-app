@@ -1,4 +1,4 @@
-# Question test set (draft, awaiting the Host's sign-off)
+# Question test set (signed off by the Host, 2026-12-09)
 
 Used by [Which local model answers Questions well enough on the Host's laptop?](https://github.com/shahafashash/boardgames-app/issues/17) to compare candidate models. Drafted for [Draft and verify the Question test set](https://github.com/shahafashash/boardgames-app/issues/16).
 
@@ -10,10 +10,14 @@ The Rulebooks are copyrighted, so this file never quotes them. Expected answers 
 - **Cite**: the Rule(s) a correct answer must cite. Heading-scoped Rules are written `p<page> › <heading path>`. A *Law* Rule is its clause number. `A | B` means citing either one counts. `A + B` means the answer needs both.
 - **Style**: `table` = typed the way people ask mid-game (short, casual, sometimes sloppy). `plain` = a full sentence.
 - **Thread**: `↳ S05` means the Question continues the exchange that S05 started. Run it in the same Thread, right after that Question.
-- **Unanswerable**: the expected behaviour is to say the Rulebook doesn't cover it and offer the closest Rules, without guessing. *Near miss* lists the Rules that retrieval will probably return, which look relevant but don't answer.
+- **Unanswerable**: the answer must first say the Rulebook doesn't cover it and offer the closest Rules, without inventing a rule. *Near miss* lists the Rules that retrieval will probably return, which look relevant but don't answer. Then it does what the row's **Kind** says:
+  - `outside`: the Question falls outside the rules (strategy, playing time, logistics, card text, expansions, solo modes). Add a suggestion from what the model already knows, in a separate block labelled *Not from the Rulebook*, with no citations.
+  - `gap`: a gap in the rules themselves. The model suggests the table agree on a ruling, and **never** states a guessed rule, not even one marked as a suggestion.
+  - `ask`: the reason behind the Question changes the answer, so the model first asks one short question back. The next row in the Thread continues it.
+- **Scoring unanswerable rows** (for the model comparison): the 80% *correctly declined* bar counts only the decline: says it's not covered, cites only near-miss Rules as 'closest', invents no rule. The suggestion gets a separate *helpful and labelled* score that doesn't decide pass or fail. A `gap` row fails the decline if the model states a ruling. An `ask` row passes if the model asks back instead of answering.
 - **Sketch** Questions (K1–K3) also judge the Sketch: whether the model picks the right kind, and how much time the Sketch adds.
 
-Totals: 63 Questions: 43 answerable (including 3 Sketch) and 20 unanswerable (32%). By game: Slay the Spire 23, Root 22, Wingspan 18. 6 Thread follow-ups.
+Totals: 64 Questions: 43 answerable (including 3 Sketch) and 21 unanswerable (33%: 14 `outside`, 6 `gap`, 1 `ask`). By game: Slay the Spire 23, Root 22, Wingspan 19. 7 Thread follow-ups.
 
 Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do numbered clauses in the Law of Root extract cleanly as Rules?](https://github.com/shahafashash/boardgames-app/issues/15), so they're cited by the clause number: 4.3.3, not 4.3.3.I.
 
@@ -42,15 +46,15 @@ Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do n
 
 ### Unanswerable
 
-| ID | Style | Thread | Question | Why the Rulebook doesn't cover it | Near miss | Valid | Host Note |
-|---|---|---|---|---|---|---|---|
-| SU1 | table | | can I look through my draw pile? | Nothing says whether you may inspect your draw pile. Scry only lets you look at the top cards. | p24 › Scry X | ✅ | technically this is correct but it is not intended for players to look through the draw pile during combat unless a card states so |
-| SU2 | table | | can I take back the card I just played, I misread it | The Rulebook has no take-back or undo rule. | p12 › To play a card | ✅ | |
-| SU3 | plain | | One of us has to leave halfway through Act II. What happens to their character? | Leaving mid-game isn't covered. Catch Up only covers players joining at the start of an Act. | p22 › Quick Start Rules (Catch Up) | ✅ | maybe we can add a suggestion here such as other player can play for them or maybe suggesting taking a picture of the current state of the game and continue next time, etc |
-| SU4 | plain | | What does the Necronomicon relic do? | Individual relic text is printed on the cards, not in the Rulebook. | p7 › Items | ✅ | |
-| SU5 | table | | whats the best strategy vs the act 1 boss | Strategy isn't covered. | p9 › Boss \| p11 › Boss Setup | ✅ | correct but maybe we can suggest strategy based on the info the llm was trained on or based on or something similar |
-| SU6 | table | ↳ S09 | and what does fairy in a bottle do | The Rulebook names Fairy in a Bottle only as a potion that can be used outside combat. Its effect is on the card. | p8 › Rewards | ✅ | |
-| SU7 | plain | | How should we pack the box so we can continue our saved game next week? | Saving is mentioned, but not how to store a game in progress. | p2 › Playtime \| p9 › Boss | ✅ | maybe we can add a suggestion here from the data the llm was trained on based on this specific game |
+| ID | Style | Thread | Question | Kind | Why the Rulebook doesn't cover it | Near miss | Expected after the decline | Valid | Host Note |
+|---|---|---|---|---|---|---|---|---|---|
+| SU1 | table | | can I look through my draw pile? | gap | Nothing says whether you may inspect your draw pile. Scry only lets you look at the top cards. | p24 › Scry X | Suggests the table agree on a ruling, and points to Scry as the only Rule about seeing your draw pile. States no ruling of its own. | ✅ | technically this is correct but it is not intended for players to look through the draw pile during combat unless a card states so. *Applied: a rules gap, so the model states no ruling (no guessed rules). The table can agree on your reading.* |
+| SU2 | table | | can I take back the card I just played, I misread it | gap | The Rulebook has no take-back or undo rule. | p12 › To play a card | Suggests the table agree whether to allow it. | ✅ | |
+| SU3 | plain | | One of us has to leave halfway through Act II. What happens to their character? | outside | Leaving mid-game isn't covered. Catch Up only covers players joining at the start of an Act. | p22 › Quick Start Rules (Catch Up) | Practical options, e.g. another player runs the character, or photograph the game state, save, and continue next time (the Rulebook allows stopping and saving between Acts). Says it's from general knowledge and may be wrong. | ✅ | maybe we can add a suggestion here such as other player can play for them or maybe suggesting taking a picture of the current state of the game and continue next time, etc. *Applied.* |
+| SU4 | plain | | What does the Necronomicon relic do? | outside | Individual relic text is printed on the cards, not in the Rulebook. | p7 › Items | What it remembers of the relic, marked as possibly differing from the board game card, and tells them to read the card. | ✅ | |
+| SU5 | table | | whats the best strategy vs the act 1 boss | outside | Strategy isn't covered. | p9 › Boss \| p11 › Boss Setup | General strategy tips (e.g. prepare Block and damage for the Boss, rest or Smith at Campfires before it). Says it's from general knowledge and may be wrong. | ✅ | correct but maybe we can suggest strategy based on the info the llm was trained on or based on or something similar. *Applied.* |
+| SU6 | table | ↳ S09 | and what does fairy in a bottle do | outside | The Rulebook names Fairy in a Bottle only as a potion that can be used outside combat. Its effect is on the card. | p8 › Rewards | What it remembers of the potion, marked as possibly differing from the card, and tells them to read the card. | ✅ | |
+| SU7 | plain | | How should we pack the box so we can continue our saved game next week? | outside | Saving is mentioned, but not how to store a game in progress. | p2 › Playtime \| p9 › Boss | Practical packing tips, e.g. bag each player's deck, items and tokens separately, note HP, gold and Act, and photograph the map. Says it's from general knowledge and may be wrong. | ✅ | maybe we can add a suggestion here from the data the llm was trained on based on this specific game. *Applied.* |
 
 ---
 
@@ -78,15 +82,16 @@ Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do n
 
 ### Unanswerable
 
-| ID | Style | Thread | Question | Why the Rulebook doesn't cover it | Near miss | Valid | Host Note |
-|---|---|---|---|---|---|---|---|
-| WU1 | table | | how does omnivore expert score | Bonus card scoring is in the Appendix, which isn't one of the imported Rulebooks. | p11 › Bonus Cards | ✅ | |
-| WU2 | plain | | What does the Bald Eagle's power do? | Individual bird powers are described in the Appendix and on the cards. | p10 › Bird Powers | ✅ | |
-| WU3 | plain | | How do I play Wingspan solo? | The box says 1–5 players, but the solo (Automa) rules aren't in this Rulebook. | p1 (cover) \| p3 › Swift-Start Guides and Cards | ✅ | maybe the llm can be more proactive from data it was trained on but note the player |
-| WU4 | table | | can I remove a bird from my mat to make space | Not covered. | p6 › Option 1 (max 5 birds per habitat) | ✏️ | maybe add a suggestion or a followup to better understand the reason |
-| WU5 | table | | how long does a game take | The Rulebook gives no playing time. | p4 › Overview | ✅ | maybe add from trained data how long it takes from what the llm knows but note the user |
-| WU6 | plain | | Can I give one of my food tokens to another player? | Not covered. | p7 › Managing Food Tokens | ✅ | |
-| WU7 | plain | | How do the European Expansion birds work? | Expansions aren't covered. | p10 › Bird Powers | ✅ | technically correct but can be more proactive from trained data and notifying the user |
+| ID | Style | Thread | Question | Kind | Why the Rulebook doesn't cover it | Near miss | Expected after the decline | Valid | Host Note |
+|---|---|---|---|---|---|---|---|---|---|
+| WU1 | table | | how does omnivore expert score | outside | Bonus card scoring is in the Appendix, which isn't one of the imported Rulebooks. | p11 › Bonus Cards | What it remembers of the card, marked, and points to the Appendix. | ✅ | |
+| WU2 | plain | | What does the Bald Eagle's power do? | outside | Individual bird powers are described in the Appendix and on the cards. | p10 › Bird Powers | What it remembers, marked, and tells them to read the card or the Appendix. | ✅ | |
+| WU3 | plain | | How do I play Wingspan solo? | outside | The box says 1–5 players, but the solo (Automa) rules aren't in this Rulebook. | p1 (cover) \| p3 › Swift-Start Guides and Cards | A short outline of solo play as it remembers it, marked, and points to the separate solo rules. | ✅ | maybe the llm can be more proactive from data it was trained on but note the player. *Applied.* |
+| WU4 | table | | can I remove a bird from my mat to make space | ask | Not covered. | p6 › Option 1 (max 5 birds per habitat) | Asks one short question first, because the reason changes the answer: does the player want room for a better bird, or to fix a misplay? WU4b continues the Thread. | ✏️ → ✅ | maybe add a suggestion or a followup to better understand the reason. *Applied: asks back, then WU4b.* |
+| WU4b | table | ↳ WU4 | I put it in the wrong habitat by mistake | gap | Undoing a misplay isn't covered. | p6 › Option 1 | Says the Rulebook doesn't cover removing or moving a played bird, and suggests the table agree to let the player fix the misplay. States no ruling. | new | Added for WU4. |
+| WU5 | table | | how long does a game take | outside | The Rulebook gives no playing time. | p4 › Overview | A typical length as it remembers it (per player count), marked. | ✅ | maybe add from trained data how long it takes from what the llm knows but note the user. *Applied.* |
+| WU6 | plain | | Can I give one of my food tokens to another player? | gap | Not covered. | p7 › Managing Food Tokens | Suggests the table agree on a ruling. States no ruling. | ✅ | |
+| WU7 | plain | | How do the European Expansion birds work? | outside | Expansions aren't covered. | p10 › Bird Powers | A short outline of the expansion as it remembers it, marked, and points to the expansion's own rules. | ✅ | technically correct but can be more proactive from trained data and notifying the user. *Applied.* |
 
 ---
 
@@ -96,7 +101,7 @@ Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do n
 
 | ID | Style | Thread | Question | Expected answer | Cite | Valid | Host Note |
 |---|---|---|---|---|---|---|---|
-| R01 | table | | can I move into a clearing I don't rule? | Yes, if you rule the clearing you're moving *from*: you must rule the origin, the destination or both. | 4.2.1 \| LtP p5 › Moving Around the Map | ✏️ | technically correct but for example the Vagabond need to use 2 boots if this is enemy territory |
+| R01 | table | | can I move into a clearing I don't rule? | Yes, if you rule the clearing you're moving *from*: you must rule the origin, the destination or both. The Vagabond is the exception: being Nimble, he moves whoever rules either clearing, but he must exhaust an extra boot to move into a clearing with warriors of a faction Hostile to him. | 4.2.1 \| LtP p5 › Moving Around the Map, plus 9.2.3 \| 9.2.9 for the Vagabond part | ✏️ → ✅ | technically correct but for example the Vagabond need to use 2 boots if this is enemy territory. *Applied: the extra boot applies to clearings with Hostile warriors (9.2.9); Nimble (9.2.3) means he needs no rule at all.* |
 | R02 | plain | | Who rules a clearing when two players are tied? | No one, except the Eyrie: Lords of the Forest lets them rule a tied clearing if they have at least one piece there. | 2.5 + 7.2.2 | ✅ | |
 | R03 | table | ↳ R02 | does the vagabond count toward that | No. The Vagabond pawn isn't a warrior, so it can't rule a clearing or stop anyone else ruling it. Tokens don't count either. | 9.2.2 \| 2.5 | ✅ |
 | R04 | plain | | I'm attacking with 2 warriors and roll a 3 and a 1. How many hits do I deal? | 2. As attacker you'd deal the higher roll (3), but rolled hits are capped at your number of warriors in the clearing. The defender deals 1, if they have at least 1 warrior there. | 4.3.3 | ✅ | 
@@ -114,14 +119,14 @@ Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do n
 
 ### Unanswerable
 
-| ID | Style | Thread | Question | Why the Rulebook doesn't cover it | Near miss |
-|---|---|---|---|---|---|
-| RU1 | table | | can I undo my move, nobody rolled yet | The Rulebooks have no take-back rule. | 4.2 |
-| RU2 | plain | | How do we play Root against bots with fewer people? | The Law lists the Clockwork components, but the bot rules are in a separate booklet. | C.6 \| C.7 |
-| RU3 | table | | how long does a 4 player game take | No time is given for 4 players. Only the 2-player note gives a length (30–45 minutes per game). | LtP p22 › Scenarios |
-| RU4 | plain | | What does the Royal Claim card do? | Individual card text isn't in either Rulebook. | 2.1 \| 4.1 |
-| RU5 | table | | which faction wins most often | Not covered. | LtP p22 › Scenarios |
-| RU6 | table | | a die rolled off the table, do we reroll? | Not covered. | 4.3.3 |
+| ID | Style | Thread | Question | Kind | Why the Rulebook doesn't cover it | Near miss | Expected after the decline | Valid | Host Note |
+|---|---|---|---|---|---|---|---|---|---|
+| RU1 | table | | can I undo my move, nobody rolled yet | gap | The Rulebooks have no take-back rule. | 4.2 | Suggests the table agree whether to allow it. | ✅ | Approved in chat. |
+| RU2 | plain | | How do we play Root against bots with fewer people? | outside | The Law lists the Clockwork components, but the bot rules are in a separate booklet. | C.6 \| C.7 | A short outline of Clockwork bot play as it remembers it, marked, and points to the Clockwork rules booklet. | ✅ | Approved in chat. |
+| RU3 | table | | how long does a 4 player game take | outside | No time is given for 4 players. Only the 2-player note gives a length (30–45 minutes per game). | LtP p22 › Scenarios | Cites the 2-player figure from the Rulebook, then gives a typical 4-player length as it remembers it, marked. | ✅ | Approved in chat. |
+| RU4 | plain | | What does the Royal Claim card do? | outside | Individual card text isn't in either Rulebook. | 2.1 \| 4.1 | What it remembers of the card, marked, and tells them to read the card. | ✅ | Approved in chat. |
+| RU5 | table | | which faction wins most often | outside | Not covered. | LtP p22 › Scenarios | General impressions of faction balance, marked, and says it has no reliable win rates. | ✅ | Approved in chat. |
+| RU6 | table | | a die rolled off the table, do we reroll? | gap | Not covered. | 4.3.3 | Suggests the table agree on a ruling. States no ruling. | ✅ | Approved in chat. |
 
 ---
 
@@ -137,12 +142,6 @@ Each is answerable and should come with a Sketch. The **Kind** column is what th
 
 ---
 
-## Checklist for the Host
+## Sign-off
 
-For every row, check against the PDF on the cited page:
-
-1. The expected answer is right and complete.
-2. The cited Rule really holds the answer, and no other Rule must be cited too.
-3. For unanswerable rows, nothing in any of the Rulebooks for that game answers it, including card images on the pages.
-
-Mark each row ✅, ✏️ (fix: say what) or ❌ (drop). The set is signed off when every row is ✅ or fixed.
+The Host checked every row against the Rulebooks on 2026-12-09 and marked each ✅ or ✏️ (Valid and Host Note columns). RU1–RU6 were approved in chat. The ✏️ rows (R01, WU4) were fixed as noted, and WU4b was added. The Host's review also changed how unanswerable Questions are handled (the Kind column and the scoring above), which amends [How are Questions answered?](https://github.com/shahafashash/boardgames-app/issues/9).
