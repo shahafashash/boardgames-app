@@ -2,20 +2,9 @@
 
 // Plain, functional screen: the phone design is still open (At-the-table UI).
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-
-type Member = { id: number; name: string; present: boolean };
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
-  return data as T;
-}
+import { call, type Member } from "@/client/api";
 
 export default function Home() {
   const [me, setMe] = useState<Member | null | undefined>(undefined);
@@ -94,6 +83,9 @@ function Tonight({ me, members, act }: { me: Member; members: Member[]; act: Act
       <p>
         You are <strong>{me.name}</strong>.{" "}
         <button onClick={act(() => call("DELETE", "/api/me"))}>Not you?</button>
+      </p>
+      <p>
+        <Link href="/library">Library</Link>
       </p>
       <h2>Members</h2>
       <ul>

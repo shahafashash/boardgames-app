@@ -1,0 +1,90 @@
+"use client";
+
+// One Game: its details, editing them, and removing it after a confirmation.
+// Plain, functional screen: the phone design is still open (At-the-table UI).
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { call, type Game, type Removal } from "@/client/api";
+import { GameDetails, GameForm, type GameInput } from "@/client/GameForm";
+
+function confirmation({ game, goesWith }: Removal): string {
+  const lines = [`Remove ${game.name} from the Library?`];
+  const list = (label: string, names: string[]) => {
+    if (names.length > 0) lines.push(`${label}: ${names.join(", ")}`);
+  };
+  list("Its Expansions", goesWith.expansions.map((e) => e.name));
+  list("Its Rulebooks", goesWith.rulebooks.map((r) => r.name));
+  list("Its Threads", goesWith.threads.map((t) => t.question));
+  if (lines.length > 1) lines.splice(1, 0, "These go with it:");
+  return lines.join("\n");
+}
+
+export default function GamePage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [game, setGame] = useState<Game | null | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    call<{ game: Game }>("GET", `/api/games/${id}`)
+      .then((r) => setGame(r.game))
+      .catch(() => setGame(null));
+  }, [id]);
+
+  const save = async (input: GameInput) => {
+    setError(null);
+    try {
+      const { game } = await call<{ game: Game }>("PATCH", `/api/games/${id}`, input);
+      setGame(game);
+      setEditing(false);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const remove = async () => {
+    setError(null);
+    try {
+      const removal = await call<Removal>("GET", `/api/games/${id}/removal`);
+      if (!window.confirm(confirmation(removal))) return;
+      await call("DELETE", `/api/games/${id}`);
+      router.push("/library");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  if (game === undefined) return <p>Loading…</p>;
+
+  return (
+    <main>
+      <p>
+        <Link href="/library">← Library</Link>
+      </p>
+      {game === null ? (
+        <p>This Game is not in the Library.</p>
+      ) : (
+        <>
+          <h1>{game.name}</h1>
+          {error && <p role="alert">{error}</p>}
+          {editing ? (
+            <>
+              <GameForm game={game} submitLabel="Save" onSubmit={save} />
+              <button onClick={() => setEditing(false)}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <GameDetails game={game} />
+              <p>
+                <button onClick={() => setEditing(true)}>Edit</button> <button onClick={remove}>Remove</button>
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

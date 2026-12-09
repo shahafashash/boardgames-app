@@ -1,24 +1,28 @@
 import "server-only";
 
-/** An error a phone should see, with its HTTP status. */
+/**
+ * An error a phone should see, with its HTTP status, and optionally more
+ * JSON fields beside `error` (e.g. the existing Game a duplicate points to).
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
   }
 }
 
 /**
- * Wraps a route handler body: turns ApiError into `{ error }` JSON with its
+ * Wraps a route handler body: turns ApiError into `{ error, ...extra }` JSON with its
  * status. Every route handler under src/app/api should use it.
  */
 export async function handle(work: () => Response | Promise<Response>): Promise<Response> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof ApiError) return Response.json({ error: error.message }, { status: error.status });
+    if (error instanceof ApiError) return Response.json({ ...error.extra, error: error.message }, { status: error.status });
     throw error;
   }
 }
