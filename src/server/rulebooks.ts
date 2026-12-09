@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { ApiError } from "./http";
 import { requireExpansion, requireGame } from "./library";
 import { extract, readItems } from "./rulebook/docling";
-import { buildRules, type Paragraph, type RuleDraft, type RuleKind } from "./rulebook/rules";
+import { linkRules } from "./rulebook/links";
+import { buildOutline, type Paragraph, type RuleDraft, type RuleKind } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
 
 /**
@@ -25,6 +26,8 @@ export type RuleView = {
   label: string;
   path: string[];
   kind: RuleKind;
+  /** The clause number ("9.2.9") in a Rulebook that numbers its clauses, else null. */
+  clause: string | null;
   /** How an answer cites it, e.g. "Combat Setup › Boss Setup, p. 11". */
   citation: string;
   /** The Rule's own text, paragraphs separated by blank lines. */
@@ -34,6 +37,19 @@ export type RuleView = {
   /** Everything in reading order; `split` cuts before one of these. */
   paragraphs: Paragraph[];
   pages: { page: number; image: string }[];
+  /** Ids of linked Rules of the same Rulebook, for rule search and for phones to open. */
+  links: RuleLinks;
+};
+
+export type RuleLinks = {
+  /** Rules whose clause numbers this Rule's text cites (a sub-clause reference opens its clause). */
+  references: number[];
+  /** Rules whose text cites this Rule's clause number. */
+  referencedBy: number[];
+  /** General Rules this faction or character Rule changes. */
+  changes: number[];
+  /** Faction or character Rules that change this general Rule. */
+  changedBy: number[];
 };
 
 export type RulebookView = {
@@ -52,7 +68,16 @@ export type RulebookView = {
 
 type RulebookRow = { id: number; game_id: number | null; expansion_id: number | null; status: RulebookStatus; problem: string | null };
 type DocumentRow = { id: number; rulebook_id: number; name: string; pages: number | null };
-type RuleRow = { id: number; rulebook_id: number; document_id: number; position: number; path: string; kind: RuleKind; paragraphs: string };
+type RuleRow = {
+  id: number;
+  rulebook_id: number;
+  document_id: number;
+  position: number;
+  path: string;
+  kind: RuleKind;
+  paragraphs: string;
+  clause: string | null;
+};
 
 // ---- Reading ----
 
@@ -77,7 +102,28 @@ function ruleRows(rulebookId: number): RuleRow[] {
   return runtime().storage.prepare("SELECT * FROM rule WHERE rulebook_id = ? ORDER BY position").all(rulebookId) as RuleRow[];
 }
 
-function toRule(row: RuleRow, documents: DocumentRow[]): RuleView {
+type LinkRow = { rule_id: number; target_id: number; kind: "reference" | "exception" };
+
+function linksOf(rulebookId: number): (ruleId: number) => RuleLinks {
+  const rows = runtime()
+    .storage.prepare(
+      `SELECT l.* FROM rule_link l JOIN rule r ON r.id = l.rule_id JOIN rule t ON t.id = l.target_id
+       WHERE r.rulebook_id = ? ORDER BY r.position, t.position`,
+    )
+    .all(rulebookId) as LinkRow[];
+  return (ruleId) => {
+    const ids = (kind: LinkRow["kind"], from: "rule_id" | "target_id", to: "rule_id" | "target_id") =>
+      rows.filter((l) => l.kind === kind && l[from] === ruleId).map((l) => l[to]);
+    return {
+      references: ids("reference", "rule_id", "target_id"),
+      referencedBy: ids("reference", "target_id", "rule_id"),
+      changes: ids("exception", "rule_id", "target_id"),
+      changedBy: ids("exception", "target_id", "rule_id"),
+    };
+  };
+}
+
+function toRule(row: RuleRow, documents: DocumentRow[], links: (ruleId: number) => RuleLinks): RuleView {
   const path = JSON.parse(row.path) as string[];
   const paragraphs = JSON.parse(row.paragraphs) as Paragraph[];
   const pages = [...new Set(paragraphs.map((p) => p.page))].sort((a, b) => a - b);
@@ -90,11 +136,13 @@ function toRule(row: RuleRow, documents: DocumentRow[]): RuleView {
     label,
     path,
     kind: row.kind,
+    clause: row.clause,
     citation: `${label}, ${pagesText(pages)}${from}`,
     text: paragraphs.filter((p) => !p.example).map((p) => p.text).join("\n\n"),
     examples: paragraphs.filter((p) => p.example).map((p) => p.text),
     paragraphs,
     pages: pages.map((page) => ({ page, image: `/api/rulebook-documents/${row.document_id}/pages/${page}` })),
+    links: links(row.id),
   };
 }
 
@@ -116,7 +164,7 @@ function toRulebook(row: RulebookRow): RulebookView {
     problem: status === "failed" ? (row.problem ?? "The import was interrupted; attach the PDFs again") : null,
     rulesFeatures: status === "accepted",
     documents: documents.map((d) => ({ id: d.id, name: d.name, pages: d.pages })),
-    rules: ruleRows(row.id).map((r) => toRule(r, documents)),
+    rules: ruleRows(row.id).map((r) => toRule(r, documents, linksOf(row.id))),
   };
 }
 
@@ -213,6 +261,7 @@ async function runImport(rt: Runtime, rulebookId: number) {
       .prepare("SELECT * FROM rulebook_document WHERE rulebook_id = ? ORDER BY position")
       .all(rulebookId) as DocumentRow[];
     const built: { document: DocumentRow; pages: number; rules: RuleDraft[] }[] = [];
+    let needsReview = false;
     for (const document of documents) {
       const dir = documentDir(rt, rulebookId, document.id);
       let extraction;
@@ -221,20 +270,37 @@ async function runImport(rt: Runtime, rulebookId: number) {
       } catch (error) {
         throw new Error(`Docling could not read ${document.name}: ${(error as Error).message}`);
       }
-      built.push({ document, pages: extraction.pageCount, rules: buildRules(readItems(extraction.document)) });
+      const outline = buildOutline(readItems(extraction.document));
+      needsReview ||= outline.needsReview;
+      built.push({ document, pages: extraction.pageCount, rules: outline.rules });
     }
     inTransaction(rt, () => {
       let position = 0;
+      const inserted: { id: number; rule: RuleDraft }[] = [];
       const insert = rt.storage.prepare(
-        "INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs, clause) VALUES (?, ?, ?, ?, ?, ?, ?)",
       );
       for (const { document, pages, rules } of built) {
         rt.storage.prepare("UPDATE rulebook_document SET pages = ? WHERE id = ?").run(pages, document.id);
         for (const rule of rules) {
-          insert.run(rulebookId, document.id, position++, JSON.stringify(rule.path), rule.kind, JSON.stringify(rule.paragraphs));
+          const { lastInsertRowid } = insert.run(
+            rulebookId,
+            document.id,
+            position++,
+            JSON.stringify(rule.path),
+            rule.kind,
+            JSON.stringify(rule.paragraphs),
+            rule.clause ?? null,
+          );
+          inserted.push({ id: Number(lastInsertRowid), rule });
         }
       }
-      rt.storage.prepare("UPDATE rulebook SET status = 'review' WHERE id = ? AND status = 'importing'").run(rulebookId);
+      const link = rt.storage.prepare("INSERT INTO rule_link (rule_id, target_id, kind) VALUES (?, ?, ?)");
+      for (const { from, to, kind } of linkRules(inserted.map((r) => r.rule))) link.run(inserted[from].id, inserted[to].id, kind);
+      // The outline review is skipped when every document's clause numbers form a complete tree.
+      rt.storage
+        .prepare("UPDATE rulebook SET status = ? WHERE id = ? AND status = 'importing'")
+        .run(needsReview ? "review" : "accepted", rulebookId);
     });
   } catch (error) {
     try {
@@ -268,7 +334,7 @@ function cleanPath(value: unknown): string[] {
 
 function ruleView(ruleId: number): RuleView {
   const row = runtime().storage.prepare("SELECT * FROM rule WHERE id = ?").get(ruleId) as RuleRow;
-  return toRule(row, documentsOf(row.rulebook_id));
+  return toRule(row, documentsOf(row.rulebook_id), linksOf(row.rulebook_id));
 }
 
 /** Fix a Rule's heading path. */
@@ -291,6 +357,10 @@ export function mergeRule(ruleId: number): RuleView {
   const paragraphs = [...JSON.parse(previous.paragraphs), ...JSON.parse(rule.paragraphs)];
   inTransaction(runtime(), () => {
     storage.prepare("UPDATE rule SET paragraphs = ? WHERE id = ?").run(JSON.stringify(paragraphs), previous.id);
+    // The merged Rule's links now belong to the Rule it joined.
+    storage.prepare("UPDATE OR IGNORE rule_link SET rule_id = ? WHERE rule_id = ?").run(previous.id, rule.id);
+    storage.prepare("UPDATE OR IGNORE rule_link SET target_id = ? WHERE target_id = ?").run(previous.id, rule.id);
+    storage.prepare("DELETE FROM rule_link WHERE rule_id = target_id").run();
     storage.prepare("DELETE FROM rule WHERE id = ?").run(rule.id);
   });
   return ruleView(previous.id);

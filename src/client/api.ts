@@ -108,12 +108,15 @@ export type Rule = {
   document: number;
   label: string;
   path: string[];
-  kind: "section" | "table" | "entry" | "faq";
+  kind: "section" | "clause" | "table" | "entry" | "faq";
+  clause: string | null;
   citation: string;
   text: string;
   examples: string[];
   paragraphs: Paragraph[];
   pages: { page: number; image: string }[];
+  /** Ids of linked Rules: clause references, and faction Rules changing general ones. */
+  links: { references: number[]; referencedBy: number[]; changes: number[]; changedBy: number[] };
 };
 
 export type Rulebook = {
