@@ -1,1 +1,28 @@
 # boardgames-app
+
+A private companion app for the group's Game Nights. See `PRODUCT.md` and `GLOSSARY.md`.
+
+## Starting it on Game Night (for the Host)
+
+Needs Node.js 24 or newer on the laptop.
+
+```sh
+npm install          # first time, and after updating the code
+npm run build        # first time, and after updating the code
+npm start            # starts the app on port 3000, reachable on the home Wi-Fi
+```
+
+Then find the laptop's address on the Wi-Fi (`ipconfig getifaddr en0` on macOS) and have
+everyone open `http://<that address>:3000` on their phones. If macOS asks whether to accept
+incoming connections for `node`, allow it. Stop the app with Ctrl-C when the evening is over.
+
+Everything is kept in one file, `data/boardgames.sqlite` (set `BOARDGAMES_DB` to use another path).
+Stopping and starting the app keeps Members and who is present tonight.
+
+## Development
+
+```sh
+npm test             # behaviour tests against the server API, in-process, fresh storage per test
+npm run typecheck
+npm run dev          # dev server on 0.0.0.0:3000
+```
