@@ -2,16 +2,19 @@ import "server-only";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ApiError } from "./http";
-import { requireGame } from "./library";
+import { requireExpansion, requireGame } from "./library";
 import { extract, readItems } from "./rulebook/docling";
 import { buildRules, type Paragraph, type RuleDraft, type RuleKind } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
 
 /**
- * Rulebooks: attaching PDFs to a Game (or Expansion, which is a Game too),
- * importing them with Docling into Rules, the outline review, and acceptance,
- * which turns the Game's rules features on.
+ * Rulebooks: attaching PDFs to a Game or an Expansion, importing them with
+ * Docling into Rules, the outline review, and acceptance, which turns the
+ * rules features on.
  */
+
+/** Whose Rulebook: a Game's or an Expansion's (each has at most one). */
+export type Owner = { game: number } | { expansion: number };
 
 export type RulebookStatus = "importing" | "review" | "accepted" | "failed";
 
@@ -35,7 +38,9 @@ export type RuleView = {
 
 export type RulebookView = {
   id: number;
-  gameId: number;
+  /** The Game or the Expansion it belongs to; the other is null. */
+  gameId: number | null;
+  expansionId: number | null;
   status: RulebookStatus;
   /** Why the import failed, when it did. */
   problem: string | null;
@@ -45,14 +50,21 @@ export type RulebookView = {
   rules: RuleView[];
 };
 
-type RulebookRow = { id: number; game_id: number; status: RulebookStatus; problem: string | null };
+type RulebookRow = { id: number; game_id: number | null; expansion_id: number | null; status: RulebookStatus; problem: string | null };
 type DocumentRow = { id: number; rulebook_id: number; name: string; pages: number | null };
 type RuleRow = { id: number; rulebook_id: number; document_id: number; position: number; path: string; kind: RuleKind; paragraphs: string };
 
 // ---- Reading ----
 
-function rulebookRow(gameId: number): RulebookRow | undefined {
-  return runtime().storage.prepare("SELECT * FROM rulebook WHERE game_id = ?").get(gameId) as RulebookRow | undefined;
+/** Checks the Game or Expansion is in the Library (404 otherwise). */
+function requireOwner(owner: Owner) {
+  if ("game" in owner) requireGame(owner.game);
+  else requireExpansion(owner.expansion);
+}
+
+function rulebookRow(owner: Owner): RulebookRow | undefined {
+  const [column, id] = "game" in owner ? ["game_id", owner.game] : ["expansion_id", owner.expansion];
+  return runtime().storage.prepare(`SELECT * FROM rulebook WHERE ${column} = ?`).get(id) as RulebookRow | undefined;
 }
 
 function documentsOf(rulebookId: number): DocumentRow[] {
@@ -99,6 +111,7 @@ function toRulebook(row: RulebookRow): RulebookView {
   return {
     id: row.id,
     gameId: row.game_id,
+    expansionId: row.expansion_id,
     status,
     problem: status === "failed" ? (row.problem ?? "The import was interrupted; attach the PDFs again") : null,
     rulesFeatures: status === "accepted",
@@ -107,10 +120,10 @@ function toRulebook(row: RulebookRow): RulebookView {
   };
 }
 
-/** A Game's Rulebook, or null if it has none (a Game can be in the Library without one). */
-export function rulebookOf(gameId: number): RulebookView | null {
-  requireGame(gameId);
-  const row = rulebookRow(gameId);
+/** A Game's or Expansion's Rulebook, or null if it has none (a Game can be in the Library without one). */
+export function rulebookOf(owner: Owner): RulebookView | null {
+  requireOwner(owner);
+  const row = rulebookRow(owner);
   return row ? toRulebook(row) : null;
 }
 
@@ -118,13 +131,23 @@ export function rulebookOf(gameId: number): RulebookView | null {
 
 const PDF_MAGIC = "%PDF-";
 
+/** The files a phone uploaded as multipart form field `documents`. */
+export async function uploadedDocuments(request: Request): Promise<File[]> {
+  try {
+    const form = await request.formData();
+    return form.getAll("documents").filter((f): f is File => typeof f !== "string");
+  } catch {
+    throw new ApiError(400, "Attach the PDFs as a form upload");
+  }
+}
+
 /**
  * Attach one or more PDFs to a Game as its Rulebook and start importing them.
  * Import runs in the background (Docling takes a minute or two per document);
  * phones see `status: "importing"` until the outline is ready for review.
  */
-export async function attachRulebook(gameId: number, files: File[]): Promise<RulebookView> {
-  requireGame(gameId);
+export async function attachRulebook(owner: Owner, files: File[]): Promise<RulebookView> {
+  requireOwner(owner);
   if (files.length === 0) throw new ApiError(400, "Attach at least one PDF");
   const pdfs = await Promise.all(files.map(async (f) => ({ name: f.name || "Rulebook.pdf", bytes: new Uint8Array(await f.arrayBuffer()) })));
   for (const pdf of pdfs) {
@@ -132,13 +155,17 @@ export async function attachRulebook(gameId: number, files: File[]): Promise<Rul
       throw new ApiError(400, `${pdf.name} is not a PDF`);
     }
   }
-  const existing = rulebookRow(gameId);
-  if (existing && toRulebook(existing).status !== "failed") throw new ApiError(409, "This Game already has a Rulebook");
+  const existing = rulebookRow(owner);
+  if (existing && toRulebook(existing).status !== "failed") throw new ApiError(409, "This already has a Rulebook");
 
   const rt = runtime();
   const rulebookId = inTransaction(rt, () => {
     if (existing) deleteRulebook(rt, existing.id);
-    const id = Number(rt.storage.prepare("INSERT INTO rulebook (game_id, status) VALUES (?, 'importing')").run(gameId).lastInsertRowid);
+    const id = Number(
+      rt.storage
+        .prepare("INSERT INTO rulebook (game_id, expansion_id, status) VALUES (?, ?, 'importing')")
+        .run("game" in owner ? owner.game : null, "expansion" in owner ? owner.expansion : null).lastInsertRowid,
+    );
     pdfs.forEach((pdf, position) => {
       const docId = Number(
         rt.storage
@@ -152,7 +179,7 @@ export async function attachRulebook(gameId: number, files: File[]): Promise<Rul
     return id;
   });
   startImport(rt, rulebookId);
-  return toRulebook(rulebookRow(gameId)!);
+  return toRulebook(rulebookRow(owner)!);
 }
 
 function rulebookDir(rt: Runtime, rulebookId: number) {
@@ -304,36 +331,45 @@ export function deleteRule(ruleId: number): void {
  * Accept the outline, as reviewed or as the app guessed it. This turns the
  * Game's rules features on.
  */
-export function acceptRulebook(gameId: number): RulebookView {
-  requireGame(gameId);
-  const row = rulebookRow(gameId);
-  if (!row) throw new ApiError(404, "This Game has no Rulebook");
+export function acceptRulebook(owner: Owner): RulebookView {
+  requireOwner(owner);
+  const row = rulebookRow(owner);
+  if (!row) throw new ApiError(404, "No Rulebook is attached");
   if (row.status !== "review") throw new ApiError(409, row.status === "accepted" ? "Already accepted" : "The import has not finished");
   runtime().storage.prepare("UPDATE rulebook SET status = 'accepted' WHERE id = ?").run(row.id);
-  return toRulebook(rulebookRow(gameId)!);
+  return toRulebook(rulebookRow(owner)!);
 }
 
 /**
- * A Game's Rules, for its rules features (browsing, search, Questions). Refused
- * until the Rulebook's outline is accepted.
+ * A Game's or Expansion's Rules, for the rules features (browsing, search,
+ * Questions). Refused until the Rulebook's outline is accepted.
  */
-export function acceptedRules(gameId: number): RuleView[] {
-  requireGame(gameId);
-  const row = rulebookRow(gameId);
-  if (!row) throw new ApiError(404, "This Game has no Rulebook");
+export function acceptedRules(owner: Owner): RuleView[] {
+  requireOwner(owner);
+  const row = rulebookRow(owner);
+  if (!row) throw new ApiError(404, "No Rulebook is attached");
   if (row.status !== "accepted") throw new ApiError(409, "The Rulebook's outline has not been accepted yet");
   return toRulebook(row).rules;
 }
 
 // ---- Removing ----
 
-/** The Rulebooks of these Games, for the confirmation before removing them, named by their documents. */
-export function rulebooksOf(gameIds: number[]): { id: number; name: string }[] {
-  if (gameIds.length === 0) return [];
+/**
+ * The Rulebooks that go when a Game is removed (its own, then its Expansions'),
+ * for the confirmation, named by their documents ("Homeland: Homeland Rules.pdf").
+ */
+export function rulebooksGoingWith(gameId: number): { id: number; name: string }[] {
   const rows = runtime()
-    .storage.prepare(`SELECT id FROM rulebook WHERE game_id IN (${gameIds.map(() => "?").join(", ")}) ORDER BY id`)
-    .all(...gameIds) as { id: number }[];
-  return rows.map(({ id }) => ({ id, name: documentsOf(id).map((d) => d.name).join(", ") }));
+    .storage.prepare(
+      `SELECT r.id, e.name AS expansion FROM rulebook r LEFT JOIN expansion e ON e.id = r.expansion_id
+       WHERE r.game_id = ? OR e.game_id = ?
+       ORDER BY r.expansion_id IS NOT NULL, e.name COLLATE NOCASE`,
+    )
+    .all(gameId, gameId) as { id: number; expansion: string | null }[];
+  return rows.map(({ id, expansion }) => {
+    const documents = documentsOf(id).map((d) => d.name).join(", ");
+    return { id, name: expansion ? `${expansion}: ${documents}` : documents };
+  });
 }
 
 /**

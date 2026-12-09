@@ -36,7 +36,25 @@ export type Game = {
   playTime: number | null;
   complexity: number | null;
   modes: Mode[];
-  display: Record<"players" | "bestPlayers" | "playTime" | "complexity" | "modes", string>;
+  /** Phone-ready strings, with a note per Expansion that changes a detail. */
+  display: Display;
+  expansions: Expansion[];
+};
+
+export type Display = Record<"players" | "bestPlayers" | "playTime" | "complexity" | "modes", string>;
+
+/** Only what an Expansion changes when played with its base Game (`null` = no change), plus Modes it adds. */
+export type Expansion = {
+  id: number;
+  gameId: number;
+  name: string;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  bestPlayers: number | null;
+  playTime: number | null;
+  complexity: number | null;
+  modes: Mode[];
+  display: Display;
 };
 
 export type Removal = {
@@ -65,7 +83,8 @@ export type Rule = {
 
 export type Rulebook = {
   id: number;
-  gameId: number;
+  gameId: number | null;
+  expansionId: number | null;
   status: "importing" | "review" | "accepted" | "failed";
   problem: string | null;
   rulesFeatures: boolean;

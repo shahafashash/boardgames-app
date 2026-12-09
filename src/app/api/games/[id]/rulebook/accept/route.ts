@@ -11,6 +11,6 @@ type Context = { params: Promise<{ id: string }> };
 export function POST(request: Request, { params }: Context) {
   return handle(async () => {
     requireMemberOnPhone(request);
-    return Response.json({ rulebook: acceptRulebook(idParam((await params).id)) });
+    return Response.json({ rulebook: acceptRulebook({ game: idParam((await params).id) }) });
   });
 }

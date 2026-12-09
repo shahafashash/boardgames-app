@@ -34,14 +34,35 @@ export const migrations: string[] = [
     PRIMARY KEY (game_id, mode)
   );
   `,
-  // 3: Rulebooks, their documents and Rules.
+  // 3: Expansions, each under one base Game. Details are NULL where the Expansion changes nothing.
+  `
+  CREATE TABLE expansion (
+    id           INTEGER PRIMARY KEY,
+    game_id      INTEGER NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL COLLATE NOCASE,
+    min_players  INTEGER,
+    max_players  INTEGER,
+    best_players INTEGER,
+    play_time    INTEGER,
+    complexity   INTEGER,
+    UNIQUE (game_id, name)
+  );
+  CREATE TABLE expansion_mode (
+    expansion_id INTEGER NOT NULL REFERENCES expansion(id) ON DELETE CASCADE,
+    mode         TEXT NOT NULL CHECK (mode IN ('competitive', 'co-op', 'solo')),
+    PRIMARY KEY (expansion_id, mode)
+  );
+  `,
+  // 4: Rulebooks (of a Game or of an Expansion), their documents and Rules.
   `
   -- status: importing → review → accepted, or failed. Rules features need 'accepted'.
   CREATE TABLE rulebook (
-    id      INTEGER PRIMARY KEY,
-    game_id INTEGER NOT NULL UNIQUE REFERENCES game(id) ON DELETE CASCADE,
-    status  TEXT NOT NULL CHECK (status IN ('importing', 'review', 'accepted', 'failed')),
-    problem TEXT
+    id           INTEGER PRIMARY KEY,
+    game_id      INTEGER UNIQUE REFERENCES game(id) ON DELETE CASCADE,
+    expansion_id INTEGER UNIQUE REFERENCES expansion(id) ON DELETE CASCADE,
+    status       TEXT NOT NULL CHECK (status IN ('importing', 'review', 'accepted', 'failed')),
+    problem      TEXT,
+    CHECK ((game_id IS NULL) <> (expansion_id IS NULL))
   );
   -- One PDF of a Rulebook. pages is NULL until Docling has read it.
   -- The PDF and its page images live in files/rulebooks/<rulebook id>/<document id>/.

@@ -27,9 +27,9 @@ beforeEach(async () => {
 afterEach(() => app.close());
 
 /** Wait for Docling to finish and return the Rulebook as phones see it. */
-async function imported(phone: Phone = dana, id = gameId) {
+async function imported(phone: Phone = dana, id = gameId, of: "games" | "expansions" = "games") {
   for (let i = 0; i < 200; i++) {
-    const { body } = await phone.get(`/api/games/${id}/rulebook`);
+    const { body } = await phone.get(`/api/${of}/${id}/rulebook`);
     if (body.rulebook?.status !== "importing") return body.rulebook;
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -145,6 +145,57 @@ describe("attaching a Rulebook", () => {
     ]);
     expect(retried.status).toBe(202);
     expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup"]);
+  });
+});
+
+describe("an Expansion's Rulebook", () => {
+  async function addExpansion() {
+    return (await dana.post(`/api/games/${gameId}/expansions`, { name: "Downfall" })).body.expansion.id as number;
+  }
+
+  it("an Expansion has a Rulebook of its own, reviewed and accepted like a Game's", async () => {
+    const expansionId = await addExpansion();
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", [[heading("Setup"), text("Shuffle.")]])]);
+
+    const attached = await dana.upload(`/api/expansions/${expansionId}/rulebook`, "documents", [
+      rulebookPdf("Downfall Rules", [[heading("Bosses"), text("Play the bosses in reverse.")]]),
+    ]);
+
+    expect(attached.status).toBe(202);
+    const rulebook = await imported(dana, expansionId, "expansions");
+    expect(rulebook).toMatchObject({ status: "review", gameId: null, expansionId });
+    expect(rulebook.rules.map((r: any) => r.citation)).toEqual(["Bosses, p. 1"]);
+    expect((await dana.get(`/api/expansions/${expansionId}/rules`)).status).toBe(409);
+    expect((await dana.post(`/api/expansions/${expansionId}/rulebook/accept`)).body.rulebook.rulesFeatures).toBe(true);
+    expect((await dana.get(`/api/expansions/${expansionId}/rules`)).body.rules.map((r: any) => r.label)).toEqual(["Bosses"]);
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup"]);
+  });
+
+  it("removing a Game lists and removes its Expansions' Rulebooks too", async () => {
+    const expansionId = await addExpansion();
+    await dana.upload(`/api/expansions/${expansionId}/rulebook`, "documents", [
+      rulebookPdf("Downfall Rules", [[heading("Bosses"), text("Play the bosses in reverse.")]]),
+    ]);
+    const rulebook = await imported(dana, expansionId, "expansions");
+
+    const confirm = await dana.get(`/api/games/${gameId}/removal`);
+    expect(confirm.body.goesWith.rulebooks).toEqual([{ id: rulebook.id, name: "Downfall: Downfall Rules.pdf" }]);
+
+    await dana.delete(`/api/games/${gameId}`);
+    expect((await dana.get(rulebook.rules[0].pages[0].image)).status).toBe(404);
+  });
+
+  it("removing an Expansion removes its Rulebook", async () => {
+    const expansionId = await addExpansion();
+    await dana.upload(`/api/expansions/${expansionId}/rulebook`, "documents", [
+      rulebookPdf("Downfall Rules", [[heading("Bosses"), text("Play the bosses in reverse.")]]),
+    ]);
+    const rulebook = await imported(dana, expansionId, "expansions");
+
+    await dana.delete(`/api/expansions/${expansionId}`);
+
+    expect((await dana.get(rulebook.rules[0].pages[0].image)).status).toBe(404);
+    expect((await dana.get(`/api/expansions/${expansionId}/rulebook`)).status).toBe(404);
   });
 });
 
