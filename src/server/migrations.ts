@@ -105,7 +105,16 @@ export const migrations: string[] = [
   );
   CREATE INDEX rule_by_rulebook ON rule (rulebook_id, position);
   `,
-  // 6: Adding and replacing Rulebook documents, errata links, and the record of
+  // 6: each Member's ranking in the open Pick's Vote, secret until it closes. Gone with the Pick.
+  `
+  CREATE TABLE ranking (
+    pick_id   INTEGER NOT NULL REFERENCES pick(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+    games     TEXT NOT NULL, -- JSON: game ids, first choice first (3/2/1 points)
+    PRIMARY KEY (pick_id, member_id)
+  );
+  `,
+  // 7: Adding and replacing Rulebook documents, errata links, and the record of
   // changed or removed Rules (for "may be out of date").
   `
   -- accepted: 1 once the outline has been accepted; rules features stay on through later re-imports.
