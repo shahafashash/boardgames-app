@@ -1,5 +1,6 @@
 import "server-only";
 import { ApiError } from "./http";
+import { removeLeftoverRulebookFiles, rulebooksOf } from "./rulebooks";
 import { runtime } from "./runtime";
 
 /** The ways a Game can be played, in the order the app lists them. */
@@ -230,11 +231,12 @@ export type Removal = {
 };
 
 export function removalOf(id: number): Removal {
-  return { game: requireGame(id), goesWith: { expansions: [], rulebooks: [], threads: [] } };
+  return { game: requireGame(id), goesWith: { expansions: [], rulebooks: rulebooksOf([id]), threads: [] } };
 }
 
 /** Remove a Game and everything its Removal lists. Any Member may. */
 export function removeGame(id: number): void {
   requireGame(id);
   runtime().storage.prepare("DELETE FROM game WHERE id = ?").run(id);
+  removeLeftoverRulebookFiles();
 }

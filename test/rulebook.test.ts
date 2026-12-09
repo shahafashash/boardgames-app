@@ -1,0 +1,470 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  clipped,
+  heading,
+  listItem,
+  pageFooter,
+  pageHeader,
+  picture,
+  rulebookPdf,
+  table,
+  text,
+  title,
+  unreadablePdf,
+  words,
+} from "./docling";
+import { createTestApp, type Phone, type TestApp } from "./harness";
+
+let app: TestApp;
+let dana: Phone;
+let gameId: number;
+beforeEach(async () => {
+  app = createTestApp({ now: "2026-12-10T20:00:00" });
+  dana = app.phone();
+  await dana.post("/api/me", { name: "Dana" });
+  gameId = (await dana.post("/api/games", { name: "Spire Climb", minPlayers: 1, maxPlayers: 4 })).body.game.id;
+});
+afterEach(() => app.close());
+
+/** Wait for Docling to finish and return the Rulebook as phones see it. */
+async function imported(phone: Phone = dana, id = gameId) {
+  for (let i = 0; i < 200; i++) {
+    const { body } = await phone.get(`/api/games/${id}/rulebook`);
+    if (body.rulebook?.status !== "importing") return body.rulebook;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("import never finished");
+}
+
+describe("importing a Rulebook", () => {
+  it("a Member attaches a PDF and its headings become Rules named by heading, with their page", async () => {
+    const attached = await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Setup"), text(`Shuffle the deck. ${words(25)}`)],
+        [heading("Taking a Turn"), text(`Draw five cards. ${words(25)}`), text("Then play cards.")],
+      ]),
+    ]);
+
+    expect(attached.status).toBe(202);
+    expect(attached.body.rulebook.status).toBe("importing");
+    const rulebook = await imported(app.phone());
+    expect(rulebook.status).toBe("review");
+    expect(rulebook.documents).toEqual([expect.objectContaining({ name: "Spire Rules.pdf", pages: 2 })]);
+    expect(rulebook.rules.map((r: any) => [r.label, r.citation, r.text])).toEqual([
+      ["Setup", "Setup, p. 1", `Shuffle the deck. ${words(25)}`],
+      ["Taking a Turn", "Taking a Turn, p. 2", `Draw five cards. ${words(25)}\n\nThen play cards.`],
+    ]);
+  });
+
+  it("each Rule opens the image of its page", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Setup"), text(`Shuffle the deck. ${words(25)}`)],
+        [heading("Combat"), text(`Fight the enemy. ${words(25)}`)],
+      ]),
+    ]);
+    const combat = (await imported()).rules[1];
+
+    expect(combat.pages).toEqual([{ page: 2, image: expect.any(String) }]);
+    const image = await app.phone().get(combat.pages[0].image);
+    expect(image.status).toBe(200);
+    expect(image.type).toBe("image/png");
+    expect(image.body.toString()).toBe("PNG Spire Rules page 2");
+  });
+
+  it("a Rule that runs onto the next page lists both pages", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [[heading("Setup"), text(`Shuffle the deck. ${words(25)}`)], [text("Then deal.")]]),
+    ]);
+
+    const [setup] = (await imported()).rules;
+
+    expect(setup.citation).toBe("Setup, pp. 1–2");
+    expect(setup.pages.map((p: any) => p.page)).toEqual([1, 2]);
+  });
+});
+
+describe("attaching a Rulebook", () => {
+  it("a Rulebook can be several PDFs, and each Rule's citation names its document", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [[heading("Setup"), text(`Shuffle the deck. ${words(25)}`)]]),
+      rulebookPdf("Spire FAQ", [[], [heading("Rewards"), text(`Skipping is allowed. ${words(25)}`)]]),
+    ]);
+
+    const rulebook = await imported();
+
+    expect(rulebook.documents.map((d: any) => [d.name, d.pages])).toEqual([
+      ["Spire Rules.pdf", 1],
+      ["Spire FAQ.pdf", 2],
+    ]);
+    expect(rulebook.rules.map((r: any) => r.citation)).toEqual(["Setup, p. 1 (Spire Rules)", "Rewards, p. 2 (Spire FAQ)"]);
+    const image = await dana.get(rulebook.rules[1].pages[0].image);
+    expect(image.body.toString()).toBe("PNG Spire FAQ page 2");
+  });
+
+  it("a Game stays in the Library without a Rulebook", async () => {
+    expect((await dana.get(`/api/games/${gameId}/rulebook`)).body).toEqual({ rulebook: null });
+    expect((await dana.get(`/api/games/${gameId}/rules`)).status).toBe(404);
+  });
+
+  it("only PDFs are accepted, at least one", async () => {
+    const notPdf = await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [{ name: "rules.docx", bytes: "PK not a pdf" }]);
+    expect(notPdf.status).toBe(400);
+    expect((await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [])).status).toBe(400);
+    expect((await dana.get(`/api/games/${gameId}/rulebook`)).body).toEqual({ rulebook: null });
+  });
+
+  it("a phone that has not picked a name cannot attach a Rulebook", async () => {
+    const attached = await app.phone().upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", [])]);
+    expect(attached.status).toBe(401);
+  });
+
+  it("attaching to a Game that is not in the Library finds nothing", async () => {
+    expect((await dana.upload("/api/games/999/rulebook", "documents", [rulebookPdf("Spire Rules", [])])).status).toBe(404);
+  });
+
+  it("a Game that already has a Rulebook does not take a second one", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", [[heading("Setup"), text("Shuffle.")]])]);
+    await imported();
+
+    const again = await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Other", [])]);
+
+    expect(again.status).toBe(409);
+  });
+
+  it("when Docling cannot read a PDF the import fails with its reason, and the PDFs can be attached again", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [unreadablePdf("Broken Rules", "PDF is encrypted")]);
+
+    const failed = await imported();
+
+    expect(failed).toMatchObject({ status: "failed", rulesFeatures: false, rules: [] });
+    expect(failed.problem).toContain("Broken Rules.pdf");
+    expect(failed.problem).toContain("PDF is encrypted");
+    const retried = await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [[heading("Setup"), text("Shuffle.")]]),
+    ]);
+    expect(retried.status).toBe(202);
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup"]);
+  });
+});
+
+describe("removing a Game with a Rulebook", () => {
+  it("the confirmation lists the Rulebook, and removing the Game removes it with its page images", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", [[heading("Setup"), text("Shuffle.")]])]);
+    const rulebook = await imported();
+
+    const confirm = await dana.get(`/api/games/${gameId}/removal`);
+    expect(confirm.body.goesWith.rulebooks).toEqual([{ id: rulebook.id, name: "Spire Rules.pdf" }]);
+
+    expect((await dana.delete(`/api/games/${gameId}`)).status).toBe(200);
+    expect((await dana.get(rulebook.rules[0].pages[0].image)).status).toBe(404);
+    expect((await dana.patch(`/api/rules/${rulebook.rules[0].id}`, { path: ["X"] })).status).toBe(404);
+  });
+});
+
+describe("reviewing the outline", () => {
+  const book = [
+    [heading("Setup"), text(`Shuffle the deck. ${words(25)}`), text(`Pick a hero. ${words(25)}`)],
+    [heading("Combat"), text(`Fight the enemy. ${words(25)}`)],
+    [heading("Rewards"), text(`Take a card. ${words(25)}`)],
+  ];
+
+  it("rules features stay off until a Member accepts the outline", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const inReview = await imported();
+
+    expect(inReview.rulesFeatures).toBe(false);
+    expect((await dana.get(`/api/games/${gameId}/rules`)).status).toBe(409);
+
+    const accepted = await dana.post(`/api/games/${gameId}/rulebook/accept`);
+
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.rulebook).toMatchObject({ status: "accepted", rulesFeatures: true });
+    const rules = await app.phone().get(`/api/games/${gameId}/rules`);
+    expect(rules.status).toBe(200);
+    expect(rules.body.rules.map((r: any) => r.label)).toEqual(["Setup", "Combat", "Rewards"]);
+  });
+
+  it("a Member fixes a Rule's heading path", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const combat = (await imported()).rules[1];
+
+    const fixed = await dana.patch(`/api/rules/${combat.id}`, { path: ["Playing", " Combat "] });
+
+    expect(fixed.status).toBe(200);
+    expect(fixed.body.rule).toMatchObject({ label: "Playing › Combat", citation: "Playing › Combat, p. 2" });
+    expect((await imported()).rules[1].label).toBe("Playing › Combat");
+    expect((await dana.patch(`/api/rules/${combat.id}`, { path: [] })).status).toBe(400);
+  });
+
+  it("a Member merges a Rule into the one before it", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const combat = (await imported()).rules[1];
+
+    const merged = await dana.post(`/api/rules/${combat.id}/merge`);
+
+    expect(merged.status).toBe(200);
+    const rules = (await imported()).rules;
+    expect(rules.map((r: any) => [r.label, r.citation])).toEqual([
+      ["Setup", "Setup, pp. 1–2"],
+      ["Rewards", "Rewards, p. 3"],
+    ]);
+    expect(rules[0].text).toBe(`Shuffle the deck. ${words(25)}\n\nPick a hero. ${words(25)}\n\nFight the enemy. ${words(25)}`);
+    expect((await dana.post(`/api/rules/${rules[0].id}/merge`)).status).toBe(400);
+  });
+
+  it("a Member splits a Rule before one of its paragraphs, naming the new Rule", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const setup = (await imported()).rules[0];
+
+    const split = await dana.post(`/api/rules/${setup.id}/split`, { at: 1, path: ["Setup", "Heroes"] });
+
+    expect(split.status).toBe(200);
+    expect((await imported()).rules.map((r: any) => [r.label, r.text])).toEqual([
+      ["Setup", `Shuffle the deck. ${words(25)}`],
+      ["Setup › Heroes", `Pick a hero. ${words(25)}`],
+      ["Combat", `Fight the enemy. ${words(25)}`],
+      ["Rewards", `Take a card. ${words(25)}`],
+    ]);
+    expect((await dana.post(`/api/rules/${setup.id}/split`, { at: 0, path: ["Nope"] })).status).toBe(400);
+  });
+
+  it("a Member deletes a Rule from the outline", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const combat = (await imported()).rules[1];
+
+    expect((await dana.delete(`/api/rules/${combat.id}`)).status).toBe(200);
+
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup", "Rewards"]);
+    expect((await dana.delete(`/api/rules/${combat.id}`)).status).toBe(404);
+  });
+
+  it("once accepted, the outline is settled", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const combat = (await imported()).rules[1];
+    await dana.post(`/api/games/${gameId}/rulebook/accept`);
+
+    expect((await dana.delete(`/api/rules/${combat.id}`)).status).toBe(409);
+    expect((await dana.post(`/api/games/${gameId}/rulebook/accept`)).status).toBe(409);
+  });
+
+  it("a phone that has not picked a name cannot review or accept the outline", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    const combat = (await imported()).rules[1];
+    const stranger = app.phone();
+
+    expect((await stranger.patch(`/api/rules/${combat.id}`, { path: ["X"] })).status).toBe(401);
+    expect((await stranger.post(`/api/rules/${combat.id}/merge`)).status).toBe(401);
+    expect((await stranger.post(`/api/rules/${combat.id}/split`, { at: 1 })).status).toBe(401);
+    expect((await stranger.delete(`/api/rules/${combat.id}`)).status).toBe(401);
+    expect((await stranger.post(`/api/games/${gameId}/rulebook/accept`)).status).toBe(401);
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup", "Combat", "Rewards"]);
+  });
+});
+
+async function importPages(pages: Parameters<typeof rulebookPdf>[1]) {
+  await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", pages)]);
+  return (await imported()).rules as any[];
+}
+
+describe("cleaning up the outline", () => {
+  it("a heading with about 20 words or fewer folds into the next heading's label, its words kept", async () => {
+    const rules = await importPages([
+      [
+        heading("Combat Setup"),
+        heading("Boss Setup"),
+        text(`Place the boss. ${words(25)}`),
+        heading("Card Types"),
+        text("There are three types."),
+        heading("Attacks"),
+        text(`Attacks deal damage. ${words(25)}`),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text])).toEqual([
+      ["Combat Setup › Boss Setup", `Place the boss. ${words(25)}`],
+      ["Card Types › Attacks", `There are three types.\n\nAttacks deal damage. ${words(25)}`],
+    ]);
+  });
+
+  it("a short last section stays a Rule of its own", async () => {
+    const rules = await importPages([[heading("Setup"), text(`Shuffle. ${words(25)}`), heading("Winning"), text("Beat the boss.")]]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup", "Winning"]);
+  });
+
+  it("example sections, designer's notes and sidebars attach to the Rule before them, marked as examples", async () => {
+    const rules = await importPages([
+      [heading("Attacks"), text("Attacks deal damage to one enemy."), heading("Attack Example"), text("Ann plays Strike on the slime.")],
+      [
+        heading("Blocking"),
+        text(`Block absorbs damage. ${words(25)}`),
+        text("Example: Ben blocks 5 and takes 2."),
+        heading("Designer's Notes"),
+        text("We wanted blocking to matter."),
+        heading("Sidebar: Why Block?"),
+        text("Because the boss hits hard."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text, r.examples])).toEqual([
+      ["Attacks", "Attacks deal damage to one enemy.", ["Attack Example\nAnn plays Strike on the slime."]],
+      [
+        "Blocking",
+        `Block absorbs damage. ${words(25)}`,
+        [
+          "Example: Ben blocks 5 and takes 2.",
+          "Designer's Notes\nWe wanted blocking to matter.",
+          "Sidebar: Why Block?\nBecause the boss hits hard.",
+        ],
+      ],
+    ]);
+    expect(rules[0].pages.map((p: any) => p.page)).toEqual([1]);
+  });
+
+  it("hidden or clipped text, page headers and footers are left out; text read off pictures is kept", async () => {
+    const rules = await importPages([
+      [
+        pageHeader("Spire Climb Rulebook"),
+        heading("Setup"),
+        text(`Shuffle the deck. ${words(25)}`),
+        clipped("Leftover text from an older printing."),
+        picture(heading("Boss Setup"), text(`Place the boss card face up. ${words(25)}`)),
+        pageFooter("7"),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text])).toEqual([
+      ["Setup", `Shuffle the deck. ${words(25)}`],
+      ["Boss Setup", `Place the boss card face up. ${words(25)}`],
+    ]);
+  });
+
+  it("contents, index, credits and key-rules summary pages are not Rules", async () => {
+    const rules = await importPages([
+      [title("Spire Climb"), heading("Contents"), table([["Setup", "2"], ["Combat", "3"], ["Index", "4"]])],
+      [heading("Setup"), text(`Shuffle the deck. ${words(25)}`)],
+      [heading("Key Rules"), text(`Always draw five. ${words(25)}`), heading("Index"), text("Block, 3"), heading("A"), text("Attack, 3"), heading("B"), text("Boss, 2")],
+      [heading("Credits"), text(`Game design by Nobody. ${words(25)}`)],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup"]);
+  });
+});
+
+describe("splitting sections into smaller Rules", () => {
+  it("each reference table is a Rule of its own, and the text around it stays with its section", async () => {
+    const rules = await importPages([
+      [],
+      [
+        heading("Ascension Levels"),
+        text(`Harder games add these changes. ${words(25)}`),
+        table([
+          ["Level", "Change"],
+          ["1", "Elites hit harder"],
+          ["2", "Less gold"],
+        ]),
+        text("Levels stack."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
+      ["Ascension Levels", "section", `Harder games add these changes. ${words(25)}\n\nLevels stack.`],
+      ["Ascension Levels › Table", "table", "Level | Change\n1 | Elites hit harder\n2 | Less gold"],
+    ]);
+  });
+
+  it("each FAQ answer is a Rule of its own, named by its question", async () => {
+    const rules = await importPages([
+      [
+        heading("Frequently Asked Questions"),
+        text("Answers to common questions."),
+        listItem("Can I play a card with no target? No, every card needs a target."),
+        text("Does Block carry over between turns?"),
+        text("No. Block is removed at the start of your turn."),
+        text("Unless a relic says otherwise."),
+        text("Q1. Can I skip a reward? Yes, any reward may be skipped. Q2. Do potions count as cards? No."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
+      ["Frequently Asked Questions", "section", "Answers to common questions."],
+      [
+        "Frequently Asked Questions › Can I play a card with no target?",
+        "faq",
+        "Can I play a card with no target? No, every card needs a target.",
+      ],
+      [
+        "Frequently Asked Questions › Does Block carry over between turns?",
+        "faq",
+        "Does Block carry over between turns?\n\nNo. Block is removed at the start of your turn.\n\nUnless a relic says otherwise.",
+      ],
+      ["Frequently Asked Questions › Q1. Can I skip a reward?", "faq", "Q1. Can I skip a reward? Yes, any reward may be skipped."],
+      ["Frequently Asked Questions › Q2. Do potions count as cards?", "faq", "Q2. Do potions count as cards? No."],
+    ]);
+  });
+
+  it("a section headed as a glossary or keywords gets one Rule per entry", async () => {
+    const rules = await importPages([
+      [
+        heading("Keywords"),
+        text(`These words appear on cards. ${words(20)}`),
+        listItem("Vulnerable - Takes 50% more damage from attacks."),
+        listItem("Exhaust - Remove the card from play until the end of combat."),
+        text("Exhausted cards return after combat."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
+      ["Keywords", "section", `These words appear on cards. ${words(20)}`],
+      ["Keywords › Vulnerable", "entry", "Vulnerable - Takes 50% more damage from attacks."],
+      [
+        "Keywords › Exhaust",
+        "entry",
+        "Exhaust - Remove the card from play until the end of combat.\n\nExhausted cards return after combat.",
+      ],
+    ]);
+  });
+
+  it("four or more entries in alphabetical order are a glossary, whatever the heading", async () => {
+    const rules = await importPages([
+      [
+        heading("Card Text"),
+        text("Artifact - Negates the next debuff."),
+        text("Block - Prevents damage this turn."),
+        text("Draw: Take cards from your draw pile."),
+        text("Strength - Adds damage to attacks."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Card Text › Artifact", "Card Text › Block", "Card Text › Draw", "Card Text › Strength"]);
+  });
+
+  it("a section too long to search as one (over about 1,200 characters) is split into its entries", async () => {
+    const rules = await importPages([
+      [heading("Relics"), text(`Zeta Charm - ${words(130)}`), text(`Anchor - ${words(130)}`), text(`Bell - ${words(130)}`)],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Relics › Zeta Charm", "Relics › Anchor", "Relics › Bell"]);
+  });
+
+  it("procedure steps stay together in their section", async () => {
+    const rules = await importPages([
+      [
+        heading("End of Turn"),
+        text("At the end of your turn, in order:"),
+        listItem("Reset - Discard your hand.", "1."),
+        listItem("Draw - Draw five new cards.", "2."),
+        listItem("Enemies - Each enemy acts.", "3."),
+        listItem("Upkeep - Remove expired effects.", "4."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text])).toEqual([
+      [
+        "End of Turn",
+        "At the end of your turn, in order:\n\n1. Reset - Discard your hand.\n\n2. Draw - Draw five new cards.\n\n3. Enemies - Each enemy acts.\n\n4. Upkeep - Remove expired effects.",
+      ],
+    ]);
+  });
+});

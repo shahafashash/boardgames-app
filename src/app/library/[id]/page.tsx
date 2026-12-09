@@ -79,6 +79,9 @@ export default function GamePage() {
             <>
               <GameDetails game={game} />
               <p>
+                <Link href={`/library/${game.id}/rulebook`}>Rulebook</Link>
+              </p>
+              <p>
                 <button onClick={() => setEditing(true)}>Edit</button> <button onClick={remove}>Remove</button>
               </p>
             </>

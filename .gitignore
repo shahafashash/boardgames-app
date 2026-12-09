@@ -21,3 +21,7 @@ next-env.d.ts
 
 # Local storage (the SQLite file the Host's laptop keeps)
 data/
+
+# Python environment (scripts/setup-python.sh)
+python/.venv/
+__pycache__/

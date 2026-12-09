@@ -8,6 +8,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { openStorage } from "@/server/storage";
 import { setRuntime } from "@/server/runtime";
 
@@ -43,7 +44,7 @@ function matchRoute(pathname: string) {
   return undefined;
 }
 
-export type ApiResponse<T = any> = { status: number; body: T };
+export type ApiResponse<T = any> = { status: number; body: T; type?: string };
 
 export class Phone {
   private cookies = new Map<string, string>();
@@ -60,7 +61,14 @@ export class Phone {
   delete<T = any>(path: string) {
     return this.request<T>("DELETE", path);
   }
+  /** Send files as a browser form does (multipart), e.g. attaching Rulebook PDFs. */
+  upload<T = any>(path: string, field: string, files: { name: string; bytes: Uint8Array<ArrayBuffer> | string }[]) {
+    const form = new FormData();
+    for (const file of files) form.append(field, new File([file.bytes], file.name, { type: "application/pdf" }));
+    return this.request<T>("POST", path, form);
+  }
 
+  /** JSON responses come back parsed; anything else (e.g. page images) as raw bytes. */
   async request<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
     const url = new URL(path, "http://game-night.test");
     const route = matchRoute(url.pathname);
@@ -69,18 +77,23 @@ export class Phone {
     if (!handler) return { status: 405, body: undefined as T };
 
     const headers = new Headers();
-    if (body !== undefined) headers.set("content-type", "application/json");
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers.set("content-type", "application/json");
     if (this.cookies.size > 0) {
       headers.set("cookie", [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "));
     }
     const request = new Request(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
 
     const response = await handler(request, { params: Promise.resolve(route.params) });
     this.keepCookies(response);
+    const type = response.headers.get("content-type") ?? "";
+    if (type && !type.includes("json")) {
+      return { status: response.status, body: Buffer.from(await response.arrayBuffer()) as T, type } as ApiResponse<T>;
+    }
     const text = await response.text();
     return { status: response.status, body: (text ? JSON.parse(text) : undefined) as T };
   }
@@ -112,7 +125,14 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
   const dir = mkdtempSync(join(tmpdir(), "game-night-test-"));
   const file = join(dir, "test.sqlite");
   let now = new Date(options.now ?? "2026-12-10T20:00:00");
-  const start = () => setRuntime({ storage: openStorage(file), now: () => now });
+  const start = () =>
+    setRuntime({
+      storage: openStorage(file),
+      now: () => now,
+      files: join(dir, "files"),
+      // Docling faked at its process boundary: same arguments and outputs, fixture JSON in.
+      docling: [process.execPath, fileURLToPath(new URL("./fake-docling.mjs", import.meta.url))],
+    });
   start();
 
   return {
