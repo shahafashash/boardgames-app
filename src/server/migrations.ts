@@ -73,7 +73,39 @@ export const migrations: string[] = [
     PRIMARY KEY (pick_id, game_id)
   );
   `,
-  // 5: each Member's ranking in the open Pick's Vote, secret until it closes. Gone with the Pick.
+  // 5: Rulebooks (of a Game or of an Expansion), their documents and Rules.
+  `
+  -- status: importing → review → accepted, or failed. Rules features need 'accepted'.
+  CREATE TABLE rulebook (
+    id           INTEGER PRIMARY KEY,
+    game_id      INTEGER UNIQUE REFERENCES game(id) ON DELETE CASCADE,
+    expansion_id INTEGER UNIQUE REFERENCES expansion(id) ON DELETE CASCADE,
+    status       TEXT NOT NULL CHECK (status IN ('importing', 'review', 'accepted', 'failed')),
+    problem      TEXT,
+    CHECK ((game_id IS NULL) <> (expansion_id IS NULL))
+  );
+  -- One PDF of a Rulebook. pages is NULL until Docling has read it.
+  -- The PDF and its page images live in files/rulebooks/<rulebook id>/<document id>/.
+  CREATE TABLE rulebook_document (
+    id          INTEGER PRIMARY KEY,
+    rulebook_id INTEGER NOT NULL REFERENCES rulebook(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    name        TEXT NOT NULL,
+    pages       INTEGER
+  );
+  -- path: JSON array of headings; paragraphs: JSON array of { text, page, example? }.
+  CREATE TABLE rule (
+    id          INTEGER PRIMARY KEY,
+    rulebook_id INTEGER NOT NULL REFERENCES rulebook(id) ON DELETE CASCADE,
+    document_id INTEGER NOT NULL REFERENCES rulebook_document(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    path        TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    paragraphs  TEXT NOT NULL
+  );
+  CREATE INDEX rule_by_rulebook ON rule (rulebook_id, position);
+  `,
+  // 6: each Member's ranking in the open Pick's Vote, secret until it closes. Gone with the Pick.
   `
   CREATE TABLE ranking (
     pick_id   INTEGER NOT NULL REFERENCES pick(id) ON DELETE CASCADE,

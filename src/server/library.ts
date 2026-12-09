@@ -1,5 +1,6 @@
 import "server-only";
 import { ApiError } from "./http";
+import { removeLeftoverRulebookFiles, rulebooksGoingWith } from "./rulebooks";
 import { runtime } from "./runtime";
 import {
   MODES,
@@ -274,13 +275,14 @@ export type Removal = {
 export function removalOf(id: number): Removal {
   const game = requireGame(id);
   const expansions = game.expansions.map(({ id, name }) => ({ id, name }));
-  return { game, goesWith: { expansions, rulebooks: [], threads: [] } };
+  return { game, goesWith: { expansions, rulebooks: rulebooksGoingWith(id), threads: [] } };
 }
 
 /** Remove a Game and everything its Removal lists. Any Member may. */
 export function removeGame(id: number): void {
   requireGame(id);
   runtime().storage.prepare("DELETE FROM game WHERE id = ?").run(id);
+  removeLeftoverRulebookFiles();
 }
 
 // ---- Expansions ----
@@ -383,6 +385,7 @@ export function editExpansion(id: number, changes: Record<string, unknown>): Exp
 export function removeExpansion(id: number): void {
   requireExpansion(id);
   runtime().storage.prepare("DELETE FROM expansion WHERE id = ?").run(id);
+  removeLeftoverRulebookFiles();
 }
 
 /** A base Game as played with some of its Expansions in play, combined by the fixed rules. */

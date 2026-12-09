@@ -106,6 +106,9 @@ export default function GamePage() {
             <>
               <GameDetails game={game} />
               <p>
+                <Link href={`/library/${game.id}/rulebook`}>Rulebook</Link>
+              </p>
+              <p>
                 <button onClick={() => setEditing(true)}>Edit</button> <button onClick={remove}>Remove</button>
               </p>
             </>
@@ -117,7 +120,8 @@ export default function GamePage() {
             <ul>
               {game.expansions.map((e) => (
                 <li key={e.id}>
-                  {e.name}: {expansionChanges(e)} <button onClick={() => removeExpansion(e)}>Remove</button>
+                  {e.name}: {expansionChanges(e)} <Link href={`/library/${game.id}/expansions/${e.id}/rulebook`}>Rulebook</Link>{" "}
+                  <button onClick={() => removeExpansion(e)}>Remove</button>
                 </li>
               ))}
             </ul>

@@ -113,3 +113,39 @@ export type Removal = {
     threads: { id: number; question: string }[];
   };
 };
+
+export type Paragraph = { text: string; page: number; example?: boolean };
+
+export type Rule = {
+  id: number;
+  document: number;
+  label: string;
+  path: string[];
+  kind: "section" | "table" | "entry" | "faq";
+  citation: string;
+  text: string;
+  examples: string[];
+  paragraphs: Paragraph[];
+  pages: { page: number; image: string }[];
+};
+
+export type Rulebook = {
+  id: number;
+  gameId: number | null;
+  expansionId: number | null;
+  status: "importing" | "review" | "accepted" | "failed";
+  problem: string | null;
+  rulesFeatures: boolean;
+  documents: { id: number; name: string; pages: number | null }[];
+  rules: Rule[];
+};
+
+/** Upload files as a browser form (multipart), e.g. Rulebook PDFs. */
+export async function upload<T>(path: string, field: string, files: File[]): Promise<T> {
+  const form = new FormData();
+  for (const file of files) form.append(field, file);
+  const response = await fetch(path, { method: "POST", body: form });
+  const data = await response.json();
+  if (!response.ok) throw new CallError(data.error ?? `Request failed (${response.status})`, response.status, data);
+  return data as T;
+}
