@@ -67,10 +67,10 @@ export class Phone {
     return this.request<T>("DELETE", path);
   }
   /** Send files as a browser form does (multipart), e.g. attaching Rulebook PDFs. */
-  upload<T = any>(path: string, field: string, files: { name: string; bytes: Uint8Array<ArrayBuffer> | string }[]) {
+  upload<T = any>(path: string, field: string, files: { name: string; bytes: Uint8Array<ArrayBuffer> | string }[], method = "POST") {
     const form = new FormData();
     for (const file of files) form.append(field, new File([file.bytes], file.name, { type: "application/pdf" }));
-    return this.request<T>("POST", path, form);
+    return this.request<T>(method, path, form);
   }
 
   /** JSON responses come back parsed; anything else (e.g. page images) as raw bytes. */

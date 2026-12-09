@@ -105,4 +105,25 @@ export const migrations: string[] = [
   );
   CREATE INDEX rule_by_rulebook ON rule (rulebook_id, position);
   `,
+  // 6: Adding and replacing Rulebook documents, errata links, and the record of
+  // changed or removed Rules (for "may be out of date").
+  `
+  -- accepted: 1 once the outline has been accepted; rules features stay on through later re-imports.
+  ALTER TABLE rulebook ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0;
+  UPDATE rulebook SET accepted = 1 WHERE status = 'accepted';
+  -- A document waiting to be imported (pages IS NULL) that will replace this one.
+  ALTER TABLE rulebook_document ADD COLUMN replaces INTEGER REFERENCES rulebook_document(id) ON DELETE SET NULL;
+  -- An errata Rule's link to the Rule it corrects (the errata wins over it).
+  ALTER TABLE rule ADD COLUMN corrects INTEGER REFERENCES rule(id) ON DELETE SET NULL;
+  -- Each time a Rule's text changed (re-import, new or lost errata, review edits) or it was removed.
+  -- rule_id is not a foreign key: removed Rules are recorded too.
+  CREATE TABLE rule_change (
+    id          INTEGER PRIMARY KEY,
+    rulebook_id INTEGER NOT NULL REFERENCES rulebook(id) ON DELETE CASCADE,
+    rule_id     INTEGER NOT NULL,
+    change      TEXT NOT NULL CHECK (change IN ('changed', 'removed')),
+    at          TEXT NOT NULL
+  );
+  CREATE INDEX rule_change_by_rule ON rule_change (rule_id, at);
+  `,
 ];

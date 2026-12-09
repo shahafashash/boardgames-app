@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { ApiError } from "./http";
 import { requireExpansion, requireGame } from "./library";
 import { extract, readItems } from "./rulebook/docling";
-import { buildRules, type Paragraph, type RuleDraft, type RuleKind } from "./rulebook/rules";
+import { correctedRule, errataNotes, isErrataDocument, markErrataSections, type Draft, type StoredKind } from "./rulebook/errata";
+import { buildRules, type Paragraph } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
 
 /**
@@ -24,7 +25,7 @@ export type RuleView = {
   /** The heading path, e.g. "Combat Setup › Boss Setup". */
   label: string;
   path: string[];
-  kind: RuleKind;
+  kind: StoredKind;
   /** How an answer cites it, e.g. "Combat Setup › Boss Setup, p. 11". */
   citation: string;
   /** The Rule's own text, paragraphs separated by blank lines. */
@@ -34,7 +35,13 @@ export type RuleView = {
   /** Everything in reading order; `split` cuts before one of these. */
   paragraphs: Paragraph[];
   pages: { page: number; image: string }[];
+  /** For an errata Rule: the Rule it corrects (and wins over), if the app found it. */
+  corrects: RuleRef | null;
+  /** The errata Rules correcting this Rule; they win over its text. */
+  errata: (RuleRef & { text: string })[];
 };
+
+export type RuleRef = { id: number; label: string; citation: string };
 
 export type RulebookView = {
   id: number;
@@ -42,17 +49,37 @@ export type RulebookView = {
   gameId: number | null;
   expansionId: number | null;
   status: RulebookStatus;
-  /** Why the import failed, when it did. */
+  /** Why the import failed, when it did (or why the last re-import did). */
   problem: string | null;
-  /** Rule search, Questions and Tutorials turn on once the outline is accepted. */
+  /**
+   * Rule search, Questions and Tutorials turn on once the outline is accepted,
+   * and stay on while added or replaced documents are imported and reviewed.
+   */
   rulesFeatures: boolean;
   documents: { id: number; name: string; pages: number | null }[];
   rules: RuleView[];
 };
 
-type RulebookRow = { id: number; game_id: number | null; expansion_id: number | null; status: RulebookStatus; problem: string | null };
-type DocumentRow = { id: number; rulebook_id: number; name: string; pages: number | null };
-type RuleRow = { id: number; rulebook_id: number; document_id: number; position: number; path: string; kind: RuleKind; paragraphs: string };
+type RulebookRow = {
+  id: number;
+  game_id: number | null;
+  expansion_id: number | null;
+  status: RulebookStatus;
+  problem: string | null;
+  accepted: number;
+};
+/** `pages` is null until imported; `replaces`: the document it takes the place of once imported. */
+type DocumentRow = { id: number; rulebook_id: number; position: number; name: string; pages: number | null; replaces: number | null };
+type RuleRow = {
+  id: number;
+  rulebook_id: number;
+  document_id: number;
+  position: number;
+  path: string;
+  kind: StoredKind;
+  paragraphs: string;
+  corrects: number | null;
+};
 
 // ---- Reading ----
 
@@ -69,7 +96,7 @@ function rulebookRow(owner: Owner): RulebookRow | undefined {
 
 function documentsOf(rulebookId: number): DocumentRow[] {
   return runtime()
-    .storage.prepare("SELECT * FROM rulebook_document WHERE rulebook_id = ? ORDER BY position")
+    .storage.prepare("SELECT * FROM rulebook_document WHERE rulebook_id = ? ORDER BY position, id")
     .all(rulebookId) as DocumentRow[];
 }
 
@@ -77,7 +104,7 @@ function ruleRows(rulebookId: number): RuleRow[] {
   return runtime().storage.prepare("SELECT * FROM rule WHERE rulebook_id = ? ORDER BY position").all(rulebookId) as RuleRow[];
 }
 
-function toRule(row: RuleRow, documents: DocumentRow[]): RuleView {
+function toRule(row: RuleRow, documents: DocumentRow[]): Omit<RuleView, "corrects" | "errata"> {
   const path = JSON.parse(row.path) as string[];
   const paragraphs = JSON.parse(row.paragraphs) as Paragraph[];
   const pages = [...new Set(paragraphs.map((p) => p.page))].sort((a, b) => a - b);
@@ -105,19 +132,46 @@ function pagesText(pages: number[]): string {
   return contiguous ? `pp. ${pages[0]}–${pages.at(-1)}` : `pp. ${pages.join(", ")}`;
 }
 
+/** The Rules of a Rulebook, each errata Rule linked both ways with the Rule it corrects. */
+function rulesOf(rulebookId: number, documents: DocumentRow[]): RuleView[] {
+  const rows = ruleRows(rulebookId);
+  const views = new Map(rows.map((r) => [r.id, toRule(r, documents)]));
+  const ref = (id: number): RuleRef => {
+    const { label, citation } = views.get(id)!;
+    return { id, label, citation };
+  };
+  return rows.map((r) => ({
+    ...views.get(r.id)!,
+    corrects: r.corrects === null ? null : ref(r.corrects),
+    errata: rows.filter((e) => e.corrects === r.id).map((e) => ({ ...ref(e.id), text: views.get(e.id)!.text })),
+  }));
+}
+
 function toRulebook(row: RulebookRow): RulebookView {
   const documents = documentsOf(row.id);
-  const status = row.status === "importing" && !jobs().has(row.id) ? "failed" : row.status;
+  const importing = jobs().has(row.id);
+  // An import that is not running any more was interrupted (the server stopped).
+  const status = importing ? "importing" : row.status === "importing" ? "failed" : row.status;
   return {
     id: row.id,
     gameId: row.game_id,
     expansionId: row.expansion_id,
     status,
-    problem: status === "failed" ? (row.problem ?? "The import was interrupted; attach the PDFs again") : null,
-    rulesFeatures: status === "accepted",
-    documents: documents.map((d) => ({ id: d.id, name: d.name, pages: d.pages })),
-    rules: ruleRows(row.id).map((r) => toRule(r, documents)),
+    problem: status === "failed" ? (row.problem ?? "The import was interrupted; attach the PDFs again") : importing ? null : row.problem,
+    rulesFeatures: row.accepted === 1,
+    documents: documents
+      .filter((d) => importing || d.pages !== null || !settled(row))
+      .map((d) => ({ id: d.id, name: d.name, pages: d.pages })),
+    rules: rulesOf(
+      row.id,
+      documents.filter((d) => d.pages !== null),
+    ),
   };
+}
+
+/** Imported at least once: in review or accepted. */
+function settled(row: RulebookRow): boolean {
+  return row.status === "review" || row.status === "accepted";
 }
 
 /** A Game's or Expansion's Rulebook, or null if it has none (a Game can be in the Library without one). */
@@ -148,13 +202,7 @@ export async function uploadedDocuments(request: Request): Promise<File[]> {
  */
 export async function attachRulebook(owner: Owner, files: File[]): Promise<RulebookView> {
   requireOwner(owner);
-  if (files.length === 0) throw new ApiError(400, "Attach at least one PDF");
-  const pdfs = await Promise.all(files.map(async (f) => ({ name: f.name || "Rulebook.pdf", bytes: new Uint8Array(await f.arrayBuffer()) })));
-  for (const pdf of pdfs) {
-    if (new TextDecoder().decode(pdf.bytes.slice(0, PDF_MAGIC.length)) !== PDF_MAGIC) {
-      throw new ApiError(400, `${pdf.name} is not a PDF`);
-    }
-  }
+  const pdfs = await readPdfs(files);
   const existing = rulebookRow(owner);
   if (existing && toRulebook(existing).status !== "failed") throw new ApiError(409, "This already has a Rulebook");
 
@@ -166,20 +214,98 @@ export async function attachRulebook(owner: Owner, files: File[]): Promise<Ruleb
         .prepare("INSERT INTO rulebook (game_id, expansion_id, status) VALUES (?, ?, 'importing')")
         .run("game" in owner ? owner.game : null, "expansion" in owner ? owner.expansion : null).lastInsertRowid,
     );
-    pdfs.forEach((pdf, position) => {
-      const docId = Number(
-        rt.storage
-          .prepare("INSERT INTO rulebook_document (rulebook_id, position, name) VALUES (?, ?, ?)")
-          .run(id, position, pdf.name).lastInsertRowid,
-      );
-      const dir = documentDir(rt, id, docId);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "document.pdf"), pdf.bytes);
-    });
+    pdfs.forEach((pdf, position) => addDocument(rt, id, position, pdf));
     return id;
   });
   startImport(rt, rulebookId);
   return toRulebook(rulebookRow(owner)!);
+}
+
+/**
+ * Add documents (rules, FAQ, errata, a reference sheet) to a Rulebook at any
+ * time, re-importing it: the new documents' Rules join, errata are linked
+ * again, and the outline goes back to review. The other documents' Rules stay
+ * as they are, and rules features stay on if they were.
+ */
+export async function addDocuments(owner: Owner, files: File[]): Promise<RulebookView> {
+  requireOwner(owner);
+  const pdfs = await readPdfs(files);
+  const row = requireSettled(rulebookRow(owner));
+  const rt = runtime();
+  inTransaction(rt, () => {
+    dropLeftovers(rt, row.id);
+    const last = documentsOf(row.id).at(-1)?.position ?? -1;
+    pdfs.forEach((pdf, i) => addDocument(rt, row.id, last + 1 + i, pdf));
+  });
+  startImport(rt, row.id);
+  return toRulebook(rulebookRow(owner)!);
+}
+
+/**
+ * Replace one document of a Rulebook with a new PDF (e.g. a new printing or
+ * updated errata), re-importing it like `addDocuments`. Its Rules keep their
+ * identity where they are found again; those whose text changed are recorded
+ * as changed, and those not found as removed (see `ruleChangesSince`). The old
+ * document stays until the new one has been imported.
+ */
+export async function replaceDocument(documentId: number, files: File[]): Promise<RulebookView> {
+  const rt = runtime();
+  const doc = rt.storage.prepare("SELECT * FROM rulebook_document WHERE id = ?").get(documentId) as DocumentRow | undefined;
+  if (!doc || doc.pages === null) throw new ApiError(404, "No such document");
+  const pdfs = await readPdfs(files);
+  if (pdfs.length !== 1) throw new ApiError(400, "Replace a document with one PDF");
+  const row = requireSettled(rulebookById(doc.rulebook_id));
+  inTransaction(rt, () => {
+    dropLeftovers(rt, row.id);
+    addDocument(rt, row.id, doc.position, pdfs[0], doc.id);
+  });
+  startImport(rt, row.id);
+  return toRulebook(rulebookById(row.id)!);
+}
+
+function rulebookById(id: number): RulebookRow | undefined {
+  return runtime().storage.prepare("SELECT * FROM rulebook WHERE id = ?").get(id) as RulebookRow | undefined;
+}
+
+type Pdf = { name: string; bytes: Uint8Array };
+
+async function readPdfs(files: File[]): Promise<Pdf[]> {
+  if (files.length === 0) throw new ApiError(400, "Attach at least one PDF");
+  const pdfs = await Promise.all(files.map(async (f) => ({ name: f.name || "Rulebook.pdf", bytes: new Uint8Array(await f.arrayBuffer()) })));
+  for (const pdf of pdfs) {
+    if (new TextDecoder().decode(pdf.bytes.slice(0, PDF_MAGIC.length)) !== PDF_MAGIC) {
+      throw new ApiError(400, `${pdf.name} is not a PDF`);
+    }
+  }
+  return pdfs;
+}
+
+/** Store a PDF as a document waiting to be imported (`pages` stays null until then). */
+function addDocument(rt: Runtime, rulebookId: number, position: number, pdf: Pdf, replaces: number | null = null) {
+  const docId = Number(
+    rt.storage
+      .prepare("INSERT INTO rulebook_document (rulebook_id, position, name, replaces) VALUES (?, ?, ?, ?)")
+      .run(rulebookId, position, pdf.name, replaces).lastInsertRowid,
+  );
+  const dir = documentDir(rt, rulebookId, docId);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "document.pdf"), pdf.bytes);
+}
+
+/** A Rulebook that can take more documents: imported, and not importing right now. */
+function requireSettled(row: RulebookRow | undefined): RulebookRow {
+  if (!row) throw new ApiError(404, "No Rulebook is attached");
+  if (jobs().has(row.id)) throw new ApiError(409, "The Rulebook is still importing");
+  if (!settled(row)) throw new ApiError(409, "The Rulebook's import failed; attach the PDFs again");
+  return row;
+}
+
+/** Forget documents waiting to be imported: left over from a re-import that failed or was interrupted. */
+function dropLeftovers(rt: Runtime, rulebookId: number) {
+  for (const doc of documentsOf(rulebookId).filter((d) => d.pages === null)) {
+    rt.storage.prepare("DELETE FROM rulebook_document WHERE id = ?").run(doc.id);
+    rmSync(documentDir(rt, rulebookId, doc.id), { recursive: true, force: true });
+  }
 }
 
 function rulebookDir(rt: Runtime, rulebookId: number) {
@@ -207,13 +333,18 @@ function startImport(rt: Runtime, rulebookId: number) {
   q.queue = q.queue.then(() => runImport(rt, rulebookId)).finally(() => q.running.delete(rulebookId));
 }
 
+/** The Rules of one document: errata documents are read as errata notes, others outlined. */
+function draftsOf(name: string, items: ReturnType<typeof readItems>): Draft[] {
+  return isErrataDocument(name) ? errataNotes(items) : markErrataSections(buildRules(items));
+}
+
+/** Imports the Rulebook's documents waiting to be imported (all of them, the first time). */
 async function runImport(rt: Runtime, rulebookId: number) {
+  const first = rulebookById(rulebookId)?.status === "importing";
   try {
-    const documents = rt.storage
-      .prepare("SELECT * FROM rulebook_document WHERE rulebook_id = ? ORDER BY position")
-      .all(rulebookId) as DocumentRow[];
-    const built: { document: DocumentRow; pages: number; rules: RuleDraft[] }[] = [];
-    for (const document of documents) {
+    const pending = documentsOf(rulebookId).filter((d) => d.pages === null);
+    const built: { document: DocumentRow; pages: number; drafts: Draft[] }[] = [];
+    for (const document of pending) {
       const dir = documentDir(rt, rulebookId, document.id);
       let extraction;
       try {
@@ -221,30 +352,183 @@ async function runImport(rt: Runtime, rulebookId: number) {
       } catch (error) {
         throw new Error(`Docling could not read ${document.name}: ${(error as Error).message}`);
       }
-      built.push({ document, pages: extraction.pageCount, rules: buildRules(readItems(extraction.document)) });
+      built.push({ document, pages: extraction.pageCount, drafts: draftsOf(document.name, readItems(extraction.document)) });
     }
-    inTransaction(rt, () => {
-      let position = 0;
-      const insert = rt.storage.prepare(
-        "INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs) VALUES (?, ?, ?, ?, ?, ?)",
-      );
-      for (const { document, pages, rules } of built) {
-        rt.storage.prepare("UPDATE rulebook_document SET pages = ? WHERE id = ?").run(pages, document.id);
-        for (const rule of rules) {
-          insert.run(rulebookId, document.id, position++, JSON.stringify(rule.path), rule.kind, JSON.stringify(rule.paragraphs));
+    changingRules(rt, rulebookId, (changes) => {
+      for (const { document, pages, drafts } of built) {
+        rt.storage.prepare("UPDATE rulebook_document SET pages = ?, replaces = NULL WHERE id = ?").run(pages, document.id);
+        if (document.replaces !== null) {
+          reconcileRules(rt, rulebookId, document.replaces, document.id, drafts, changes);
+          rt.storage.prepare("DELETE FROM rulebook_document WHERE id = ?").run(document.replaces);
+          rmSync(documentDir(rt, rulebookId, document.replaces), { recursive: true, force: true });
+        } else {
+          drafts.forEach((draft, i) => insertRule(rt, rulebookId, document.id, i, draft));
         }
       }
-      rt.storage.prepare("UPDATE rulebook SET status = 'review' WHERE id = ? AND status = 'importing'").run(rulebookId);
+      renumberRules(rt, rulebookId);
+      rt.storage.prepare("UPDATE rulebook SET status = 'review', problem = NULL WHERE id = ?").run(rulebookId);
     });
   } catch (error) {
     try {
-      rt.storage
-        .prepare("UPDATE rulebook SET status = 'failed', problem = ? WHERE id = ?")
-        .run((error as Error).message, rulebookId);
+      if (first) {
+        rt.storage.prepare("UPDATE rulebook SET status = 'failed', problem = ? WHERE id = ?").run((error as Error).message, rulebookId);
+      } else {
+        // A re-import that failed leaves the Rulebook as it was.
+        inTransaction(rt, () => {
+          dropLeftovers(rt, rulebookId);
+          rt.storage.prepare("UPDATE rulebook SET problem = ? WHERE id = ?").run((error as Error).message, rulebookId);
+        });
+      }
     } catch {
       // Storage is gone (the server stopped, or a test ended): nothing left to record.
     }
   }
+}
+
+function insertRule(rt: Runtime, rulebookId: number, documentId: number, position: number, draft: Draft): number {
+  return Number(
+    rt.storage
+      .prepare("INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(rulebookId, documentId, position, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs)).lastInsertRowid,
+  );
+}
+
+/** What a Rule says: its paragraphs' text, regardless of the pages they are on. */
+function wording(paragraphs: Paragraph[]): string {
+  return JSON.stringify(paragraphs.map((p) => [p.text, !!p.example]));
+}
+
+/**
+ * Moves a replaced document's Rules onto the Rules built from its replacement.
+ * A Rule is found again by its heading path and kind, or else by its wording
+ * (a heading renamed in review, or moved). Found Rules keep their identity;
+ * the rest are removed and the new ones added.
+ */
+function reconcileRules(rt: Runtime, rulebookId: number, oldDocument: number, newDocument: number, drafts: Draft[], changes: Changes) {
+  const old = (rt.storage.prepare("SELECT * FROM rule WHERE document_id = ? ORDER BY position").all(oldDocument) as RuleRow[]).map((row) => ({
+    row,
+    wording: wording(JSON.parse(row.paragraphs)),
+  }));
+  const found = new Map<number, (typeof old)[number]>();
+  const taken = new Set<number>();
+  const match = (fits: (o: (typeof old)[number], draft: Draft) => boolean) =>
+    drafts.forEach((draft, i) => {
+      if (found.has(i)) return;
+      const o = old.find((o) => !taken.has(o.row.id) && fits(o, draft));
+      if (o) {
+        found.set(i, o);
+        taken.add(o.row.id);
+      }
+    });
+  match((o, draft) => o.row.kind === draft.kind && o.row.path === JSON.stringify(draft.path));
+  match((o, draft) => o.wording === wording(draft.paragraphs));
+
+  drafts.forEach((draft, i) => {
+    const o = found.get(i);
+    if (!o) return insertRule(rt, rulebookId, newDocument, i, draft);
+    if (o.wording === wording(draft.paragraphs)) {
+      // Unchanged: keep the heading path (it may have been fixed in review); pages may have moved.
+      rt.storage
+        .prepare("UPDATE rule SET document_id = ?, position = ?, paragraphs = ? WHERE id = ?")
+        .run(newDocument, i, JSON.stringify(draft.paragraphs), o.row.id);
+    } else {
+      rt.storage
+        .prepare("UPDATE rule SET document_id = ?, position = ?, path = ?, kind = ?, paragraphs = ? WHERE id = ?")
+        .run(newDocument, i, JSON.stringify(draft.path), draft.kind, JSON.stringify(draft.paragraphs), o.row.id);
+      changes.changed(o.row.id);
+    }
+  });
+  for (const { row } of old) {
+    if (taken.has(row.id)) continue;
+    changes.removed(row.id);
+    rt.storage.prepare("DELETE FROM rule WHERE id = ?").run(row.id);
+  }
+}
+
+/** Rules in document order, then in order within each document. */
+function renumberRules(rt: Runtime, rulebookId: number) {
+  const ids = rt.storage
+    .prepare(
+      `SELECT r.id FROM rule r JOIN rulebook_document d ON d.id = r.document_id
+       WHERE r.rulebook_id = ? ORDER BY d.position, d.id, r.position, r.id`,
+    )
+    .all(rulebookId) as { id: number }[];
+  const update = rt.storage.prepare("UPDATE rule SET position = ? WHERE id = ?");
+  ids.forEach(({ id }, position) => update.run(position, id));
+}
+
+// ---- Errata and changes to Rules ----
+
+/** Records, as Rules are rewritten, which changed and which were removed. */
+type Changes = { changed(ruleId: number): void; removed(ruleId: number): void };
+
+/**
+ * Rewrites a Rulebook's Rules in one transaction, then links its errata again
+ * and records what changed: Rules whose text changed or that were removed,
+ * and Rules whose errata were added, changed or lost (errata win over them,
+ * so what they say changed too).
+ */
+function changingRules<T>(rt: Runtime, rulebookId: number, work: (changes: Changes) => T): T {
+  return inTransaction(rt, () => {
+    const at = rt.now().toISOString();
+    const changed = new Set<number>();
+    const removed = new Set<number>();
+    const linksBefore = errataLinks(rt, rulebookId);
+    const result = work({ changed: (id) => changed.add(id), removed: (id) => removed.add(id) });
+
+    linkErrata(rt, rulebookId);
+    const linksAfter = errataLinks(rt, rulebookId);
+    const corrected = new Set([...linksBefore.values(), ...linksAfter.values()]);
+    for (const ruleId of corrected) {
+      const before = [...linksBefore].filter(([, c]) => c === ruleId).map(([e]) => e);
+      const after = [...linksAfter].filter(([, c]) => c === ruleId).map(([e]) => e);
+      const same = before.length === after.length && after.every((e) => before.includes(e) && !changed.has(e));
+      if (!same && !removed.has(ruleId)) changed.add(ruleId);
+    }
+
+    const record = rt.storage.prepare("INSERT INTO rule_change (rulebook_id, rule_id, change, at) VALUES (?, ?, ?, ?)");
+    for (const id of changed) if (!removed.has(id)) record.run(rulebookId, id, "changed", at);
+    for (const id of removed) record.run(rulebookId, id, "removed", at);
+    return result;
+  });
+}
+
+/** Errata Rule → the Rule it corrects. */
+function errataLinks(rt: Runtime, rulebookId: number): Map<number, number> {
+  const rows = rt.storage.prepare("SELECT id, corrects FROM rule WHERE rulebook_id = ? AND corrects IS NOT NULL").all(rulebookId) as {
+    id: number;
+    corrects: number;
+  }[];
+  return new Map(rows.map((r) => [r.id, r.corrects]));
+}
+
+/** Links every errata Rule of the Rulebook to the Rule it corrects, without asking (see rulebook/errata.ts). */
+function linkErrata(rt: Runtime, rulebookId: number) {
+  const rows = rt.storage.prepare("SELECT * FROM rule WHERE rulebook_id = ?").all(rulebookId) as RuleRow[];
+  const drafts = rows.map((r) => ({ id: r.id, path: JSON.parse(r.path) as string[], kind: r.kind, paragraphs: JSON.parse(r.paragraphs) as Paragraph[] }));
+  const candidates = drafts.filter((d) => d.kind !== "errata").map((d) => ({ id: d.id, path: d.path, pages: d.paragraphs.map((p) => p.page) }));
+  const update = rt.storage.prepare("UPDATE rule SET corrects = ? WHERE id = ?");
+  for (const draft of drafts) {
+    update.run(draft.kind === "errata" ? (correctedRule(draft, candidates) ?? null) : null, draft.id);
+  }
+}
+
+/**
+ * Which of these Rules changed or were removed after `since`: by a re-import,
+ * by errata added, changed or lost, or by edits in a later outline review.
+ * Threads (#33) mark an answer "may be out of date" when a Rule it cites is
+ * listed. Each Rule is listed once, with its latest change ("removed" wins).
+ */
+export function ruleChangesSince(ruleIds: number[], since: Date): { rule: number; change: "changed" | "removed"; at: string }[] {
+  if (ruleIds.length === 0) return [];
+  const rows = runtime()
+    .storage.prepare(
+      `SELECT rule_id AS rule, MAX(change) AS change, MAX(at) AS at FROM rule_change
+       WHERE rule_id IN (${ruleIds.map(() => "?").join(", ")}) AND at > ?
+       GROUP BY rule_id ORDER BY rule_id`,
+    )
+    .all(...ruleIds, since.toISOString()) as { rule: number; change: "changed" | "removed"; at: string }[];
+  return rows.map((r) => ({ ...r }));
 }
 
 // ---- Outline review ----
@@ -253,8 +537,10 @@ function ruleInReview(ruleId: number): { rule: RuleRow; rulebook: RulebookRow } 
   const storage = runtime().storage;
   const rule = storage.prepare("SELECT * FROM rule WHERE id = ?").get(ruleId) as RuleRow | undefined;
   if (!rule) throw new ApiError(404, "No such Rule");
-  const rulebook = storage.prepare("SELECT * FROM rulebook WHERE id = ?").get(rule.rulebook_id) as RulebookRow;
-  if (rulebook.status !== "review") throw new ApiError(409, "The outline can only be changed while it is in review");
+  const rulebook = rulebookById(rule.rulebook_id)!;
+  if (rulebook.status !== "review" || jobs().has(rulebook.id)) {
+    throw new ApiError(409, "The outline can only be changed while it is in review");
+  }
   return { rule, rulebook };
 }
 
@@ -268,30 +554,36 @@ function cleanPath(value: unknown): string[] {
 
 function ruleView(ruleId: number): RuleView {
   const row = runtime().storage.prepare("SELECT * FROM rule WHERE id = ?").get(ruleId) as RuleRow;
-  return toRule(row, documentsOf(row.rulebook_id));
+  return toRulebook(rulebookById(row.rulebook_id)!).rules.find((r) => r.id === ruleId)!;
 }
 
-/** Fix a Rule's heading path. */
+/** Fix a Rule's heading path (errata are linked again: a path names what an errata note corrects). */
 export function renameRule(ruleId: number, path: unknown): RuleView {
   const { rule } = ruleInReview(ruleId);
-  runtime().storage.prepare("UPDATE rule SET path = ? WHERE id = ?").run(JSON.stringify(cleanPath(path)), rule.id);
+  const clean = cleanPath(path);
+  const rt = runtime();
+  changingRules(rt, rule.rulebook_id, () => {
+    rt.storage.prepare("UPDATE rule SET path = ? WHERE id = ?").run(JSON.stringify(clean), rule.id);
+  });
   return ruleView(rule.id);
 }
 
 /** Merge a Rule into the Rule before it (same document); returns the merged Rule. */
 export function mergeRule(ruleId: number): RuleView {
   const { rule } = ruleInReview(ruleId);
-  const storage = runtime().storage;
-  const previous = storage
+  const rt = runtime();
+  const previous = rt.storage
     .prepare("SELECT * FROM rule WHERE rulebook_id = ? AND position < ? ORDER BY position DESC LIMIT 1")
     .get(rule.rulebook_id, rule.position) as RuleRow | undefined;
   if (!previous || previous.document_id !== rule.document_id) {
     throw new ApiError(400, "Only a Rule that follows another in the same document can be merged into it");
   }
   const paragraphs = [...JSON.parse(previous.paragraphs), ...JSON.parse(rule.paragraphs)];
-  inTransaction(runtime(), () => {
-    storage.prepare("UPDATE rule SET paragraphs = ? WHERE id = ?").run(JSON.stringify(paragraphs), previous.id);
-    storage.prepare("DELETE FROM rule WHERE id = ?").run(rule.id);
+  changingRules(rt, rule.rulebook_id, (changes) => {
+    rt.storage.prepare("UPDATE rule SET paragraphs = ? WHERE id = ?").run(JSON.stringify(paragraphs), previous.id);
+    rt.storage.prepare("DELETE FROM rule WHERE id = ?").run(rule.id);
+    changes.changed(previous.id);
+    changes.removed(rule.id);
   });
   return ruleView(previous.id);
 }
@@ -307,16 +599,16 @@ export function splitRule(ruleId: number, at: unknown, path: unknown): RuleView[
     throw new ApiError(400, `Split before a paragraph from 1 to ${paragraphs.length - 1}`);
   }
   const newPath = path === undefined ? JSON.parse(rule.path) : cleanPath(path);
-  const storage = runtime().storage;
-  const id = inTransaction(runtime(), () => {
-    storage.prepare("UPDATE rule SET position = position + 1 WHERE rulebook_id = ? AND position > ?").run(rule.rulebook_id, rule.position);
-    storage.prepare("UPDATE rule SET paragraphs = ? WHERE id = ?").run(JSON.stringify(paragraphs.slice(0, at)), rule.id);
-    return Number(
-      storage
-        .prepare("INSERT INTO rule (rulebook_id, document_id, position, path, kind, paragraphs) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(rule.rulebook_id, rule.document_id, rule.position + 1, JSON.stringify(newPath), rule.kind, JSON.stringify(paragraphs.slice(at)))
-        .lastInsertRowid,
-    );
+  const rt = runtime();
+  const id = changingRules(rt, rule.rulebook_id, (changes) => {
+    rt.storage.prepare("UPDATE rule SET position = position + 1 WHERE rulebook_id = ? AND position > ?").run(rule.rulebook_id, rule.position);
+    rt.storage.prepare("UPDATE rule SET paragraphs = ? WHERE id = ?").run(JSON.stringify(paragraphs.slice(0, at)), rule.id);
+    changes.changed(rule.id);
+    return insertRule(rt, rule.rulebook_id, rule.document_id, rule.position + 1, {
+      path: newPath,
+      kind: rule.kind,
+      paragraphs: paragraphs.slice(at),
+    });
   });
   return [ruleView(rule.id), ruleView(id)];
 }
@@ -324,7 +616,11 @@ export function splitRule(ruleId: number, at: unknown, path: unknown): RuleView[
 /** Delete a Rule from the outline (e.g. a stray heading that isn't a rule). */
 export function deleteRule(ruleId: number): void {
   const { rule } = ruleInReview(ruleId);
-  runtime().storage.prepare("DELETE FROM rule WHERE id = ?").run(rule.id);
+  const rt = runtime();
+  changingRules(rt, rule.rulebook_id, (changes) => {
+    rt.storage.prepare("DELETE FROM rule WHERE id = ?").run(rule.id);
+    changes.removed(rule.id);
+  });
 }
 
 /**
@@ -335,20 +631,23 @@ export function acceptRulebook(owner: Owner): RulebookView {
   requireOwner(owner);
   const row = rulebookRow(owner);
   if (!row) throw new ApiError(404, "No Rulebook is attached");
-  if (row.status !== "review") throw new ApiError(409, row.status === "accepted" ? "Already accepted" : "The import has not finished");
-  runtime().storage.prepare("UPDATE rulebook SET status = 'accepted' WHERE id = ?").run(row.id);
+  const status = toRulebook(row).status;
+  if (status !== "review") throw new ApiError(409, status === "accepted" ? "Already accepted" : "The import has not finished");
+  runtime().storage.prepare("UPDATE rulebook SET status = 'accepted', accepted = 1 WHERE id = ?").run(row.id);
   return toRulebook(rulebookRow(owner)!);
 }
 
 /**
  * A Game's or Expansion's Rules, for the rules features (browsing, search,
- * Questions). Refused until the Rulebook's outline is accepted.
+ * Questions). Refused until the Rulebook's outline is accepted; after that,
+ * served through later re-imports and reviews. Errata Rules are among them,
+ * and each corrected Rule lists its `errata`, which win over its text.
  */
 export function acceptedRules(owner: Owner): RuleView[] {
   requireOwner(owner);
   const row = rulebookRow(owner);
   if (!row) throw new ApiError(404, "No Rulebook is attached");
-  if (row.status !== "accepted") throw new ApiError(409, "The Rulebook's outline has not been accepted yet");
+  if (row.accepted !== 1) throw new ApiError(409, "The Rulebook's outline has not been accepted yet");
   return toRulebook(row).rules;
 }
 
