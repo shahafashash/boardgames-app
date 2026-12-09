@@ -12,3 +12,12 @@ skills-lock.json
 
 # Rulebooks (copyrighted; kept locally only)
 *.pdf
+
+# Dependencies and build output
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Local storage (the SQLite file the Host's laptop keeps)
+data/
