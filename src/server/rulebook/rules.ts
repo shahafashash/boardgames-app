@@ -1,0 +1,231 @@
+import "server-only";
+import type { Item } from "./docling";
+
+/**
+ * Building Rules from one document's Items: the app's guess at the outline,
+ * which Members then review.
+ *
+ * The pipeline is: sections (one per heading) → clean-up (excluded sections,
+ * folding short headings, example sections) → units within each section → Rules.
+ * Rulebooks that number their clauses (#27) get their own splitter over the same
+ * Items; errata (#28) link Rules across documents after this step.
+ */
+
+export type Paragraph = { text: string; page: number; example?: boolean };
+export type RuleKind = "section" | "table" | "entry" | "faq";
+export type RuleDraft = { path: string[]; kind: RuleKind; paragraphs: Paragraph[] };
+
+/** A heading with about this many words of its own or fewer folds into the next label. */
+const FOLD_WORDS = 20;
+
+/** Headings whose section illustrates the Rule before it rather than being a Rule. */
+const EXAMPLE_HEADING = /\bexamples?\b|designer'?s'? notes?|\bsidebar\b/i;
+/** Paragraphs inside a section that are worked examples. */
+const EXAMPLE_TEXT = /^(example|for example)\b/i;
+
+/** An Item as placed in a section; examples are kept apart from the Rule's own text. */
+type Piece = Item & { example?: boolean };
+/** `last`: no section follows to fold into (the end, or an excluded page comes next). */
+type Section = { path: string[]; items: Piece[]; last?: boolean };
+
+/** Headings of pages that are not Rules: contents, index, credits, key-rules summaries. */
+const EXCLUDED_HEADING = /^(contents|table of contents|index|credits|key rules|rules summary|summary of (the )?rules)\b/i;
+
+/**
+ * The Rules of one document. Heading-scoped for now; a Rulebook that numbers its
+ * clauses (#27) is detected here and cut at its clause numbers instead.
+ */
+export function buildRules(items: Item[]): RuleDraft[] {
+  return headingRules(items);
+}
+
+function headingRules(items: Item[]): RuleDraft[] {
+  return fold(attachExamples(sections(items)))
+    .flatMap(sectionRules)
+    .filter((rule) => rule.paragraphs.length > 0);
+}
+
+// ---- Splitting a section into Rules ----
+
+/** A run of a section's pieces that may become a Rule of its own. */
+type Unit = { kind: "text" | "table" | "entry" | "faq"; name?: string; items: Piece[] };
+
+/**
+ * A section becomes one Rule for its own text, plus one per reference table,
+ * per FAQ answer, and per glossary or keyword entry when the section is a glossary.
+ * Anything else (procedure steps, text after a table) stays in the section's Rule.
+ */
+function sectionRules(section: Section): RuleDraft[] {
+  const units: Unit[] = [];
+  let open: Unit | undefined; // the table/entry/FAQ unit that following text continues
+  const add = (item: Piece) => {
+    if (open) open.items.push(item);
+    else if (units.at(-1)?.kind === "text") units.at(-1)!.items.push(item);
+    else units.push({ kind: "text", items: [item] });
+  };
+  const faqSection = FAQ_HEADING.test(section.path.join(" "));
+  for (const item of section.items.flatMap(splitNumberedQuestions)) {
+    if (item.kind === "table") {
+      if (item.example) add(item);
+      else {
+        units.push({ kind: "table", items: [item] });
+        open = undefined;
+      }
+      continue;
+    }
+    const question = item.example ? undefined : faqQuestion(item, faqSection);
+    const term = item.example || question ? undefined : entryTerm(item.text);
+    if (question || term) {
+      open = { kind: question ? "faq" : "entry", name: question ?? term, items: [item] };
+      units.push(open);
+    } else add(item);
+  }
+
+  // Entries are only split out of a glossary, or out of a section too long to search
+  // as one; otherwise (e.g. procedure steps "Reset - …", "Draw - …") they stay put.
+  const entries = units.filter((u) => u.kind === "entry");
+  if (!isGlossary(section, entries)) {
+    for (const unit of entries) unit.kind = "text";
+  }
+
+  const tables = units.filter((u) => u.kind === "table").length;
+  let tableNo = 0;
+  const own: Piece[] = [];
+  const split: RuleDraft[] = [];
+  for (const unit of units) {
+    if (unit.kind === "text") own.push(...unit.items);
+    else if (unit.kind === "table") {
+      tableNo++;
+      split.push({ path: [...section.path, tables > 1 ? `Table ${tableNo}` : "Table"], kind: "table", paragraphs: paragraphs(unit.items) });
+    } else split.push({ path: [...section.path, unit.name!], kind: unit.kind, paragraphs: paragraphs(unit.items) });
+  }
+  return [{ path: section.path, kind: "section", paragraphs: paragraphs(own) }, ...split];
+}
+
+const GLOSSARY_HEADING = /glossary|keywords?|abilities|terms/i;
+/** A section longer than this many characters is too long to search as one Rule. */
+const LONG_SECTION = 1200;
+/** "Term - definition" or "Term: definition"; terms are short and capitalised. */
+const ENTRY = /^([A-Z][\w&/()'’" ,.]{0,44}?)\s*(?:\s[-–—]|:)\s+\S/;
+const NOT_A_TERM = /^(if|when|the|you|each|this|for|then|note|important|example|step|phase)\b/i;
+
+function entryTerm(text: string): string | undefined {
+  const match = ENTRY.exec(text);
+  return match && !NOT_A_TERM.test(match[1]) ? match[1].trim() : undefined;
+}
+
+function isGlossary(section: Section, entries: Unit[]): boolean {
+  if (entries.length === 0) return false;
+  if (GLOSSARY_HEADING.test(section.path.join(" "))) return true;
+  const names = entries.map((e) => e.name!.toLowerCase());
+  const alphabetical = names.every((name, i) => i === 0 || names[i - 1].localeCompare(name) <= 0);
+  if (entries.length >= 4 && alphabetical) return true;
+  const length = section.items.reduce((n, i) => n + (i.kind === "table" ? 0 : i.text.length), 0);
+  return entries.length >= 2 && length > LONG_SECTION;
+}
+
+const FAQ_HEADING = /\bfaq\b|frequently asked|questions/i;
+/** A question and its answer in one piece of text, e.g. a list item "Can I…? No, …". */
+const INLINE_QA = /^(.{8,200}?\?)\s+\S/;
+/** Numbered FAQ entries run together in one text: "Q1. …? … Q2. …? …". */
+const NUMBERED_QUESTION = /(?=\bQ\d+[.:)]\s)/;
+
+function splitNumberedQuestions(item: Piece): Piece[] {
+  if (item.kind === "table") return [item];
+  const parts = item.text.split(NUMBERED_QUESTION).map((t) => t.trim()).filter(Boolean);
+  return parts.length > 1 ? parts.map((text) => ({ ...item, text })) : [item];
+}
+
+/** The question an FAQ answer starts with, if this piece starts one. */
+function faqQuestion(item: Piece & { text: string }, faqSection: boolean): string | undefined {
+  if (/^Q\d+[.:)]\s/.test(item.text)) return /^(.*?\?)/.exec(item.text)?.[1] ?? item.text.split(/(?<=\.)\s/)[0];
+  const inline = INLINE_QA.exec(item.text);
+  if (inline && (item.kind === "list_item" || faqSection) && inline[1].trim().split(/\s+/).length >= 3) return inline[1];
+  if (faqSection && item.text.endsWith("?") && item.text.length <= 200) return item.text;
+  return undefined;
+}
+
+/**
+ * One section per heading (text before the first heading is cover matter and
+ * dropped). Excluded sections are left out; a section left without a next one to
+ * fold into is marked `last`, so it stays a Rule of its own.
+ */
+function sections(items: Item[]): Section[] {
+  const all: Section[] = [];
+  for (const item of items) {
+    if (item.kind === "heading") all.push({ path: [item.text], items: [] });
+    else if (item.kind === "table" && isContentsTable(item)) continue;
+    else all.at(-1)?.items.push(item.kind !== "table" && EXAMPLE_TEXT.test(item.text) ? { ...item, example: true } : item);
+  }
+  const result: Section[] = [];
+  let excluding = false;
+  for (const section of all) {
+    excluding = EXCLUDED_HEADING.test(section.path[0]) || (excluding && looksLikeIndex(section));
+    if (!excluding) result.push(section);
+    else if (result.length > 0) result[result.length - 1].last = true;
+  }
+  return result;
+}
+
+/** Index pages continue under letter headings ("A", "B") with entries ending in page numbers. */
+function looksLikeIndex(section: Section): boolean {
+  if (section.path[0].length <= 2) return true;
+  const texts = section.items.flatMap((i) => (i.kind === "table" ? [] : [i.text]));
+  return texts.length > 0 && texts.every((t) => /\d+\s*$/.test(t));
+}
+
+/** A contents table: early in the document, and mostly page numbers. */
+function isContentsTable(item: Item & { kind: "table" }): boolean {
+  const cells = item.rows.flat().filter(Boolean);
+  const numeric = cells.filter((c) => /\d+\s*$/.test(c)).length;
+  return item.page <= 2 && cells.length > 0 && numeric / cells.length >= 0.35;
+}
+
+/** "… Example" sections, designer's notes and sidebars join the section before them, as examples. */
+function attachExamples(list: Section[]): Section[] {
+  const result: Section[] = [];
+  for (const section of list) {
+    const previous = result.at(-1);
+    const heading = section.path.join(" › ");
+    if (!previous || !EXAMPLE_HEADING.test(heading)) {
+      result.push(section);
+      continue;
+    }
+    if (section.last) previous.last = true;
+    section.items.forEach((item, i) => {
+      if (item.kind === "table") previous.items.push({ ...item, example: true });
+      else previous.items.push({ ...item, text: i === 0 ? `${heading}\n${item.text}` : item.text, example: true });
+    });
+  }
+  return result;
+}
+
+/** Fold each short section (heading and words) into the next one's label and text. */
+function fold(list: Section[]): Section[] {
+  const result: Section[] = [];
+  let pending: Section | undefined;
+  list.forEach((section, i) => {
+    const merged = pending ? { ...section, path: [...pending.path, ...section.path], items: [...pending.items, ...section.items] } : section;
+    pending = undefined;
+    const isLast = section.last || i === list.length - 1;
+    if (!isLast && isShort(section)) pending = merged;
+    else result.push(merged);
+  });
+  return result;
+}
+
+function isShort(section: Section): boolean {
+  if (section.items.some((i) => i.kind === "table" || i.example)) return false;
+  return wordCount(section.items) <= FOLD_WORDS;
+}
+
+function wordCount(items: Item[]): number {
+  return items.reduce((n, i) => n + (i.kind === "table" ? 0 : i.text.split(/\s+/).filter(Boolean).length), 0);
+}
+
+function paragraphs(items: Piece[]): Paragraph[] {
+  return items.map((i) => {
+    const text = i.kind === "table" ? i.rows.map((row) => row.join(" | ")).join("\n") : i.text;
+    return i.example ? { text, page: i.page, example: true } : { text, page: i.page };
+  });
+}
