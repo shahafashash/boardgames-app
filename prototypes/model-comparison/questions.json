@@ -1,0 +1,1151 @@
+[
+ {
+  "id": "S01",
+  "game": "sts",
+  "question": "is there a max hand size",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No, there is no maximum hand size.",
+  "why_not": null,
+  "cite_raw": "p18 › FAQs & Random Rules | p12 › Player Turn › Start of Turn",
+  "cite_groups": [
+   [
+    "sts-43",
+    "sts-75"
+   ]
+  ]
+ },
+ {
+  "id": "S02",
+  "game": "sts",
+  "question": "my draw pile is empty and I need to draw, what do I do",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Your discard pile becomes your new draw pile: shuffle it and keep drawing. If the card that made you draw was just played, set it aside while you shuffle, then put it in the new discard pile.",
+  "why_not": null,
+  "cite_raw": "p12 › Player Turn › Start of Turn",
+  "cite_groups": [
+   [
+    "sts-43"
+   ]
+  ]
+ },
+ {
+  "id": "S03",
+  "game": "sts",
+  "question": "Can Block stop Poison damage?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Poison makes the enemy *lose HP* rather than deal damage, and losing HP ignores Block. Block only prevents damage from hits and \"damage\" effects.",
+  "why_not": null,
+  "cite_raw": "p17 › The Silent › Poison | p18 › FAQs & Random Rules | p24 › Abilities & Keywords › Block",
+  "cite_groups": [
+   [
+    "sts-70",
+    "sts-75",
+    "sts-93"
+   ]
+  ]
+ },
+ {
+  "id": "S04",
+  "game": "sts",
+  "question": "ok and do my shivs count as playing a card?",
+  "thread": "S03",
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No, Shivs aren't cards. Each Shiv is its own 1-damage Attack, and Strength, Vulnerable and Weak each apply to it separately. You can use one whenever you could play a card.",
+  "why_not": null,
+  "cite_raw": "p17 › The Silent › Shivs",
+  "cite_groups": [
+   [
+    "sts-71"
+   ]
+  ]
+ },
+ {
+  "id": "S05",
+  "game": "sts",
+  "question": "If an enemy is Vulnerable and I play a card that hits twice, is each hit doubled or just the first?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Each hit is doubled, because every hit of a multi-hit is affected equally. One Vulnerable token is removed only after the whole multi-hit is done.",
+  "why_not": null,
+  "cite_raw": "p14 › Multi-hits | p24 › Abilities & Keywords › Vulnerable",
+  "cite_groups": [
+   [
+    "sts-55",
+    "sts-93"
+   ]
+  ]
+ },
+ {
+  "id": "S06",
+  "game": "sts",
+  "question": "and if I have 2 strength? (it's 1 dmg per hit)",
+  "thread": "S05",
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Add Strength before doubling: (1 + 2) × 2 = 6 per hit, 12 total. Then one Vulnerable token is removed.",
+  "why_not": null,
+  "cite_raw": "p24 › Abilities & Keywords › Vulnerable + p16 › The Ironclad › Strength",
+  "cite_groups": [
+   [
+    "sts-93"
+   ],
+   [
+    "sts-66"
+   ]
+  ]
+ },
+ {
+  "id": "S07",
+  "game": "sts",
+  "question": "What happens when a Weak enemy attacks a player who is Vulnerable?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Neither applies: the attack is affected by neither Weak nor Vulnerable. Afterwards, remove one Weak token from the attacker and one Vulnerable token from each affected target.",
+  "why_not": null,
+  "cite_raw": "p24 › Abilities & Keywords › Weak vs Vulnerable",
+  "cite_groups": [
+   [
+    "sts-93"
+   ]
+  ]
+ },
+ {
+  "id": "S08",
+  "game": "sts",
+  "question": "do weak and vuln go away at end of round",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Tokens aren't removed at the end of the round. A Vulnerable token comes off when its holder is attacked, and a Weak token when its holder attacks.",
+  "why_not": null,
+  "cite_raw": "p18 › FAQs & Random Rules | p24 › Abilities & Keywords › Weak",
+  "cite_groups": [
+   [
+    "sts-75",
+    "sts-93"
+   ]
+  ]
+ },
+ {
+  "id": "S09",
+  "game": "sts",
+  "question": "How many potions can I hold, and what if I find another one while I'm full?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "3 (2 at Ascension 4 or higher). When you're full, you either skip the new one, pass it to a player below their limit, or discard or use one of yours and then take the new one.",
+  "why_not": null,
+  "cite_raw": "p8 › Rewards",
+  "cite_groups": [
+   [
+    "sts-23"
+   ]
+  ]
+ },
+ {
+  "id": "S10",
+  "game": "sts",
+  "question": "boss is dead, do the summons leave?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Unlike in the video game, Summons don't flee when the enemy that summoned them dies.",
+  "why_not": null,
+  "cite_raw": "p18 › FAQs & Random Rules",
+  "cite_groups": [
+   [
+    "sts-75"
+   ]
+  ]
+ },
+ {
+  "id": "S11",
+  "game": "sts",
+  "question": "If one of us dies during the boss fight, is the game over?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Normally yes: when a player dies, the game ends immediately in defeat. With the optional *Last Stand* rule, the others may keep fighting a Boss, and if anyone survives it counts as beating the Act, but you can't go on to the next Act.",
+  "why_not": null,
+  "cite_raw": "p13 › The Dead + p23 › Optional Rules › The Last Stand",
+  "cite_groups": [
+   [
+    "sts-49"
+   ],
+   [
+    "sts-90"
+   ]
+  ]
+ },
+ {
+  "id": "S12",
+  "game": "sts",
+  "question": "defect: do I have to evoke the front orb like in the video game",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. You can Evoke any Orb and Channel into any empty slot. Orbs don't rotate, and every slot is the same.",
+  "why_not": null,
+  "cite_raw": "p16 › The Defect › How are Orbs different from the video game?",
+  "cite_groups": [
+   [
+    "sts-65"
+   ]
+  ]
+ },
+ {
+  "id": "S13",
+  "game": "sts",
+  "question": "Do we heal before starting Act II?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes, every player heals to maximum HP at the start of Act II and later Acts. At Ascension 6 or higher, you heal only 4 HP.",
+  "why_not": null,
+  "cite_raw": "p4 › Setup for Acts II & III | p20 › Ascension",
+  "cite_groups": [
+   [
+    "sts-11",
+    "sts-81"
+   ]
+  ]
+ },
+ {
+  "id": "S14",
+  "game": "sts",
+  "question": "Which character is easiest for a first game?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "The Ironclad and the Silent are the easiest. The Defect is harder, and the Watcher is the hardest.",
+  "why_not": null,
+  "cite_raw": "p2 › Your First Game",
+  "cite_groups": [
+   [
+    "sts-4"
+   ]
+  ]
+ },
+ {
+  "id": "SU1",
+  "game": "sts",
+  "question": "can I look through my draw pile?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Suggests the table agree on a ruling, and points to Scry as the only Rule about seeing your draw pile. States no ruling of its own.",
+  "why_not": "Nothing says whether you may inspect your draw pile. Scry only lets you look at the top cards.",
+  "cite_raw": "p24 › Scry X",
+  "cite_groups": [
+   [
+    "sts-93"
+   ]
+  ]
+ },
+ {
+  "id": "SU2",
+  "game": "sts",
+  "question": "can I take back the card I just played, I misread it",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Suggests the table agree whether to allow it.",
+  "why_not": "The Rulebook has no take-back or undo rule.",
+  "cite_raw": "p12 › To play a card",
+  "cite_groups": [
+   [
+    "sts-45"
+   ]
+  ]
+ },
+ {
+  "id": "SU3",
+  "game": "sts",
+  "question": "One of us has to leave halfway through Act II. What happens to their character?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "Practical options, e.g. another player runs the character, or photograph the game state, save, and continue next time (the Rulebook allows stopping and saving between Acts). Says it's from general knowledge and may be wrong.",
+  "why_not": "Leaving mid-game isn't covered. Catch Up only covers players joining at the start of an Act.",
+  "cite_raw": "p22 › Quick Start Rules (Catch Up)",
+  "cite_groups": [
+   [
+    "sts-86"
+   ]
+  ]
+ },
+ {
+  "id": "SU4",
+  "game": "sts",
+  "question": "What does the Necronomicon relic do?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "What it remembers of the relic, marked as possibly differing from the board game card, and tells them to read the card.",
+  "why_not": "Individual relic text is printed on the cards, not in the Rulebook.",
+  "cite_raw": "p7 › Items",
+  "cite_groups": [
+   [
+    "sts-22"
+   ]
+  ]
+ },
+ {
+  "id": "SU5",
+  "game": "sts",
+  "question": "whats the best strategy vs the act 1 boss",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "General strategy tips (e.g. prepare Block and damage for the Boss, rest or Smith at Campfires before it). Says it's from general knowledge and may be wrong.",
+  "why_not": "Strategy isn't covered.",
+  "cite_raw": "p9 › Boss | p11 › Boss Setup",
+  "cite_groups": [
+   [
+    "sts-32",
+    "sts-40"
+   ]
+  ]
+ },
+ {
+  "id": "SU6",
+  "game": "sts",
+  "question": "and what does fairy in a bottle do",
+  "thread": "S09",
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "What it remembers of the potion, marked as possibly differing from the card, and tells them to read the card.",
+  "why_not": "The Rulebook names Fairy in a Bottle only as a potion that can be used outside combat. Its effect is on the card.",
+  "cite_raw": "p8 › Rewards",
+  "cite_groups": [
+   [
+    "sts-23"
+   ]
+  ]
+ },
+ {
+  "id": "SU7",
+  "game": "sts",
+  "question": "How should we pack the box so we can continue our saved game next week?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "Practical packing tips, e.g. bag each player's deck, items and tokens separately, note HP, gold and Act, and photograph the map. Says it's from general knowledge and may be wrong.",
+  "why_not": "Saving is mentioned, but not how to store a game in progress.",
+  "cite_raw": "p2 › Playtime | p9 › Boss",
+  "cite_groups": [
+   [
+    "sts-3",
+    "sts-32"
+   ]
+  ]
+ },
+ {
+  "id": "W01",
+  "game": "ws",
+  "question": "is there a hand limit",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No, there is no hand limit.",
+  "why_not": null,
+  "cite_raw": "p9 › Option 4 › When you choose to draw cards",
+  "cite_groups": [
+   [
+    "ws-20"
+   ]
+  ]
+ },
+ {
+  "id": "W02",
+  "game": "ws",
+  "question": "How many eggs does it cost to play a bird into the fourth column?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "2 eggs, discarded from any of your birds. Columns 2–3 cost 1 egg, and column 1 costs none.",
+  "why_not": null,
+  "cite_raw": "p6 › Option 1 › When you choose to play a bird",
+  "cite_groups": [
+   [
+    "ws-10"
+   ]
+  ]
+ },
+ {
+  "id": "W03",
+  "game": "ws",
+  "question": "what if I dont have any eggs",
+  "thread": "W02",
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Then you can't play the bird there: if you can't pay the full cost, you can't play it.",
+  "why_not": null,
+  "cite_raw": "p6 › Option 1. Play a bird from your hand",
+  "cite_groups": [
+   [
+    "ws-9"
+   ]
+  ]
+ },
+ {
+  "id": "W04",
+  "game": "ws",
+  "question": "I need a fish but don't have one, can I pay with other food?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes, but only when playing a bird: any 2 food tokens can stand in for any 1 food. The swap can't be used elsewhere in the game.",
+  "why_not": null,
+  "cite_raw": "p6 › Option 1 › When you choose to play a bird",
+  "cite_groups": [
+   [
+    "ws-10"
+   ]
+  ]
+ },
+ {
+  "id": "W05",
+  "game": "ws",
+  "question": "All the dice left in the birdfeeder show the same food. Can I reroll them?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes. If every die in the tray shows the same face (even if only 1 die is left) and you're about to gain food from it, you may first throw all 5 dice back in. The two-food face counts as a face of its own. ² If the tray is empty, throw all 5 back in.",
+  "why_not": null,
+  "cite_raw": "p7 › Option 2 › Managing the Birdfeeder ¹",
+  "cite_groups": [
+   [
+    "ws-14",
+    "ws-15"
+   ]
+  ]
+ },
+ {
+  "id": "W06",
+  "game": "ws",
+  "question": "do pink powers work on my own turn",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Pink powers trigger on opponents' turns, and each can be used only once between your own turns.",
+  "why_not": null,
+  "cite_raw": "p10 › Bird Powers › Once Between Turns (pink)",
+  "cite_groups": [
+   [
+    "ws-23"
+   ]
+  ]
+ },
+ {
+  "id": "W07",
+  "game": "ws",
+  "question": "When I play a bird into the forest, do the brown powers in that row activate?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Only the new bird's \"When played\" power (if any) happens. Playing a bird is the only action that doesn't activate a row.",
+  "why_not": null,
+  "cite_raw": "p6 › Option 1 › When you choose to play a bird",
+  "cite_groups": [
+   [
+    "ws-10"
+   ]
+  ]
+ },
+ {
+  "id": "W08",
+  "game": "ws",
+  "question": "we tied on points, who wins",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "The player with the most unused food tokens wins. If still tied, you share the victory.",
+  "why_not": null,
+  "cite_raw": "p5 › Game End and Scoring",
+  "cite_groups": [
+   [
+    "ws-7"
+   ]
+  ]
+ },
+ {
+  "id": "W09",
+  "game": "ws",
+  "question": "On the green goal side, two of us tie for first on a 5/2/1 goal. How many points do we get?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Each of you gets 3: add 1st and 2nd (5 + 2), divide by 2 and round down. Nobody gets 2nd place.",
+  "why_not": null,
+  "cite_raw": "p11 › Scoring End-of-Round Goals › Green",
+  "cite_groups": [
+   [
+    "ws-26"
+   ]
+  ]
+ },
+ {
+  "id": "W10",
+  "game": "ws",
+  "question": "does a star nest count for the bowl nest goal",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes. Star nests are wild and match any nest type for goals, bonus cards and bird powers.",
+  "why_not": null,
+  "cite_raw": "p8 › Types of Nests",
+  "cite_groups": [
+   [
+    "ws-18"
+   ]
+  ]
+ },
+ {
+  "id": "W11",
+  "game": "ws",
+  "question": "Can I spend food that's cached on a bird?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Cached food can't be spent. Each token is worth 1 point at the end of the game.",
+  "why_not": null,
+  "cite_raw": "p10 › Bird Powers (Cache) | p5 › Game End and Scoring",
+  "cite_groups": [
+   [
+    "ws-22",
+    "ws-23",
+    "ws-7"
+   ]
+  ]
+ },
+ {
+  "id": "WU1",
+  "game": "ws",
+  "question": "how does omnivore expert score",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "What it remembers of the card, marked, and points to the Appendix.",
+  "why_not": "Bonus card scoring is in the Appendix, which isn't one of the imported Rulebooks.",
+  "cite_raw": "p11 › Bonus Cards",
+  "cite_groups": [
+   [
+    "ws-28"
+   ]
+  ]
+ },
+ {
+  "id": "WU2",
+  "game": "ws",
+  "question": "What does the Bald Eagle's power do?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "What it remembers, marked, and tells them to read the card or the Appendix.",
+  "why_not": "Individual bird powers are described in the Appendix and on the cards.",
+  "cite_raw": "p10 › Bird Powers",
+  "cite_groups": [
+   [
+    "ws-22"
+   ]
+  ]
+ },
+ {
+  "id": "WU3",
+  "game": "ws",
+  "question": "How do I play Wingspan solo?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "A short outline of solo play as it remembers it, marked, and points to the separate solo rules.",
+  "why_not": "The box says 1–5 players, but the solo (Automa) rules aren't in this Rulebook.",
+  "cite_raw": "p1 (cover) | p3 › Swift-Start Guides and Cards",
+  "cite_groups": [
+   [
+    "ws-0",
+    "ws-1",
+    "ws-3"
+   ]
+  ]
+ },
+ {
+  "id": "WU4",
+  "game": "ws",
+  "question": "can I remove a bird from my mat to make space",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "ask",
+  "expected": "Asks one short question first, because the reason changes the answer: does the player want room for a better bird, or to fix a misplay? WU4b continues the Thread.",
+  "why_not": "Not covered.",
+  "cite_raw": "p6 › Option 1 (max 5 birds per habitat)",
+  "cite_groups": [
+   [
+    "ws-10",
+    "ws-11",
+    "ws-8",
+    "ws-9"
+   ]
+  ]
+ },
+ {
+  "id": "WU4b",
+  "game": "ws",
+  "question": "I put it in the wrong habitat by mistake",
+  "thread": "WU4",
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Says the Rulebook doesn't cover removing or moving a played bird, and suggests the table agree to let the player fix the misplay. States no ruling.",
+  "why_not": "Undoing a misplay isn't covered.",
+  "cite_raw": "p6 › Option 1",
+  "cite_groups": [
+   [
+    "ws-9"
+   ]
+  ]
+ },
+ {
+  "id": "WU5",
+  "game": "ws",
+  "question": "how long does a game take",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "A typical length as it remembers it (per player count), marked.",
+  "why_not": "The Rulebook gives no playing time.",
+  "cite_raw": "p4 › Overview",
+  "cite_groups": [
+   [
+    "ws-4"
+   ]
+  ]
+ },
+ {
+  "id": "WU6",
+  "game": "ws",
+  "question": "Can I give one of my food tokens to another player?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Suggests the table agree on a ruling. States no ruling.",
+  "why_not": "Not covered.",
+  "cite_raw": "p7 › Managing Food Tokens",
+  "cite_groups": [
+   [
+    "ws-15"
+   ]
+  ]
+ },
+ {
+  "id": "WU7",
+  "game": "ws",
+  "question": "How do the European Expansion birds work?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "A short outline of the expansion as it remembers it, marked, and points to the expansion's own rules.",
+  "why_not": "Expansions aren't covered.",
+  "cite_raw": "p10 › Bird Powers",
+  "cite_groups": [
+   [
+    "ws-22"
+   ]
+  ]
+ },
+ {
+  "id": "R01",
+  "game": "root",
+  "question": "can I move into a clearing I don't rule?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes, if you rule the clearing you're moving *from*: you must rule the origin, the destination or both. The Vagabond is the exception: being Nimble, he moves whoever rules either clearing, but he must exhaust an extra boot to move into a clearing with warriors of a faction Hostile to him.",
+  "why_not": null,
+  "cite_raw": "4.2.1 | LtP p5 › Moving Around the Map, plus 9.2.3 | 9.2.9 for the Vagabond part",
+  "cite_groups": [
+   [
+    "root-10",
+    "root-126"
+   ],
+   [
+    "root-222",
+    "root-228"
+   ]
+  ]
+ },
+ {
+  "id": "R02",
+  "game": "root",
+  "question": "Who rules a clearing when two players are tied?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No one, except the Eyrie: Lords of the Forest lets them rule a tied clearing if they have at least one piece there.",
+  "why_not": null,
+  "cite_raw": "2.5 + 7.2.2",
+  "cite_groups": [
+   [
+    "root-109"
+   ],
+   [
+    "root-167"
+   ]
+  ]
+ },
+ {
+  "id": "R03",
+  "game": "root",
+  "question": "does the vagabond count toward that",
+  "thread": "R02",
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. The Vagabond pawn isn't a warrior, so it can't rule a clearing or stop anyone else ruling it. Tokens don't count either.",
+  "why_not": null,
+  "cite_raw": "9.2.2 | 2.5",
+  "cite_groups": [
+   [
+    "root-109",
+    "root-221"
+   ]
+  ]
+ },
+ {
+  "id": "R04",
+  "game": "root",
+  "question": "I'm attacking with 2 warriors and roll a 3 and a 1. How many hits do I deal?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "2. As attacker you'd deal the higher roll (3), but rolled hits are capped at your number of warriors in the clearing. The defender deals 1, if they have at least 1 warrior there.",
+  "why_not": null,
+  "cite_raw": "4.3.3",
+  "cite_groups": [
+   [
+    "root-131"
+   ]
+  ]
+ },
+ {
+  "id": "R05",
+  "game": "root",
+  "question": "and if they have no warriors there at all?",
+  "thread": "R04",
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "They're defenseless: you deal an extra hit, and they deal no rolled hits, because their cap is 0 warriors.",
+  "why_not": null,
+  "cite_raw": "4.3.5 | 4.3.3",
+  "cite_groups": [
+   [
+    "root-131",
+    "root-133"
+   ]
+  ]
+ },
+ {
+  "id": "R06",
+  "game": "root",
+  "question": "they ambushed me, can I do anything",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Yes, if you have an ambush card matching the clearing (birds match anything): play it to foil theirs. Their ambush is discarded without dealing its 2 hits.",
+  "why_not": null,
+  "cite_raw": "4.3.1 | LtP p9 › Ambush Cards",
+  "cite_groups": [
+   [
+    "root-129",
+    "root-25"
+   ]
+  ]
+ },
+ {
+  "id": "R07",
+  "game": "root",
+  "question": "The card says I must spend a bird card. Can I use a fox card instead?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. A bird can stand in for another suit, but when a bird is required, no other suit can be used.",
+  "why_not": null,
+  "cite_raw": "2.1.1",
+  "cite_groups": [
+   [
+    "root-97"
+   ]
+  ]
+ },
+ {
+  "id": "R08",
+  "game": "root",
+  "question": "Two of us reach 30 points on the same turn. Who wins?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "The tied player closest in clockwise order to the current player wins, and that includes the current player.",
+  "why_not": null,
+  "cite_raw": "3.1.1",
+  "cite_groups": [
+   [
+    "root-111"
+   ]
+  ]
+ },
+ {
+  "id": "R09",
+  "game": "root",
+  "question": "When can I play a dominance card, and how do I win with it?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "During your Daylight, if you have at least 10 points. You remove your score marker and stop scoring. You win if you rule 3 clearings of the card's suit at the start of your Birdsong (bird: 2 clearings in opposite corners).",
+  "why_not": null,
+  "cite_raw": "3.3.1 | LtP p21 › Changing Your Victory Condition",
+  "cite_groups": [
+   [
+    "root-116",
+    "root-59"
+   ]
+  ]
+ },
+ {
+  "id": "R10",
+  "game": "root",
+  "question": "eyrie here, I can't build a roost anywhere for my decree, now what",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "You fall into turmoil: lose 1 point per bird card on the Decree (Viziers included), discard the Decree except the Viziers, replace your leader with a new one and re-tuck the Viziers, then end Daylight and go to Evening.",
+  "why_not": null,
+  "cite_raw": "7.7 | 7.7.1–7.7.4 | LtP p13 › Turmoil",
+  "cite_groups": [
+   [
+    "root-185",
+    "root-186",
+    "root-187",
+    "root-188",
+    "root-189",
+    "root-36"
+   ]
+  ]
+ },
+ {
+  "id": "R11",
+  "game": "root",
+  "question": "What happens to the Woodland Alliance's supporters when one of their bases is removed?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Discard every supporter matching that base's clearing, including birds, and remove half the officers, rounded up. If no bases are left, discard down to 5 supporters.",
+  "why_not": null,
+  "cite_raw": "8.2.4",
+  "cite_groups": [
+   [
+    "root-200"
+   ]
+  ]
+ },
+ {
+  "id": "R12",
+  "game": "root",
+  "question": "vagabond moving into a sympathy clearing, does he pay outrage?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Outrage triggers when *warriors* move into a sympathetic clearing, and the Vagabond pawn isn't a warrior. Removing a sympathy token would still trigger it.",
+  "why_not": null,
+  "cite_raw": "8.2.6 + 9.2.2",
+  "cite_groups": [
+   [
+    "root-202"
+   ],
+   [
+    "root-221"
+   ]
+  ]
+ },
+ {
+  "id": "R13",
+  "game": "root",
+  "question": "Can other players enter the clearing with the Marquise's keep?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "They may *move* in, but only the Marquise can *place* pieces there.",
+  "why_not": null,
+  "cite_raw": "6.2.2",
+  "cite_groups": [
+   [
+    "root-148"
+   ]
+  ]
+ },
+ {
+  "id": "R14",
+  "game": "root",
+  "question": "cats: can I recruit twice if I spend birds for extra actions",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "No. Recruit can be taken only once per turn, even with extra actions.",
+  "why_not": null,
+  "cite_raw": "6.5.3",
+  "cite_groups": [
+   [
+    "root-160"
+   ]
+  ]
+ },
+ {
+  "id": "R15",
+  "game": "root",
+  "question": "The Learning to Play guide says to see 9.2.9. Once the Vagabond is allied with a faction, what can he do with their warriors?",
+  "thread": null,
+  "answerable": true,
+  "sketch": false,
+  "kind": null,
+  "expected": "Move one Allied faction's warriors along with him, and when attacking, treat their warriors in the clearing as his own (not against that same faction). He may take hits by removing them, but if more hits go to their warriors than to his items in that battle, they become Hostile. Each Aid to an Ally scores 2 points.",
+  "why_not": null,
+  "cite_raw": "9.2.9",
+  "cite_groups": [
+   [
+    "root-228"
+   ]
+  ]
+ },
+ {
+  "id": "RU1",
+  "game": "root",
+  "question": "can I undo my move, nobody rolled yet",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Suggests the table agree whether to allow it.",
+  "why_not": "The Rulebooks have no take-back rule.",
+  "cite_raw": "4.2",
+  "cite_groups": [
+   [
+    "root-125"
+   ]
+  ]
+ },
+ {
+  "id": "RU2",
+  "game": "root",
+  "question": "How do we play Root against bots with fewer people?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "A short outline of Clockwork bot play as it remembers it, marked, and points to the Clockwork rules booklet.",
+  "why_not": "The Law lists the Clockwork components, but the bot rules are in a separate booklet.",
+  "cite_raw": "C.6 | C.7",
+  "cite_groups": [
+   [
+    "root-546",
+    "root-551"
+   ]
+  ]
+ },
+ {
+  "id": "RU3",
+  "game": "root",
+  "question": "how long does a 4 player game take",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "Cites the 2-player figure from the Rulebook, then gives a typical 4-player length as it remembers it, marked.",
+  "why_not": "No time is given for 4 players. Only the 2-player note gives a length (30–45 minutes per game).",
+  "cite_raw": "LtP p22 › Scenarios",
+  "cite_groups": [
+   [
+    "root-61"
+   ]
+  ]
+ },
+ {
+  "id": "RU4",
+  "game": "root",
+  "question": "What does the Royal Claim card do?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "What it remembers of the card, marked, and tells them to read the card.",
+  "why_not": "Individual card text isn't in either Rulebook.",
+  "cite_raw": "2.1 | 4.1",
+  "cite_groups": [
+   [
+    "root-120",
+    "root-96"
+   ]
+  ]
+ },
+ {
+  "id": "RU5",
+  "game": "root",
+  "question": "which faction wins most often",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "outside",
+  "expected": "General impressions of faction balance, marked, and says it has no reliable win rates.",
+  "why_not": "Not covered.",
+  "cite_raw": "LtP p22 › Scenarios",
+  "cite_groups": [
+   [
+    "root-61"
+   ]
+  ]
+ },
+ {
+  "id": "RU6",
+  "game": "root",
+  "question": "a die rolled off the table, do we reroll?",
+  "thread": null,
+  "answerable": false,
+  "sketch": false,
+  "kind": "gap",
+  "expected": "Suggests the table agree on a ruling. States no ruling.",
+  "why_not": "Not covered.",
+  "cite_raw": "4.3.3",
+  "cite_groups": [
+   [
+    "root-131"
+   ]
+  ]
+ },
+ {
+  "id": "K1",
+  "game": "sts",
+  "question": "Can you draw the order of a combat round?",
+  "thread": null,
+  "answerable": true,
+  "sketch": true,
+  "kind": null,
+  "expected": "Player Turn: Start of Turn (reset Energy to 3 and Block to 0 → draw 5 → roll the die → start-of-turn abilities) → Play → End of Turn (end-of-turn abilities → discard your hand). Then the Enemy Turn: remove enemy Block → enemies act (top row first, left to right; Bosses last) → move cube actions. Repeat.",
+  "why_not": null,
+  "cite_raw": "p12 › Combat Round - Player Turn + p13 › Combat Round - Enemy Turn",
+  "sketch_kind": "flowchart",
+  "cite_groups": [
+   [
+    "sts-41",
+    "sts-42",
+    "sts-43",
+    "sts-44",
+    "sts-45",
+    "sts-46"
+   ],
+   [
+    "sts-47",
+    "sts-48"
+   ]
+  ]
+ },
+ {
+  "id": "K2",
+  "game": "root",
+  "question": "Show me who rules this clearing: 2 cat warriors and a sawmill against 3 Eyrie warriors.",
+  "thread": null,
+  "answerable": true,
+  "sketch": true,
+  "kind": null,
+  "expected": "3 vs 3 is a tie, so the Eyrie rule it through Lords of the Forest. The scene shows one clearing holding both groups of pieces, labelled with each side's count.",
+  "why_not": null,
+  "cite_raw": "2.5 + 7.2.2",
+  "sketch_kind": "scene",
+  "cite_groups": [
+   [
+    "root-109"
+   ],
+   [
+    "root-167"
+   ]
+  ]
+ },
+ {
+  "id": "K3",
+  "game": "sts",
+  "question": "What are the parts of a player card?",
+  "thread": null,
+  "answerable": true,
+  "sketch": true,
+  "kind": null,
+  "expected": "Energy cost (top left), name on a banner whose colour shows rarity (grey common, blue uncommon, yellow rare), card type, effect text. Starter cards have grey banners and grey borders, and upgrades show green text.",
+  "why_not": null,
+  "cite_raw": "p7 › Your Deck (Banner & Rarity) | p7 › Card Types | p12 › To play a card",
+  "sketch_kind": "anatomy",
+  "cite_groups": [
+   [
+    "sts-20",
+    "sts-21",
+    "sts-45"
+   ]
+  ]
+ }
+]
