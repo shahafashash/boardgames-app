@@ -53,4 +53,24 @@ export const migrations: string[] = [
     PRIMARY KEY (expansion_id, mode)
   );
   `,
+  // 4: the open Pick (at most one) and its nominations. Deleted once the group is done with the winner.
+  `
+  CREATE TABLE pick (
+    id         INTEGER PRIMARY KEY,
+    game_night TEXT NOT NULL,
+    starter_id INTEGER REFERENCES member(id) ON DELETE SET NULL,
+    phase      TEXT NOT NULL CHECK (phase IN ('filtering', 'nominating', 'running', 'winner')),
+    filters    TEXT NOT NULL,              -- JSON
+    way        TEXT CHECK (way IN ('wheel', 'vote')),
+    candidates TEXT,                       -- JSON: what the Wheel or Vote runs over, fixed at Start
+    suggested  INTEGER NOT NULL DEFAULT 0, -- 1 if the app suggested them (nobody nominated)
+    outcome    TEXT                        -- JSON: the winner and how it was decided
+  );
+  CREATE TABLE nomination (
+    pick_id   INTEGER NOT NULL REFERENCES pick(id) ON DELETE CASCADE,
+    game_id   INTEGER NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    member_id INTEGER REFERENCES member(id) ON DELETE SET NULL,
+    PRIMARY KEY (pick_id, game_id)
+  );
+  `,
 ];
