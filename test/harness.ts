@@ -18,9 +18,13 @@ import type { SearchSettings } from "@/server/search/settings";
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response;
 type RouteModule = Partial<Record<string, Handler>>;
 
-const routeFiles = import.meta.glob<RouteModule>("../src/app/api/**/route.ts");
+// Loaded eagerly, as the server loads them before the first request: module-level
+// code (constants, settings) then runs when a test file loads, not inside whichever
+// test happens to reach a route first.
+const routeFiles = import.meta.glob<RouteModule>("../src/app/api/**/route.ts", { eager: true });
 
-const routes = Object.entries(routeFiles).map(([file, load]) => {
+const routes = Object.entries(routeFiles).map(([file, module]) => {
+  const load = async () => module;
   const segments = file
     .replace(/^\.\.\/src\/app/, "")
     .replace(/\/route\.ts$/, "")
