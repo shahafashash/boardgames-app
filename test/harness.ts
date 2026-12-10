@@ -187,7 +187,18 @@ export type TestApp = {
   close(): void;
 };
 
-export function createTestApp(options: { now?: Date | string } = {}): TestApp {
+/** Nothing listens here: a model the test didn't start is unreachable. */
+const NOWHERE = "http://127.0.0.1:9";
+
+export function createTestApp(
+  options: {
+    now?: Date | string;
+    /** Ollama's base URL (embeddings), e.g. a stub from test/models.ts. */
+    ollama?: string;
+    /** The reranker sidecar: reached at a URL, or started with a command (see test/fake-reranker.mjs). */
+    reranker?: { url: string } | { command: string[] };
+  } = {},
+): TestApp {
   const dir = mkdtempSync(join(tmpdir(), "game-night-test-"));
   const file = join(dir, "test.sqlite");
   let now = new Date(options.now ?? "2026-12-10T20:00:00");
@@ -205,6 +216,9 @@ export function createTestApp(options: { now?: Date | string } = {}): TestApp {
       files: join(dir, "files"),
       // Docling faked at its process boundary: same arguments and outputs, fixture JSON in.
       docling: [process.execPath, fileURLToPath(new URL("./fake-docling.mjs", import.meta.url))],
+      // Local models faked at their HTTP or process boundary.
+      ollama: options.ollama ?? NOWHERE,
+      reranker: options.reranker ?? { url: NOWHERE },
     });
   };
   start();
