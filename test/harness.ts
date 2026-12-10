@@ -95,7 +95,8 @@ export class Phone {
     return new Feed(response.body);
   }
 
-  private async send(method: string, path: string, body?: unknown): Promise<Response> {
+  /** The raw response, as `fetch` would give it (cookies kept). */
+  async send(method: string, path: string, body?: unknown): Promise<Response> {
     const url = new URL(path, "http://game-night.test");
     const route = matchRoute(url.pathname);
     if (!route) return new Response(null, { status: 404 });

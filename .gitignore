@@ -25,3 +25,8 @@ data/
 # Python environment (scripts/setup-python.sh)
 python/.venv/
 __pycache__/
+
+# Quality check runs: answers and review quote Rulebook text (grades.md and score.md may be committed)
+evals/runs/*/answers.jsonl
+evals/runs/*/outline.json
+evals/runs/*/review.md
