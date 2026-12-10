@@ -301,8 +301,8 @@ describe("closing the Vote", () => {
     expect(names(pick.vote.waitingFor)).toEqual(["Tal"]);
   });
 
-  it("Members not present tonight are not waited for", async () => {
-    app.setTime("2026-12-17T20:00:00");
+  it("a Vote closes as soon as every Member who picked their name tonight has voted", async () => {
+    app.setTime("2026-12-17T20:00:00"); // next week: Noa has no phone with her tonight
     const members = (await dana.get("/api/members")).body.members as { id: number; name: string }[];
     for (const [phone, name] of [[dana, "Dana"], [amir, "Amir"]] as const) {
       await phone.post("/api/me", { memberId: members.find((m) => m.name === name)!.id });
@@ -310,7 +310,8 @@ describe("closing the Vote", () => {
     await dana.post("/api/pick");
     await dana.put("/api/pick/filters", {});
     for (const game of [azul, brass, cascadia]) await amir.post("/api/pick/nominations", { gameId: game.id });
-    await dana.post("/api/pick/start", { way: "vote" });
+    const started = (await dana.post("/api/pick/start", { way: "vote" })).body.pick;
+    expect(names(started.vote.waitingFor)).toEqual(["Amir", "Dana"]);
     await dana.put("/api/pick/vote", { games: ids(azul, brass, cascadia) });
 
     const pick = (await amir.put("/api/pick/vote", { games: ids(azul, brass, cascadia) })).body.pick;

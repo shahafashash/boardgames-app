@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError } from "./http";
 import { runtime } from "./runtime";
 
-/** A Member as phones see it: present means present on tonight's Game Night. */
+/** A Member as phones see it: present means they picked their name on their own phone tonight. */
 export type Member = { id: number; name: string; present: boolean };
 
 /**
@@ -65,7 +65,11 @@ export function addMember(name: unknown): Member {
   return requireMember(Number(lastInsertRowid));
 }
 
-export function markPresent(id: number): Member {
+/**
+ * The Member picked their own name on their own phone: they are present
+ * tonight. The only way to become present; nobody can mark someone else.
+ */
+export function pickedTheirName(id: number): Member {
   requireMember(id);
   runtime()
     .storage.prepare("INSERT OR IGNORE INTO presence (member_id, game_night) VALUES (?, ?)")

@@ -45,7 +45,7 @@ _Avoid_: Illustration, diagram, chart
 ### The group
 
 **Member**:
-One of the friends in the group, identified by name alone; **present** on a **Game Night** once they have picked their name (or someone has marked them present).
+One of the friends in the group, identified by name alone; **present** on a **Game Night** once they have picked their name on their own phone.
 _Avoid_: User, account, player profile
 
 **Game Night**:
