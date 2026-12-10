@@ -216,7 +216,7 @@ components:
 
 # Design System: Game Night Companion
 
-The visual source of truth for every screen is the specimen at `docs/design-system/specimen.html`, on branch `prototype/design-system`. This file holds the rules and tokens; the specimen shows them rendered, in both modes, with contrast measured live on the page.
+The visual source of truth for every screen is the [design-system specimen](https://github.com/shahafashash/boardgames-app/blob/prototype/design-system/docs/design-system/specimen.html) on branch `prototype/design-system`. This file holds the rules and tokens; the specimen shows them rendered, in both modes, with contrast measured live on the page.
 
 ## Overview
 
