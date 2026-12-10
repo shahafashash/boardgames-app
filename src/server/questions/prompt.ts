@@ -59,15 +59,17 @@ export type EarlierAnswer = {
 /**
  * An earlier answer as the assistant's turn of the conversation: plain lines,
  * not the JSON shape, because its Rule numbers belonged to that answer's
- * prompt; the cited Rules are named by label instead.
+ * prompt; the cited Rules are named by label instead. An answer marked "may
+ * be out of date" says so, so the model answers from the Rules as they are now.
  */
-export function exchangeText(answer: EarlierAnswer): string {
+export function exchangeText(answer: EarlierAnswer, outOfDate = false): string {
   return [
     answer.quote && `Quote: "${answer.quote}"`,
     answer.answer,
     answer.askBack && `Question back: ${answer.askBack}`,
     answer.suggestion && `Not from the Rulebook: ${answer.suggestion}`,
     answer.cited.length > 0 && `Cited: ${answer.cited.map((r) => r.label).join("; ")}`,
+    outOfDate && "Out of date: a Rule this answer cited has changed since. Answer from the Rules above.",
   ]
     .filter(Boolean)
     .join("\n");
