@@ -1,8 +1,9 @@
 "use client";
 
 // A Game's Threads, latest first: each opening Question as the headline
-// (opening the Thread), its follow-ups beneath. New Threads and follow-ups
-// from other phones appear live.
+// (opening the Thread), its follow-ups beneath, and "may be out of date" when
+// a Rule one of its answers cites has changed. New Threads, follow-ups and
+// marks from other phones appear live.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -28,6 +29,7 @@ export function ThreadList({ gameId }: { gameId: number }) {
         return (
           <li key={t.id}>
             <Link href={`/library/${gameId}/threads/${t.id}`}>{opening?.question ?? "(no Question)"}</Link>{" "}
+            {t.outOfDate && <strong>(may be out of date) </strong>}
             <small>
               {opening?.member.name}, {new Date(t.lastAskedAt).toLocaleDateString()}
             </small>

@@ -6,7 +6,10 @@
 // then any "Not from the Rulebook" block. Each further Question is a
 // follow-up in the same Thread, until "New question" starts a fresh one.
 // Others' follow-ups in this Thread appear live. While another Question is
-// being answered, it waits. Plain and functional: the phone design is open.
+// being answered, it waits. An answer citing a Rule that has changed since
+// is marked "may be out of date" with a "re-ask" button, which asks the same
+// Question again below it; the old answer stays. Plain and functional: the
+// phone design is open.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,18 +52,23 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
+    if (await send(thread ? { thread: thread.id } : { game: gameId })) setText("");
+  }
+
+  /** Ask (a new Question, a follow-up or a re-ask) and stream its answer in; true once it finished. */
+  async function send(to: Parameters<typeof ask>[0]): Promise<boolean> {
     setAsking(true);
     setProblem(null);
-    const to = thread ? { thread: thread.id } : { game: gameId };
     try {
       await ask(to, text, inPlay, (q) => {
         setStreaming(q);
-        setThread((shown) => shown ?? { id: q.threadId, gameId: q.gameId, startedAt: q.askedAt, lastAskedAt: q.askedAt, questions: [q] });
+        setThread((shown) => shown ?? { id: q.threadId, gameId: q.gameId, startedAt: q.askedAt, lastAskedAt: q.askedAt, outOfDate: false, questions: [q] });
         if (!thread) window.history.replaceState(null, "", `/library/${gameId}/threads/${q.threadId}`);
       });
-      setText("");
+      return true;
     } catch (e) {
       setProblem(message(e));
+      return false;
     } finally {
       setAsking(false);
     }
@@ -85,8 +93,9 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
         <Link href={`/library/${gameId}`}>← {game?.name ?? "Game"}</Link>
       </p>
       <h1>{questions.length > 0 ? "Thread" : "Ask a Question"}</h1>
+      {thread?.outOfDate && <p role="status">This Thread may be out of date: a Rule an answer cites has changed.</p>}
       {questions.map((q) => (
-        <Exchange key={q.id} question={q} />
+        <Exchange key={q.id} question={q} asking={asking} reask={() => send({ reask: q.id })} />
       ))}
       <form onSubmit={submit}>
         <textarea
@@ -140,7 +149,7 @@ function shownQuestions(thread: Thread | null, streaming: Question | null): Ques
   return questions.map((q) => (q.id === streaming.id && !finished(q) ? streaming : q));
 }
 
-function Exchange({ question }: { question: Question }) {
+function Exchange({ question, asking, reask }: { question: Question; asking: boolean; reask: () => void }) {
   const answer = question.answer;
   return (
     <section>
@@ -177,10 +186,31 @@ function Exchange({ question }: { question: Question }) {
               <p>{answer.suggestion}</p>
             </aside>
           )}
+          {question.outOfDate && <OutOfDate outOfDate={question.outOfDate} asking={asking} reask={reask} />}
         </>
       )}
       <hr />
     </section>
+  );
+}
+
+function OutOfDate({ outOfDate, asking, reask }: { outOfDate: NonNullable<Question["outOfDate"]>; asking: boolean; reask: () => void }) {
+  return (
+    <aside role="status">
+      <p>
+        <strong>May be out of date:</strong>{" "}
+        {outOfDate.rules.map((r) => `${r.label} was ${r.change === "removed" ? "removed" : "changed"}`).join("; ")}.
+      </p>
+      {outOfDate.reasked === null ? (
+        <button type="button" onClick={reask} disabled={asking}>
+          Re-ask
+        </button>
+      ) : (
+        <p>
+          <small>Asked again below.</small>
+        </p>
+      )}
+    </aside>
   );
 }
 
