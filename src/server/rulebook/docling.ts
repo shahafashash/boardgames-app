@@ -99,6 +99,8 @@ function lastLine(text: string) {
 const SKIPPED_LABELS = new Set(["page_header", "page_footer", "picture", "chart"]);
 const NOISE = /^[\W\d_]{0,6}$/; // stray icons, page numbers
 const BULLET = /^[•·◦▪●\-–*]$/;
+/** A list bullet Docling left in front of a heading ("· Start of Turn"); "-1 Strength" keeps its sign. */
+const LEADING_BULLET = /^[•·◦▪●\-–*]\s+/;
 
 /**
  * The document's body in reading order: a depth-first walk of `body.children`,
@@ -117,6 +119,11 @@ export function readItems(doc: DoclingDocument): Item[] {
     const node = resolve(doc, ref.$ref);
     if (!node || (node.content_layer && node.content_layer !== "body")) return;
     const page = node.prov?.[0]?.page_no;
+    if (node.label === "document_index") {
+      // Docling's contents table: it tells how headings nest, and is not a Rule.
+      if (node.data) contents.push(...contentsRows(node.data.table_cells));
+      return;
+    }
     if (node.label === "table") {
       if (page === undefined || !node.data) return;
       const table = { kind: "table" as const, rows: tableRows(node.data.table_cells), page };
@@ -129,9 +136,9 @@ export function readItems(doc: DoclingDocument): Item[] {
       const text = `${marker} ${node.text}`.replace(/\s+/g, " ").trim();
       if (!NOISE.test(text)) {
         if (node.label === "section_header" || node.label === "title") {
-          const item = { kind: "heading" as const, text, page, level: 1 };
+          const item = { kind: "heading" as const, text: text.replace(LEADING_BULLET, ""), page, level: 1 };
           const box = node.prov?.[0]?.bbox;
-          headings.push({ item, facts: { text, title: node.label === "title", level: node.level, size: box && fontSize(text, box) } });
+          headings.push({ item, facts: { text, title: node.label === "title", page, level: node.level, size: box && fontSize(text, box) } });
           items.push(item);
           inContents = CONTENTS_HEADING.test(text);
         } else {
@@ -141,7 +148,8 @@ export function readItems(doc: DoclingDocument): Item[] {
         }
       }
     }
-    for (const child of node.children ?? []) visit(child);
+    const children = node.label === "picture" && coversPage(doc, node) ? inReadingOrder(doc, node.children ?? []) : (node.children ?? []);
+    for (const child of children) visit(child);
   };
   for (const child of doc.body.children ?? []) visit(child);
   const levels = headingLevels(
@@ -152,7 +160,8 @@ export function readItems(doc: DoclingDocument): Item[] {
   return items;
 }
 
-const CONTENTS_HEADING = /^(contents|table of contents)\b/i;
+/** "Contents", or a cover title run together with it ("Learning to Play Table of Contents"). */
+const CONTENTS_HEADING = /^(contents|table of contents)\b|\btable of contents$/i;
 /** A contents line: the heading it lists, a dot leader, and a page number. */
 const CONTENTS_LINE = /^(.*?\S)[\s.·…_-]*\d+$/;
 
@@ -176,6 +185,51 @@ function resolve(doc: DoclingDocument, ref: string): Node | undefined {
   const [, array, index] = ref.split("/");
   const list = (doc as unknown as Record<string, Node[] | undefined>)[array];
   return Array.isArray(list) ? list[Number(index)] : undefined;
+}
+
+/** A picture this share of its page or bigger is artwork the page is laid out over. */
+const BACKDROP = 0.5;
+/** Boxes whose tops are within this many points are one row. */
+const SAME_ROW = 5;
+
+/** Whether a picture covers most of its page (Docling then reads the page's text as its children). */
+function coversPage(doc: DoclingDocument, node: Node): boolean {
+  const prov = node.prov?.[0];
+  const size = prov && doc.pages?.[String(prov.page_no)]?.size;
+  if (!prov?.bbox || !size) return false;
+  const area = Math.abs(prov.bbox.r - prov.bbox.l) * Math.abs(prov.bbox.t - prov.bbox.b);
+  return area >= BACKDROP * size.width * size.height;
+}
+
+/**
+ * A backdrop picture's children in reading order: Docling keeps them in no
+ * useful order, so they are read in rows from the top of the page, each row
+ * left to right.
+ */
+function inReadingOrder(doc: DoclingDocument, refs: Ref[]): Ref[] {
+  const placed = refs.map((ref) => {
+    const prov = placement(doc, resolve(doc, ref.$ref));
+    const height = (prov && doc.pages?.[String(prov.page_no)]?.size?.height) ?? 0;
+    const box = prov?.bbox;
+    const top = !box ? Infinity : box.coord_origin === "BOTTOMLEFT" ? height - box.t : box.t;
+    return { ref, top, left: box?.l ?? 0 };
+  });
+  placed.sort((a, b) => a.top - b.top);
+  const rows: (typeof placed)[] = [];
+  for (const item of placed) {
+    const row = rows.at(-1);
+    if (row && item.top - row[0].top <= SAME_ROW) row.push(item);
+    else rows.push([item]);
+  }
+  return rows.flatMap((row) => row.sort((a, b) => a.left - b.left)).map((p) => p.ref);
+}
+
+/** Where a node is: its own place, or for a group (a list) its first item's. */
+function placement(doc: DoclingDocument, node: Node | undefined): { page_no: number; bbox?: Box } | undefined {
+  if (!node) return undefined;
+  if (node.prov?.[0]) return node.prov[0];
+  const first = node.children?.[0];
+  return first && placement(doc, resolve(doc, first.$ref));
 }
 
 /** Whether the item's box (its centre) lies on the visible page. */

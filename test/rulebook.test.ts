@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  backdrop,
   clipped,
+  contentsTable,
   heading,
   listItem,
   pageFooter,
@@ -293,6 +295,63 @@ describe("reviewing the outline", () => {
     expect((await dana.patch(`/api/rules/${combat.id}`, { path: [] })).status).toBe(400);
   });
 
+  it("a Member renames a heading everywhere it appears in the outline at once", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("lay pire", { size: 24 }), heading("Setup", { size: 16 }), text(`Shuffle the deck. ${words(25)}`)],
+        [heading("Combat", { size: 16 }), text(`Fight the enemy. ${words(25)}`)],
+        [heading("Variants", { size: 24 }), heading("lay pire", { size: 16 }), text(`Play alone. ${words(25)}`)],
+      ]),
+    ]);
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["lay pire › Setup", "lay pire › Combat", "Variants › lay pire"]);
+
+    const renamed = await dana.patch(`/api/games/${gameId}/rulebook/headings`, { heading: " lay pire ", to: "Slay the Spire" });
+
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.rulebook.rules.map((r: any) => r.citation)).toEqual([
+      "Slay the Spire › Setup, p. 1",
+      "Slay the Spire › Combat, p. 2",
+      "Variants › Slay the Spire, p. 3",
+    ]);
+    expect((await imported(app.phone())).rules.map((r: any) => r.label)).toEqual([
+      "Slay the Spire › Setup",
+      "Slay the Spire › Combat",
+      "Variants › Slay the Spire",
+    ]);
+  });
+
+  it("a Member removes a heading from every path it appears in", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Rules", { size: 24 }), heading("Setup", { size: 16 }), text(`Shuffle the deck. ${words(25)}`)],
+        [heading("Combat", { size: 16 }), text(`Fight the enemy. ${words(25)}`)],
+        [heading("Variants", { size: 24 }), heading("Solo", { size: 16 }), text(`Play alone. ${words(25)}`)],
+      ]),
+    ]);
+    await imported();
+
+    const removed = await dana.patch(`/api/games/${gameId}/rulebook/headings`, { heading: "Rules", to: "" });
+
+    expect(removed.status).toBe(200);
+    expect(removed.body.rulebook.rules.map((r: any) => r.label)).toEqual(["Setup", "Combat", "Variants › Solo"]);
+  });
+
+  it("renaming a heading names one the outline has, and never leaves a Rule without a heading", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    await imported();
+    const rename = (body: unknown) => dana.patch(`/api/games/${gameId}/rulebook/headings`, body);
+
+    expect((await rename({ heading: "Shopping", to: "Shops" })).status).toBe(404);
+    expect((await rename({ heading: "Combat", to: "" })).status).toBe(400);
+    expect((await rename({ heading: "", to: "Fights" })).status).toBe(400);
+    expect((await rename({ heading: "Combat" })).status).toBe(400);
+    expect((await app.phone().patch(`/api/games/${gameId}/rulebook/headings`, { heading: "Combat", to: "Fights" })).status).toBe(401);
+    expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup", "Combat", "Rewards"]);
+
+    await dana.post(`/api/games/${gameId}/rulebook/accept`);
+    expect((await rename({ heading: "Combat", to: "Fights" })).status).toBe(409);
+  });
+
   it("a Member merges a Rule into the one before it", async () => {
     await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
     const combat = (await imported()).rules[1];
@@ -383,6 +442,25 @@ describe("cleaning up the outline", () => {
     ]);
   });
 
+  it("a short heading folding into a sibling, then into its child, names each heading once", async () => {
+    const rules = await importPages([
+      [
+        heading("Ironclad", { size: 30 }),
+        text("The red one."),
+        heading("Defect", { size: 30 }),
+        heading("Channel", { size: 16 }),
+        text(`Put an orb in play. ${words(25)}`),
+        heading("Evoke", { size: 16 }),
+        text(`Remove the orb. ${words(25)}`),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text])).toEqual([
+      ["Ironclad › Defect › Channel", `The red one.\n\nPut an orb in play. ${words(25)}`],
+      ["Defect › Evoke", `Remove the orb. ${words(25)}`],
+    ]);
+  });
+
   it("a short last section stays a Rule of its own", async () => {
     const rules = await importPages([[heading("Setup"), text(`Shuffle. ${words(25)}`), heading("Winning"), text("Beat the boss.")]]);
 
@@ -436,6 +514,28 @@ describe("cleaning up the outline", () => {
     ]);
   });
 
+  it("a page Docling reads as one big picture is read top to bottom, left to right", async () => {
+    const rules = await importPages([
+      [heading("Your Play Area", { size: 27 }), text(`Keep your deck on the left. ${words(25)}`)],
+      [
+        backdrop(
+          text("Gray banners are common.", { top: 500, indent: 150 }),
+          heading("Common", { top: 480, size: 11, indent: 150 }),
+          heading("Card Types", { top: 60, size: 16, indent: 300 }),
+          text(`Attack - Attacks deal damage. ${words(25)}`, { top: 90, indent: 300 }),
+          heading("Your Deck", { top: 58, size: 27 }),
+          text("Each card has a cost.", { top: 100 }),
+        ),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text])).toEqual([
+      ["Your Play Area", `Keep your deck on the left. ${words(25)}`],
+      ["Your Deck › Card Types", `Attack - Attacks deal damage. ${words(25)}\n\nEach card has a cost.`],
+      ["Your Deck › Card Types › Common", "Gray banners are common."],
+    ]);
+  });
+
   it("contents, index, credits and key-rules summary pages are not Rules", async () => {
     const rules = await importPages([
       [title("Spire Climb"), heading("Contents"), table([["Setup", "2"], ["Combat", "3"], ["Index", "4"]])],
@@ -446,11 +546,22 @@ describe("cleaning up the outline", () => {
 
     expect(rules.map((r) => r.label)).toEqual(["Setup"]);
   });
+
+  it("a list bullet in front of a heading is left out of its label", async () => {
+    const rules = await importPages([
+      [heading("· Start of Turn"), text(`Draw five cards. ${words(25)}`), heading("• End of Turn"), text(`Discard your hand. ${words(25)}`)],
+      [heading("- 3 Energy"), text(`Gain energy. ${words(25)}`), heading("-1 Strength"), text(`Lose strength. ${words(25)}`)],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Start of Turn", "End of Turn", "3 Energy", "-1 Strength"]);
+  });
 });
 
-// The app's guess at the outline nests headings: from Docling's section header
-// levels where it gives them, else from the contents page when the Rulebook has
-// one, else from heading sizes. "Accept the app's guess" takes these paths.
+// The app's guess at the outline nests headings: from a contents page that nests
+// its entries, else from Docling's section header levels where it gives them,
+// else from heading sizes (a one-level contents naming the chapters), else from a
+// one-level contents alone. The cover's title heads no Rule. "Accept the app's
+// guess" takes these paths.
 describe("guessing the outline's hierarchy", () => {
   const long = (lead: string) => text(`${lead} ${words(25)}`);
 
@@ -525,6 +636,91 @@ describe("guessing the outline's hierarchy", () => {
     ]);
 
     expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Combat › Monsters", "Combat › Monsters › Lairs", "Scoring"]);
+  });
+
+  it("a contents page listing the chapters at one level leaves the nesting to heading sizes", async () => {
+    const rules = await importPages([
+      [heading("Contents"), text("Setup 2"), text("Battling 3"), text("Winter Map 3")],
+      [
+        heading("Setup", { size: 22 }),
+        long("Place the board."),
+        heading("The Map 10 11", { size: 26 }),
+        long("Clearings are linked by paths."),
+        heading("Moving", { size: 16 }),
+        long("Move along paths."),
+      ],
+      [
+        heading("Battling", { size: 22 }),
+        long("Roll two dice."),
+        heading("Extra Hits", { size: 16 }),
+        long("Defenseless pieces take a hit."),
+        heading("Winter Map", { size: 22 }),
+        heading("Setup", { size: 16 }),
+        long("Use the winter side."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual([
+      "Setup",
+      "The Map 10 11",
+      "The Map 10 11 › Moving",
+      "Battling",
+      "Battling › Extra Hits",
+      "Winter Map › Setup",
+    ]);
+  });
+
+  it("Docling's contents table names the chapters, even one set in a smaller size", async () => {
+    const rules = await importPages([
+      [heading("Contents"), contentsTable([["Components", "2"], ["Setup", "2"], ["FAQ", "3"], ["Keywords", "3"]])],
+      [
+        heading("Components", { size: 27 }),
+        long("A deck of cards."),
+        heading("Setup", { size: 27 }),
+        heading("Setup for Act II", { size: 22 }),
+        long("Heal."),
+        heading("The Watcher", { size: 27 }),
+        long("A character."),
+        heading("Stances", { size: 16 }),
+        long("Calm and Wrath."),
+      ],
+      [
+        heading("FAQs & Random Rules", { size: 22 }),
+        long("Hand size has no limit."),
+        heading("Card Interactions", { size: 22 }),
+        long("Buffer stops one hit."),
+        heading("Keywords", { size: 27 }),
+        long("Block, Weak."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual([
+      "Components",
+      "Setup › Setup for Act II",
+      "The Watcher",
+      "The Watcher › Stances",
+      "FAQs & Random Rules",
+      "FAQs & Random Rules › Card Interactions",
+      "Keywords",
+    ]);
+  });
+
+  it("contents read both as lines and as a table name each chapter once, the first heading of its name", async () => {
+    const rules = await importPages([
+      [heading("Contents"), text("Setup 2"), text("Winter Map 2"), contentsTable([["Setup", "2"], ["Winter Map", "2"]])],
+      [
+        heading("Setup", { size: 22 }),
+        long("Place the board."),
+        heading("Clearings", { size: 16 }),
+        long("Clearings are linked."),
+        heading("Winter Map", { size: 22 }),
+        long("A colder board."),
+        heading("Setup", { size: 16 }),
+        long("Use the winter side."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup", "Setup › Clearings", "Winter Map", "Winter Map › Setup"]);
   });
 
   it("a contents table's numbering nests the headings it lists", async () => {
@@ -602,6 +798,103 @@ describe("guessing the outline's hierarchy", () => {
     ]);
 
     expect(rules.map((r) => r.label)).toEqual(["Combat › Bosses", "Combat › Bosses › Boss Setup", "Scoring"]);
+  });
+
+  it("the cover's title, far bigger than any heading, names no Rule; its words open the first Rule", async () => {
+    const rules = await importPages([
+      [heading("lay pire", { size: 60 }), text("The Board Game"), text("A game of climbing.")],
+      [heading("Setup", { size: 24 }), long("Shuffle the deck."), heading("Boss Setup", { size: 16 }), long("Place the boss.")],
+      [heading("Scoring", { size: 24 }), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.pages.map((p: any) => p.page)])).toEqual([
+      ["Setup", [1, 2]],
+      ["Setup › Boss Setup", [2]],
+      ["Scoring", [3]],
+    ]);
+    expect(rules[0].text).toBe(`The Board Game\n\nA game of climbing.\n\nShuffle the deck. ${words(25)}`);
+  });
+
+  it("a cover title that ends in 'Table of Contents' lists the chapters instead of opening the first Rule", async () => {
+    const rules = await importPages([
+      [heading("Learning to Play Table of Contents", { size: 80 }), text("Introduction ........ 2"), text("Battling ........ 2")],
+      [
+        heading("Introduction", { size: 22 }),
+        long("Root is a game of woodland might."),
+        heading("Battling", { size: 22 }),
+        long("Roll two dice."),
+        heading("Extra Hits", { size: 16 }),
+        long("Defenseless pieces take a hit."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.pages.map((p: any) => p.page)])).toEqual([
+      ["Introduction", [2]],
+      ["Battling", [2]],
+      ["Battling › Extra Hits", [2]],
+    ]);
+  });
+
+  it("a heading Docling reads as the document's title names no Rule either", async () => {
+    const rules = await importPages([[title("Spire Climb"), text("A game of climbing."), heading("Setup"), long("Shuffle the deck."), heading("Scoring"), long("Count.")]]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup", "Scoring"]);
+  });
+
+  it("a bigger heading size that never opens a section of the next size down is the same level", async () => {
+    const rules = await importPages([
+      [heading("Setup", { size: 30 }), heading("Player Setup", { size: 18 }), long("Take a mat.")],
+      [heading("Overview", { size: 26 }), long("Play four rounds."), heading("Turns", { size: 18 }), long("Take one action.")],
+      [heading("Bird Powers", { size: 29 }), heading("Categories", { size: 18 }), long("Three kinds.")],
+      [heading("Bonus Cards", { size: 26 }), long("Score at the end.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup › Player Setup", "Overview", "Overview › Turns", "Bird Powers › Categories", "Bonus Cards"]);
+  });
+
+  it("bigger headings that first appear after most chapters are chapters too, not parents of the ones after them", async () => {
+    const rules = await importPages([
+      [heading("Components", { size: 27 }), long("A deck of cards.")],
+      [heading("Setup", { size: 27 }), long("Shuffle."), heading("Setup for Act II", { size: 22 }), long("Heal.")],
+      [heading("Rewards", { size: 27 }), long("Take a card.")],
+      [heading("Unlocks", { size: 33 }), long("Open a box."), heading("Act IV", { size: 33 }), heading("Quick Start", { size: 27 }), long("Skip ahead.")],
+      [heading("Keywords", { size: 27 }), long("Block, Weak.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual([
+      "Components",
+      "Setup",
+      "Setup › Setup for Act II",
+      "Rewards",
+      "Unlocks",
+      "Act IV › Quick Start",
+      "Keywords",
+    ]);
+  });
+
+  it("heading sizes nest at most three levels deep; smaller headings sit beside the third level", async () => {
+    const rules = await importPages([
+      [
+        heading("Combat", { size: 30 }),
+        long("Fights happen on the board."),
+        heading("Player Turn", { size: 24 }),
+        long("Players act first."),
+        heading("Start of Turn", { size: 18 }),
+        long("Draw five cards."),
+        heading("Play", { size: 14 }),
+        long("Play cards."),
+        heading("Common", { size: 11 }),
+        long("Gray banners."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual([
+      "Combat",
+      "Combat › Player Turn",
+      "Combat › Player Turn › Start of Turn",
+      "Combat › Player Turn › Play",
+      "Combat › Player Turn › Common",
+    ]);
   });
 
   it("a Rulebook whose headings all look alike keeps a flat outline", async () => {

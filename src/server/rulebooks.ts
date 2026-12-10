@@ -694,6 +694,37 @@ export function renameRule(ruleId: number, path: unknown): RuleView {
   return ruleView(rule.id);
 }
 
+/**
+ * Rename a heading everywhere it appears in the outline's heading paths, or
+ * remove it from them (`to` empty), e.g. a garbled cover title above every Rule.
+ * Errata are linked again, as for one Rule's path.
+ */
+export function renameHeading(whose: GameOrExpansion, heading: unknown, to: unknown): RulebookView {
+  requireGameOrExpansion(whose);
+  const row = rulebookRow(whose);
+  if (!row) throw new ApiError(404, "No Rulebook is attached");
+  if (typeof heading !== "string" || !heading.trim() || typeof to !== "string") {
+    throw new ApiError(400, "Name the heading and what to rename it to (empty to remove it)");
+  }
+  const from = cleanPath([heading])[0];
+  const name = to.trim() ? cleanPath([to])[0] : null;
+  if (toRulebook(row).status !== "review") throw new ApiError(409, "The outline can only be changed while it is in review");
+  const rt = runtime();
+  const rows = ruleRows(row.id).flatMap((rule) => {
+    const path = JSON.parse(rule.path) as string[];
+    return path.includes(from) ? [{ id: rule.id, path: path.flatMap((h) => (h !== from ? [h] : name ? [name] : [])) }] : [];
+  });
+  if (rows.length === 0) throw new ApiError(404, `No Rule has the heading "${from}"`);
+  if (rows.some((r) => r.path.length === 0)) {
+    throw new ApiError(400, `Some Rules have no other heading than "${from}": rename it instead`);
+  }
+  changingRules(rt, row.id, () => {
+    const update = rt.storage.prepare("UPDATE rule SET path = ? WHERE id = ?");
+    for (const r of rows) update.run(JSON.stringify(r.path), r.id);
+  });
+  return toRulebook(rulebookById(row.id)!);
+}
+
 /** Merge a Rule into the Rule before it (same document); returns the merged Rule. */
 export function mergeRule(ruleId: number): RuleView {
   const { rule } = ruleInReview(ruleId);

@@ -1,6 +1,7 @@
 import "server-only";
 import { clauseRules } from "./clauses";
 import type { Item } from "./docling";
+import { TITLE_LEVEL } from "./levels";
 
 /**
  * Building Rules from one document's Items: the app's guess at the outline,
@@ -28,10 +29,10 @@ export const EXAMPLE_TEXT = /^(example|for example)\b/i;
 /** An Item as placed in a section; examples are kept apart from the Rule's own text. */
 type Piece = Item & { example?: boolean };
 /** `last`: no section follows to fold into (the end, or an excluded page comes next). */
-type Section = { path: string[]; items: Piece[]; last?: boolean };
+type Section = { path: string[]; items: Piece[]; last?: boolean; title?: string };
 
 /** Headings of pages that are not Rules: contents, index, credits, key-rules summaries. */
-export const EXCLUDED_HEADING = /^(contents|table of contents|index|credits|key rules|rules summary|summary of (the )?rules)\b/i;
+export const EXCLUDED_HEADING = /^(contents|table of contents|index|credits|key rules|rules summary|summary of (the )?rules)\b|\btable of contents$/i;
 
 /**
  * The Rules of one document, and whether a Member needs to review the outline:
@@ -157,14 +158,19 @@ function faqQuestion(item: Piece & { text: string }, faqSection: boolean): strin
 /**
  * One section per heading, named by its heading path: the headings above it
  * (by their guessed levels) and its own (text before the first heading is cover
- * matter and dropped). Excluded sections are left out; a section left without a
- * next one to fold into is marked `last`, so it stays a Rule of its own.
+ * matter and dropped). The document's title heads no path: its section has an
+ * empty path and its words open the next section. Excluded sections are left
+ * out; a section left without a next one to fold into is marked `last`, so it
+ * stays a Rule of its own.
  */
 function sections(items: Item[]): Section[] {
   const all: Section[] = [];
   const open: { level: number; text: string }[] = []; // the headings the next section is under
   for (const item of items) {
-    if (item.kind === "heading") {
+    if (item.kind === "heading" && item.level === TITLE_LEVEL) {
+      open.length = 0;
+      all.push({ path: [], title: item.text, items: [] });
+    } else if (item.kind === "heading") {
       while (open.length > 0 && open.at(-1)!.level >= item.level) open.pop();
       open.push({ level: item.level, text: item.text });
       all.push({ path: open.map((h) => h.text), items: [] });
@@ -174,7 +180,8 @@ function sections(items: Item[]): Section[] {
   const result: Section[] = [];
   let excluding = false;
   for (const section of all) {
-    excluding = section.path.some((h) => EXCLUDED_HEADING.test(h)) || (excluding && looksLikeIndex(section));
+    const headings = section.title === undefined ? section.path : [section.title];
+    excluding = headings.some((h) => EXCLUDED_HEADING.test(h)) || (excluding && looksLikeIndex(section));
     if (!excluding) result.push(section);
     else if (result.length > 0) result[result.length - 1].last = true;
   }
@@ -183,7 +190,7 @@ function sections(items: Item[]): Section[] {
 
 /** Index pages continue under letter headings ("A", "B") with entries ending in page numbers. */
 function looksLikeIndex(section: Section): boolean {
-  if (section.path.at(-1)!.length <= 2) return true;
+  if ((section.path.at(-1) ?? section.title ?? "").length <= 2) return true;
   const texts = section.items.flatMap((i) => (i.kind === "table" ? [] : [i.text]));
   return texts.length > 0 && texts.every((t) => /\d+\s*$/.test(t));
 }
@@ -200,8 +207,8 @@ function attachExamples(list: Section[]): Section[] {
   const result: Section[] = [];
   for (const section of list) {
     const previous = result.at(-1);
-    const heading = section.path.at(-1)!;
-    if (!previous || !EXAMPLE_HEADING.test(heading)) {
+    const heading = section.path.at(-1);
+    if (!previous || heading === undefined || !EXAMPLE_HEADING.test(heading)) {
       result.push(section);
       continue;
     }
@@ -221,16 +228,20 @@ function attachExamples(list: Section[]): Section[] {
  */
 function fold(list: Section[]): Section[] {
   const result: Section[] = [];
+  // `pending`: the short sections folded so far; `own`: the path of the last of them, as its heading placed it.
   let pending: Section | undefined;
+  let own: string[] = [];
   list.forEach((section, i) => {
     const merged = pending
-      ? { ...section, path: [...pending.path, ...section.path.slice(sharedHeadings(pending.path, section.path))], items: [...pending.items, ...section.items] }
+      ? { ...section, path: [...pending.path, ...section.path.slice(sharedHeadings(own, section.path))], items: [...pending.items, ...section.items] }
       : section;
     pending = undefined;
+    own = section.path;
     const next = list[i + 1];
     const foldsInto = next && sharedHeadings(section.path, next.path) >= section.path.length - 1 && next.path.length >= section.path.length;
-    if (!section.last && foldsInto && isShort(section)) pending = merged;
-    else result.push(merged);
+    // The title's words open the first section, however many they are; the title names nothing.
+    if (!section.last && foldsInto && (merged.path.length === 0 || isShort(section))) pending = merged;
+    else result.push(merged.path.length === 0 ? { ...merged, path: [section.title ?? ""] } : merged);
   });
   return result;
 }

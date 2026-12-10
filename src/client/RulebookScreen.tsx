@@ -145,6 +145,7 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
           <p>
             <button onClick={() => act(() => call("POST", `${api}/rulebook/accept`))}>Accept outline</button>
           </p>
+          <RenameHeading rules={rulebook.rules} onRename={(heading, to) => act(() => call("PATCH", `${api}/rulebook/headings`, { heading, to }))} />
         </>
       )}
 
@@ -192,6 +193,56 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
         </ol>
       )}
     </main>
+  );
+}
+
+/**
+ * Rename a heading in every Rule's path at once (e.g. a garbled title above
+ * every Rule), or remove it by leaving the new name empty.
+ */
+function RenameHeading({ rules, onRename }: { rules: Rule[]; onRename: (heading: string, to: string) => Promise<void> }) {
+  const counts = new Map<string, number>();
+  for (const rule of rules) for (const h of new Set(rule.path)) counts.set(h, (counts.get(h) ?? 0) + 1);
+  const headings = [...counts].sort((a, b) => b[1] - a[1]);
+  const [heading, setHeading] = useState("");
+  const [to, setTo] = useState("");
+  if (headings.length === 0) return null;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (heading)
+          void onRename(heading, to).then(() => {
+            setHeading("");
+            setTo("");
+          });
+      }}
+    >
+      <label>
+        Rename a heading everywhere:{" "}
+        <select
+          style={{ maxWidth: "100%" }}
+          value={heading}
+          onChange={(e) => {
+            setHeading(e.currentTarget.value);
+            setTo(e.currentTarget.value);
+          }}
+        >
+          <option value="">Choose a heading…</option>
+          {headings.map(([h, n]) => (
+            <option key={h} value={h}>
+              {h} ({n} {n === 1 ? "Rule" : "Rules"})
+            </option>
+          ))}
+        </select>
+      </label>{" "}
+      <label>
+        to <input value={to} onChange={(e) => setTo(e.currentTarget.value)} placeholder="empty removes it" disabled={!heading} />
+      </label>{" "}
+      <button type="submit" disabled={!heading}>
+        Rename everywhere
+      </button>
+    </form>
   );
 }
 
