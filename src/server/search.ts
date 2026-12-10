@@ -46,7 +46,8 @@ export async function searchRules(scope: SearchScope, question: string, options:
   const rt = runtime();
 
   const keywordScores = bm25(pool.map((e) => keywords(e.text)), keywords(query), settings.bm25);
-  const [vectors, queryVector] = [await ruleEmbeddings(rt, pool.map((e) => ({ id: e.rule.id, text: e.text })), settings), await queryEmbedding(rt, query, settings)];
+  const vectors = await ruleEmbeddings(rt, pool.map((e) => ({ id: e.rule.id, text: e.text })), settings);
+  const queryVector = await queryEmbedding(rt, query, settings);
   const embeddingScores = vectors.map((v) => dot(v, queryVector));
 
   const fused = new Array<number>(pool.length).fill(0);
