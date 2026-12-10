@@ -48,7 +48,7 @@ type QuestionRow = {
   sketch: string | null;
 };
 
-type StoredAnswer = { answer: string; cited: number[]; visual: { kind: string; brief: string } };
+type StoredAnswer = { answer: string; cited: number[]; answerable: boolean; visual: { kind: string; brief: string } };
 
 // Questions whose Sketch this server is drawing or has queued (one set per runtime).
 const working = new WeakMap<Runtime, Set<number>>();
@@ -59,9 +59,18 @@ function workingOn(rt: Runtime): Set<number> {
   return set;
 }
 
-/** The kind of Sketch an answer's `visual` asks for, if the app draws that kind. */
-export function sketchKindOf(visual: { kind: string }): SketchKindName | null {
-  return isSketchKind(visual.kind) ? visual.kind : null;
+/**
+ * Whether an answer can have a Sketch: a Sketch illustrates the Rules an answer
+ * cites, so a decline ("the Rulebook doesn't cover this") or an answer citing
+ * no Rule has none.
+ */
+export function canHaveSketch(answer: { answerable: boolean; cited: unknown[] }): boolean {
+  return answer.answerable && answer.cited.length > 0;
+}
+
+/** The kind of Sketch an answer asks for in its `visual`, if it can have one and the app draws that kind. */
+export function sketchKindOf(answer: { answerable: boolean; cited: unknown[]; visual: { kind: string } }): SketchKindName | null {
+  return canHaveSketch(answer) && isSketchKind(answer.visual.kind) ? answer.visual.kind : null;
 }
 
 /**
@@ -117,7 +126,10 @@ export function askForSketch(rt: Runtime, id: number, body: Record<string, unkno
     throw new ApiError(409, "The Sketch is already being drawn");
   }
   const answer = JSON.parse(row.answer) as StoredAnswer;
-  const kind = body.kind === undefined ? sketchKindOf(answer.visual) : body.kind;
+  if (!canHaveSketch(answer)) {
+    throw new ApiError(409, answer.answerable ? "The answer cites no Rule to draw" : "The Rulebook doesn't cover this, so there is nothing to draw");
+  }
+  const kind = body.kind === undefined ? sketchKindOf(answer) : body.kind;
   if (!isSketchKind(kind)) {
     throw new ApiError(400, `Say which kind of Sketch to draw: ${Object.keys(SKETCH_KINDS).join(" or ")}`);
   }
@@ -141,10 +153,10 @@ export function sketchView(rt: Runtime, id: number, stored: string | null): Sket
 /** The second model call: the kind's schema, filled from the Rules the answer cites. */
 async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: string) {
   const answer = JSON.parse(row.answer ?? "{}") as Partial<StoredAnswer>;
-  const supplied = row.rules ? (JSON.parse(row.rules) as { id: number }[]).map((r) => r.id) : [];
-  const ruleIds = answer.cited?.length ? answer.cited : supplied;
   const expansions = JSON.parse(row.expansions) as { id: number; name: string }[];
-  const rules = currentRules(row.game_id, expansions, ruleIds);
+  // Only the cited Rules: the Sketch shows what they say, nothing more.
+  const rules = currentRules(row.game_id, expansions, answer.cited ?? []);
+  if (rules.length === 0) throw new ApiError(409, "The Rules this answer cites are gone: nothing to draw from");
   const title = gameTitle(requireGame(row.game_id).name, expansions.map((e) => e.name));
   const earlier = rt.storage
     .prepare("SELECT text FROM question WHERE thread_id = ? AND id < ? AND status = 'answered' ORDER BY id DESC LIMIT 1")

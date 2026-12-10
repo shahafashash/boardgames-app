@@ -267,7 +267,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
   const active = activeOf(rt).get(id);
   if (active) active.partial = null;
   // The Sketch waits its turn after the answer; it is stored as waiting before the answer shows.
-  const kind = sketchKindOf(checked.visual);
+  const kind = sketchKindOf(checked);
   if (kind && active) {
     active.sketch = startSketch(rt, id, kind, checked.visual.brief || question, () => {
       changed(rt, id);
