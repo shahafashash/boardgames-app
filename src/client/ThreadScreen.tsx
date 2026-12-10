@@ -6,12 +6,26 @@
 // then any "Not from the Rulebook" block. Each further Question is a
 // follow-up in the same Thread, until "New question" starts a fresh one.
 // Others' follow-ups in this Thread appear live. While another Question is
-// being answered, it waits. Plain and functional: the phone design is open.
+// being answered, it waits. While typing, matching earlier exchanges of the
+// Game are offered: opening one shows its Thread, no model involved. Any
+// Member can flag an answer as wrong (or unflag it); a flagged answer stays,
+// with a warning. Plain and functional: the phone design is open.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { ask, call, CallError, onLive, type AnswerRule, type Game, type ModelQueue, type Question, type Thread } from "@/client/api";
+import {
+  ask,
+  call,
+  CallError,
+  onLive,
+  type AnswerRule,
+  type EarlierExchange,
+  type Game,
+  type ModelQueue,
+  type Question,
+  type Thread,
+} from "@/client/api";
 
 export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: number }) {
   const router = useRouter();
@@ -24,6 +38,7 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
   const [asking, setAsking] = useState(false);
   const [queue, setQueue] = useState<ModelQueue | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<EarlierExchange[]>([]);
 
   useEffect(() => {
     call<{ game: Game }>("GET", `/api/games/${gameId}`).then(({ game }) => setGame(game), (e) => setProblem(message(e)));
@@ -45,6 +60,27 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
       stopThreads();
     };
   }, [gameId, threadId]);
+
+  // Earlier exchanges matching what is typed (a cheap local match on the server; no model).
+  useEffect(() => {
+    if (asking || text.trim().length < 3) return setEarlier([]);
+    let current = true;
+    const timer = setTimeout(() => {
+      call<{ exchanges: EarlierExchange[] }>("GET", `/api/games/${gameId}/earlier-exchanges?q=${encodeURIComponent(text)}`).then(
+        ({ exchanges }) => current && setEarlier(exchanges),
+        () => {},
+      );
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [gameId, text, asking]);
+
+  /** Show a Question as a flag or unflag left it (the live `thread` push follows). */
+  function replaced(question: Question) {
+    setThread((shown) => shown && { ...shown, questions: shown.questions.map((q) => (q.id === question.id ? question : q)) });
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -86,7 +122,7 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
       </p>
       <h1>{questions.length > 0 ? "Thread" : "Ask a Question"}</h1>
       {questions.map((q) => (
-        <Exchange key={q.id} question={q} />
+        <Exchange key={q.id} question={q} onFlag={replaced} onProblem={(e) => setProblem(message(e))} />
       ))}
       <form onSubmit={submit}>
         <textarea
@@ -97,6 +133,25 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
           cols={40}
           autoFocus
         />
+        {earlier.filter((e) => e.threadId !== thread?.id).length > 0 && (
+          <div>
+            <small>Asked before:</small>
+            <ul>
+              {earlier
+                .filter((e) => e.threadId !== thread?.id)
+                .map((e) => (
+                  <li key={e.questionId}>
+                    <Link href={`/library/${gameId}/threads/${e.threadId}#q${e.questionId}`}>{e.question}</Link>
+                    <br />
+                    <small>
+                      {e.answer} ({e.member}
+                      {e.expansions.length > 0 && `, with ${e.expansions.map((x) => x.name).join(", ")}`})
+                    </small>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
         <br />
         <button type="submit" disabled={asking}>
           {asking ? "Asking…" : thread ? "Ask a follow-up" : "Ask"}
@@ -140,10 +195,27 @@ function shownQuestions(thread: Thread | null, streaming: Question | null): Ques
   return questions.map((q) => (q.id === streaming.id && !finished(q) ? streaming : q));
 }
 
-function Exchange({ question }: { question: Question }) {
+function Exchange({ question, onFlag, onProblem }: { question: Question; onFlag: (q: Question) => void; onProblem: (e: unknown) => void }) {
   const answer = question.answer;
+  const [busy, setBusy] = useState(false);
+
+  async function flag(wrong: boolean) {
+    const note = wrong ? window.prompt("What is wrong with this answer? (optional)", "") : null;
+    if (wrong && note === null) return; // cancelled
+    setBusy(true);
+    try {
+      const path = `/api/questions/${question.id}/flag`;
+      const { question: flagged } = wrong ? await call<{ question: Question }>("PUT", path, { note }) : await call<{ question: Question }>("DELETE", path);
+      onFlag(flagged);
+    } catch (e) {
+      onProblem(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <section>
+    <section id={`q${question.id}`}>
       <p>
         <strong>{question.member.name}:</strong> <em>{question.question}</em>
         {question.expansions.length > 0 && <small> (with {question.expansions.map((e) => e.name).join(", ")})</small>}
@@ -153,6 +225,12 @@ function Exchange({ question }: { question: Question }) {
       {question.status === "answering" && !question.partial?.answer && !question.partial?.quote && <p>Thinking…</p>}
       {question.status === "failed" && <p role="alert">{question.problem}</p>}
       {question.partial && <Words quote={question.partial.quote} answer={question.partial.answer} />}
+      {question.flag && (
+        <p role="alert">
+          <strong>Flagged as wrong</strong> by {question.flag.member.name}
+          {question.flag.note ? `: ${question.flag.note}` : ""}. Check the Rules before relying on this answer.
+        </p>
+      )}
       {answer && (
         <>
           <Words quote={answer.quote} answer={answer.answer} />
@@ -177,6 +255,9 @@ function Exchange({ question }: { question: Question }) {
               <p>{answer.suggestion}</p>
             </aside>
           )}
+          <button type="button" onClick={() => flag(!question.flag)} disabled={busy}>
+            {question.flag ? "Unflag" : "Flag as wrong"}
+          </button>
         </>
       )}
       <hr />

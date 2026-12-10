@@ -195,6 +195,19 @@ export type Question = {
     quoteFound: boolean | null;
     rejectedCitations: unknown[];
   } | null;
+  /** Set while a Member says the answer is wrong: show it with a warning. */
+  flag: { member: { id: number | null; name: string }; flaggedAt: string; note: string | null } | null;
+};
+
+/** An earlier exchange suggested while typing (`GET /api/games/:id/earlier-exchanges?q=`); opens in its Thread. */
+export type EarlierExchange = {
+  threadId: number;
+  questionId: number;
+  question: string;
+  answer: string;
+  expansions: { id: number; name: string }[];
+  member: string;
+  askedAt: string;
 };
 
 /** The model queue, pushed live as `queue`: whose Question is being answered, whose are waiting. */
