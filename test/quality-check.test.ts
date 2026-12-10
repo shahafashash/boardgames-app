@@ -425,6 +425,8 @@ describe("running the test set through the app", () => {
   it("finds each Game in the Library with its Rulebook's outline, and asks every Question, follow-ups in their Thread", async () => {
     await gameWithRulebook("Lantern Harbor: Second Edition");
     models.answerWith((body: any) => {
+      // The Sketch's second call (#34), for the answers choosing a flowchart.
+      if (!body.format.required.includes("quote")) return { title: "The storm", phases: [{ name: "Storm", steps: [{ label: "Boats return" }] }], repeats: "" };
       const question = body.messages.at(-1).content as string;
       if (question.startsWith("how long")) return { ...DECLINED, suggestion: "About an hour (from general knowledge)." };
       const storms = [...(body.messages[0].content as string).matchAll(/^\[(\d+)\] Storms$/gm)][0][1];
@@ -466,7 +468,8 @@ describe("running the test set through the app", () => {
       ["Quality check", "and boats in port?"],
     ]);
     // The follow-up reached the model with the earlier exchange.
-    const lastChat = models.calls.filter((c) => c.path === "/api/chat").at(-2)!;
+    const answerCalls = models.calls.filter((c) => c.path === "/api/chat" && c.body.format.required.includes("quote")); // not Sketches
+    const lastChat = answerCalls.at(-2)!;
     expect(lastChat.body.messages.map((m: any) => m.role)).toEqual(["system", "user", "assistant", "user"]);
 
     // Scored against the Rulebook as imported: the citation is checked automatically.

@@ -222,7 +222,8 @@ describe("checking the answer", () => {
 
   it("the answer keeps which Sketch would help, for drawing it later", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
-    models.answerWith((body: any) => ({
+    const sketch = { title: "A storm", phases: [{ name: "Storm", steps: [{ label: "Draw the storm card" }] }], repeats: "" };
+    models.answerWith((body: any) => body.format.required.includes("quote") ? ({
       quote: STORM_SENTENCE,
       answer: "Draw the storm card, then move every boat at sea to port.",
       cited: [numberOf(body, "Storms")],
@@ -230,7 +231,7 @@ describe("checking the answer", () => {
       ask_back: "",
       suggestion: "",
       visual: { kind: "flowchart", brief: "Storm card drawn, then boats at sea return to port." },
-    }));
+    }) : sketch);
 
     const { question } = await ask(dana, "Walk me through a storm.");
 

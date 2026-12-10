@@ -175,6 +175,7 @@ export async function askQuestion(
   let started: number | null = null;
   let answering: number | null = null;
   let firstWords: number | null = null;
+  let finished: number | null = null;
   let last: any = null;
   for await (const view of questionEvents(response.body)) {
     const now = clock();
@@ -182,8 +183,10 @@ export async function askQuestion(
     if (started === null && view.status !== "waiting") started = now;
     if (answering === null && (view.status === "answering" || view.status === "answered")) answering = now;
     if (firstWords === null && view.status === "answering" && view.partial?.answer) firstWords = now;
+    // The stream goes on while a Sketch is drawn (#34); the answer's own time ends when it is answered.
+    if (finished === null && (view.status === "answered" || view.status === "failed")) finished = now;
   }
-  const done = clock();
+  const done = finished ?? clock();
   if (!last) return { ...record, problem: "The answer stream ended before it started" };
 
   const ms = (from: number | null, to: number | null) => (from === null || to === null ? null : Math.round(to - from));

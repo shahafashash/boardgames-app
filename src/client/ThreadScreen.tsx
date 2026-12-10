@@ -3,7 +3,8 @@
 // A Thread: a Question and its follow-ups. A Member types a Question, ticks
 // the Expansions in play, and watches the answer stream in: the quote and
 // answer first, then each cited Rule (label + page; a page opens its image),
-// then any "Not from the Rulebook" block. Each further Question is a
+// then any "Not from the Rulebook" block, then any Sketch (drawn after the
+// answer, read-only, with "Expand"). Each further Question is a
 // follow-up in the same Thread, until "New question" starts a fresh one.
 // Others' follow-ups in this Thread appear live. While another Question is
 // being answered, it waits. An answer citing a Rule that has changed since
@@ -17,6 +18,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Sketch } from "@/client/Sketch";
 import {
   ask,
   call,
@@ -88,7 +90,9 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
-    if (await send(thread ? { thread: thread.id } : { game: gameId })) setText("");
+    const sent = text;
+    // Cleared once finished (after any Sketch), unless a next Question is being typed meanwhile.
+    if (await send(thread ? { thread: thread.id } : { game: gameId })) setText((now) => (now === sent ? "" : now));
   }
 
   /** Ask (a new Question, a follow-up or a re-ask) and stream its answer in; true once it finished. */
@@ -100,6 +104,8 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
         setStreaming(q);
         setThread((shown) => shown ?? { id: q.threadId, gameId: q.gameId, startedAt: q.askedAt, lastAskedAt: q.askedAt, outOfDate: false, questions: [q] });
         if (!thread) window.history.replaceState(null, "", `/library/${gameId}/threads/${q.threadId}`);
+        // The stream stays open while a Sketch is drawn; the next Question can be asked once this one is answered.
+        if (q.status === "answered") setAsking(false);
       });
       return true;
     } catch (e) {
@@ -283,6 +289,7 @@ function Exchange({
               <p>{answer.suggestion}</p>
             </aside>
           )}
+          <Sketch question={question} />
           {question.outOfDate && <OutOfDate outOfDate={question.outOfDate} asking={asking} reask={reask} />}
           <button type="button" onClick={() => flag(!question.flag)} disabled={busy}>
             {question.flag ? "Unflag" : "Flag as wrong"}

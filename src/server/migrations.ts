@@ -200,4 +200,8 @@ export const migrations: string[] = [
     flagged_at  TEXT NOT NULL
   );
   `,
+  // 13: Sketches: the Sketch drawn for a Question's answer (JSON: kind, brief, status, problem, content, timing).
+  `
+  ALTER TABLE question ADD COLUMN sketch TEXT;
+  `,
 ];
