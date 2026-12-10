@@ -1,6 +1,6 @@
 "use client";
 
-// One Game: its details (with Expansion notes), editing them, its Expansions,
+// One Game: its details (with Expansion notes), editing them, its Expansions, its Threads,
 // and removing it after a confirmation.
 // Plain, functional screen: the phone design is still open (At-the-table UI).
 
@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { call, type Expansion, type Game, type Removal } from "@/client/api";
 import { ExpansionForm, expansionChanges, type ExpansionInput } from "@/client/ExpansionForm";
 import { GameDetails, GameForm, type GameInput } from "@/client/GameForm";
+import { ThreadList } from "@/client/ThreadList";
 
 function confirmation({ game, goesWith }: Removal): string {
   const lines = [`Remove ${game.name} from the Library?`];
@@ -129,6 +130,8 @@ export default function GamePage() {
             </ul>
           )}
           <ExpansionForm onSubmit={addExpansion} />
+          <h2>Threads</h2>
+          <ThreadList gameId={game.id} />
         </>
       )}
     </main>

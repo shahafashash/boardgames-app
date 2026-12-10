@@ -1,0 +1,50 @@
+"use client";
+
+// A Game's Threads, latest first: each opening Question as the headline
+// (opening the Thread), its follow-ups beneath. New Threads and follow-ups
+// from other phones appear live.
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { call, onLive, type Thread } from "@/client/api";
+
+export function ThreadList({ gameId }: { gameId: number }) {
+  const [threads, setThreads] = useState<Thread[] | null>(null);
+
+  useEffect(() => {
+    call<{ threads: Thread[] }>("GET", `/api/games/${gameId}/threads`).then(({ threads }) => setThreads(threads), () => setThreads([]));
+    return onLive<{ thread: Thread }>("thread", ({ thread }) => {
+      if (thread.gameId !== gameId) return;
+      setThreads((shown) => [thread, ...(shown ?? []).filter((t) => t.id !== thread.id)].sort(latestFirst));
+    });
+  }, [gameId]);
+
+  if (threads === null) return <p>Loading Threads…</p>;
+  if (threads.length === 0) return <p>No Questions asked yet.</p>;
+  return (
+    <ul>
+      {threads.map((t) => {
+        const [opening, ...followUps] = t.questions;
+        return (
+          <li key={t.id}>
+            <Link href={`/library/${gameId}/threads/${t.id}`}>{opening?.question ?? "(no Question)"}</Link>{" "}
+            <small>
+              {opening?.member.name}, {new Date(t.lastAskedAt).toLocaleDateString()}
+            </small>
+            {followUps.length > 0 && (
+              <ul>
+                {followUps.map((q) => (
+                  <li key={q.id}>
+                    {q.question} <small>({q.member.name})</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const latestFirst = (a: Thread, b: Thread) => b.lastAskedAt.localeCompare(a.lastAskedAt) || b.id - a.id;

@@ -4,18 +4,19 @@ import { eventStream } from "./live";
 import type { Member } from "./members";
 import { inModelQueue, placeInQueue, type QueueItem } from "./model-queue";
 import { isRunning, runtime, type Runtime } from "./runtime";
-import { checkScope, searchRules, type FoundRule } from "./search";
-import { chat } from "./questions/chat";
+import { checkScope, searchRules, type FoundRule, type SearchScope } from "./search";
+import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
-import { answerSchema, gameTitle, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
+import { answerSchema, exchangeText, gameTitle, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
 import { DEFAULT_ANSWER } from "./questions/settings";
 
 /**
- * Questions: a Member asks about a Game and the Expansions in play. In the
- * model queue (one answer at a time), the Rules are searched, the answer model
- * answers from them in the schema-forced shape, the app checks the answer, and
- * the asking phone sees it stream in. Every Question and its answer is stored
- * (Threads, #31, build on them).
+ * Questions: a Member asks about a Game and the Expansions in play, opening a
+ * Thread or following up in one (threads.ts decides which and supplies the
+ * Thread's earlier exchanges). In the model queue (one answer at a time), the
+ * Rules are searched, the answer model answers from them in the schema-forced
+ * shape, the app checks the answer, and the asking phone sees it stream in.
+ * Every Question and its answer is stored.
  */
 
 export type QuestionStatus = "waiting" | "searching" | "answering" | "answered" | "failed";
@@ -37,6 +38,8 @@ export type Answer = Omit<CheckedAnswer, "cited"> & {
 
 export type QuestionView = {
   id: number;
+  /** The Thread it belongs to: it opened it, or follows up in it. */
+  threadId: number;
   gameId: number;
   expansions: { id: number; name: string }[];
   /** Who asked; `id` is null once that Member has been removed. */
@@ -57,6 +60,7 @@ export type QuestionView = {
 
 type QuestionRow = {
   id: number;
+  thread_id: number;
   game_id: number;
   expansions: string;
   member_id: number | null;
@@ -86,33 +90,59 @@ function activeOf(rt: Runtime): Map<number, Active> {
 
 const MAX_QUESTION = 1000;
 
-/** Ask a Question; it waits its turn in the model queue. Returns the Question's id at once. */
-export function askQuestion(member: Member, gameId: number, body: Record<string, unknown>): number {
+/** A Question as a phone sends it: `{ question, expansions?: [id] }`; `expansions` is undefined when not sent. */
+export function readQuestion(body: Record<string, unknown>): { question: string; expansions: number[] | undefined } {
   const question = typeof body.question === "string" ? body.question.trim().replace(/\s+/g, " ") : "";
   if (!question) throw new ApiError(400, "Type your Question");
   if (question.length > MAX_QUESTION) throw new ApiError(400, `Keep the Question under ${MAX_QUESTION} characters`);
-  const ids = body.expansions ?? [];
-  if (!Array.isArray(ids) || ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+  const ids = body.expansions;
+  if (ids !== undefined && (!Array.isArray(ids) || ids.some((id) => !Number.isInteger(id) || id <= 0))) {
     throw new ApiError(400, "Expansions in play are listed by id");
   }
-  const scope = { game: gameId, expansions: ids as number[] };
-  const { game, inPlay } = checkScope(scope, { accepted: true });
+  return { question, expansions: ids as number[] | undefined };
+}
 
+/** An earlier exchange of a Thread, carried to the model with a follow-up. */
+export type Exchange = { question: string; answer: Answer };
+
+export type Asking = {
+  thread: number;
+  /** The Game and Expansions in play; checked with `checkScope(scope, { accepted: true })` before. */
+  scope: SearchScope;
+  /**
+   * The Thread's earlier exchanges to carry with this Question (by id), oldest
+   * first. Read when the model is free, so a Question answered just ahead of
+   * it in the same Thread counts.
+   */
+  earlier: (question: number) => Exchange[];
+  /** Called when the Question's status changes (not for each streamed word) and once it is finished. */
+  onChange: () => void;
+};
+
+/** Ask a Question in a Thread; it waits its turn in the model queue. Returns the Question's id at once. */
+export function askQuestion(member: Member, question: string, asking: Asking): number {
+  const { game, inPlay } = checkScope(asking.scope, { accepted: true });
   const rt = runtime();
   const { id } = rt.storage
     .prepare(
-      `INSERT INTO question (game_id, expansions, member_id, member_name, text, asked_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'waiting') RETURNING id`,
+      `INSERT INTO question (thread_id, game_id, expansions, member_id, member_name, text, asked_at, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting') RETURNING id`,
     )
-    .get(game.id, JSON.stringify(inPlay.map((e) => ({ id: e.id, name: e.name }))), member.id, member.name, question, rt.now().toISOString()) as {
-    id: number;
-  };
+    .get(
+      asking.thread,
+      game.id,
+      JSON.stringify(inPlay.map((e) => ({ id: e.id, name: e.name }))),
+      member.id,
+      member.name,
+      question,
+      rt.now().toISOString(),
+    ) as { id: number };
   activeOf(rt).set(id, { partial: null, watchers: new Set() });
 
   const title = gameTitle(game.name, inPlay.map((e) => e.name));
   const item: QueueItem = { question: id, gameId: game.id, game: game.name, member: member.name, text: question };
   const queued = performance.now();
-  inModelQueue(item, () => answer(rt, id, scope, question, title, queued))
+  inModelQueue(item, () => answer(rt, id, question, asking, title, queued))
     .catch((error) => {
       if (!isRunning(rt)) return;
       const problem = error instanceof ApiError ? error.message : `Something went wrong: ${(error as Error).message}`;
@@ -122,24 +152,29 @@ export function askQuestion(member: Member, gameId: number, body: Record<string,
       if (!isRunning(rt)) return;
       const active = activeOf(rt).get(id);
       activeOf(rt).delete(id);
-      const view = questionView(id);
+      const view = findQuestion(id);
+      if (!view) return; // its Game was removed meanwhile
       for (const watch of active?.watchers ?? []) watch(view);
+      asking.onChange();
     });
   return id;
 }
 
 /** Search, then answer from the Rules found; runs when the model is free. */
-async function answer(rt: Runtime, id: number, scope: { game: number; expansions: number[] }, question: string, title: string, queued: number) {
+async function answer(rt: Runtime, id: number, question: string, asking: Asking, title: string, queued: number) {
   const started = performance.now();
   const update = (status: QuestionStatus, more: Partial<Record<"rules" | "answer" | "timing", string>> = {}) => {
     if (!isRunning(rt)) throw new Error("The server stopped");
     const sets = Object.keys(more).map((k) => `, ${k} = ?`).join("");
     rt.storage.prepare(`UPDATE question SET status = ?${sets} WHERE id = ?`).run(status, ...Object.values(more), id);
     changed(rt, id);
+    if (status !== "answered") asking.onChange(); // answered: told once it is finished
   };
 
   update("searching");
-  const found = await searchRules(scope, question);
+  const exchanges = asking.earlier(id);
+  // A follow-up is searched together with the Question before it.
+  const found = await searchRules(asking.scope, question, { previous: exchanges.at(-1)?.question });
   const searched = performance.now();
   const supplied: AnswerRule[] = found.map((r) => ({
     id: r.id,
@@ -166,6 +201,11 @@ async function answer(rt: Runtime, id: number, scope: { game: number; expansions
           DEFAULT_ANSWER,
           [
             { role: "system", content: systemPrompt(title, prompt) },
+            // The Thread so far: each earlier exchange as the Member's Question and the app's answer.
+            ...exchanges.flatMap((e): ChatMessage[] => [
+              { role: "user", content: e.question },
+              { role: "assistant", content: exchangeText(e.answer) },
+            ]),
             { role: "user", content: question },
           ],
           answerSchema(prompt.length),
@@ -196,21 +236,37 @@ async function answer(rt: Runtime, id: number, scope: { game: number; expansions
 function changed(rt: Runtime, id: number) {
   const active = activeOf(rt).get(id);
   if (!active || active.watchers.size === 0) return;
-  const view = questionView(id);
+  const view = findQuestion(id);
+  if (!view) return;
   for (const watch of active.watchers) watch(view);
 }
 
 export function questionView(id: number): QuestionView {
-  const rt = runtime();
-  const row = rt.storage.prepare("SELECT * FROM question WHERE id = ?").get(id) as QuestionRow | undefined;
-  if (!row) throw new ApiError(404, "No such Question");
-  const active = activeOf(rt).get(id);
+  const view = findQuestion(id);
+  if (!view) throw new ApiError(404, "No such Question");
+  return view;
+}
+
+export function findQuestion(id: number): QuestionView | undefined {
+  const row = runtime().storage.prepare("SELECT * FROM question WHERE id = ?").get(id) as QuestionRow | undefined;
+  return row && toView(row);
+}
+
+/** A Thread's Questions, oldest first. */
+export function questionsOfThread(thread: number): QuestionView[] {
+  const rows = runtime().storage.prepare("SELECT * FROM question WHERE thread_id = ? ORDER BY id").all(thread) as QuestionRow[];
+  return rows.map(toView);
+}
+
+function toView(row: QuestionRow): QuestionView {
+  const active = activeOf(runtime()).get(row.id);
   const rules = row.rules ? (JSON.parse(row.rules) as AnswerRule[]) : null;
   const stored = row.answer ? (JSON.parse(row.answer) as StoredAnswer) : null;
   // A Question left unfinished by a restart is not being worked on any more.
   const interrupted = !active && row.status !== "answered" && row.status !== "failed";
   return {
     id: row.id,
+    threadId: row.thread_id,
     gameId: row.game_id,
     expansions: JSON.parse(row.expansions),
     member: { id: row.member_id, name: row.member_name },

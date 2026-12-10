@@ -168,6 +168,8 @@ export type AnswerRule = {
 
 export type Question = {
   id: number;
+  /** The Thread it opened or follows up in. */
+  threadId: number;
   gameId: number;
   expansions: { id: number; name: string }[];
   member: { id: number | null; name: string };
@@ -200,17 +202,31 @@ export type ModelQueue = { running: QueueItem | null; waiting: QueueItem[] };
 export type QueueItem = { question: number; gameId: number; game: string; member: string; text: string };
 
 /**
- * Ask a Question about a Game: `onChange` gets the whole Question each time it
- * changes (waiting, searching, the answer streaming in), until it is answered
- * or failed. Resolves to the finished Question.
+ * A Thread: its Questions oldest first; the first is the opening Question
+ * (the headline), the rest are follow-ups. Pushed live as `thread` → `{ thread }`.
+ */
+export type Thread = {
+  id: number;
+  gameId: number;
+  startedAt: string;
+  lastAskedAt: string;
+  questions: Question[];
+};
+
+/**
+ * Ask a Question about a Game: a new Thread, or with `to.thread` a follow-up
+ * in that Thread. `onChange` gets the whole Question each time it changes
+ * (waiting, searching, the answer streaming in), until it is answered or
+ * failed. Resolves to the finished Question.
  */
 export async function ask(
-  gameId: number | string,
+  to: { game: number | string } | { thread: number },
   question: string,
   expansions: number[],
   onChange: (q: Question) => void,
 ): Promise<Question> {
-  const response = await fetch(`/api/games/${gameId}/questions`, {
+  const path = "thread" in to ? `/api/threads/${to.thread}/questions` : `/api/games/${to.game}/questions`;
+  const response = await fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ question, expansions }),

@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError } from "./http";
 import { removeLeftoverRulebookFiles, rulebooksGoingWith } from "./rulebooks";
 import { runtime } from "./runtime";
+import { threadsGoingWith } from "./threads";
 import {
   MODES,
   combine,
@@ -275,7 +276,7 @@ export type Removal = {
 export function removalOf(id: number): Removal {
   const game = requireGame(id);
   const expansions = game.expansions.map(({ id, name }) => ({ id, name }));
-  return { game, goesWith: { expansions, rulebooks: rulebooksGoingWith(id), threads: [] } };
+  return { game, goesWith: { expansions, rulebooks: rulebooksGoingWith(id), threads: threadsGoingWith(id) } };
 }
 
 /** Remove a Game and everything its Removal lists. Any Member may. */
