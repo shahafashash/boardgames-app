@@ -4,7 +4,7 @@
  * phase the process returns to ("next round"), and what ends it.
  */
 
-import { emptyDrawing, heightFor, type Arrow, type Box, type Color, type Drawing } from "./drawing";
+import { emptyDrawing, heightFor, textHeight, type Arrow, type Box, type Color, type Drawing } from "./drawing";
 
 export type FlowchartStep = { label: string; decision: boolean; ifYesGoTo: string };
 export type FlowchartSketch = {
@@ -50,9 +50,10 @@ export const flowchartSchema = {
 };
 
 /** What the model is told about drawing a flowchart. */
-export const flowchartGuide = `Draw a flowchart as phases in order, each with its steps in order (2-5 steps each, labels under 6 words, the Rules' own wording).
-Don't repeat the phase name as a step. Use "decision" only for a real yes/no question in the Rules.
-"repeats": the phase it loops back to if the process repeats, or "". "ends_when": what ends it, if the Rules say, else "".`;
+export const flowchartGuide = `Draw a flowchart as phases in order, each with its steps in order (1-5 steps each, labels under 6 words, the Rules' own wording).
+Each step says what is done, taken from the Rules (e.g. "Draw one card"); never a placeholder like "Perform actions" or "At start of Birdsong". Don't repeat the phase name as a step.
+Use "decision" only for a real yes/no question in the Rules.
+"repeats": the phase the process starts again from, e.g. the first phase when turns or rounds follow one another; "" only if it happens once. "ends_when": what ends it, if the Rules say, else "".`;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -82,8 +83,25 @@ const W = 190; // step width
 const STEP_GAP = 34;
 const LANE_PAD = 18;
 const LANE_GAP = 56;
-const NAME_H = 40; // room for the phase name at the top of its lane
+const NAME_H = 40; // room for the phase name at the top of its lane (more if it wraps)
 const TITLE_H = 60;
+const LOOP_H = 50;
+
+/**
+ * The bend of the "next round" arrow from `from` back to `to`, so that its arc
+ * peaks at height `peak` (above the lanes) or, within one lane, swings out to
+ * the right of it. tldraw offsets the arc's middle from the middle of the line
+ * between the two centres by `bend` along (-dy, dx) / length.
+ */
+function loopBend(from: Box, to: Box, peak: number): number {
+  const a = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
+  const b = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const length = Math.hypot(dx, dy) || 1;
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if (Math.abs(dx) < W) return Math.round((W / 2 + LANE_PAD + 20) / (-dy / length || 1)); // out to the right
+  return Math.round((peak - mid.y) / (dx / length));
+}
 
 /**
  * Swimlanes: one column per phase, left to right; its steps stacked top to
@@ -96,8 +114,13 @@ const TITLE_H = 60;
  */
 export function layoutFlowchart(sketch: FlowchartSketch): Drawing {
   const d = emptyDrawing();
-  const top = sketch.title ? TITLE_H : 0;
-  const firstStep = top + NAME_H + LANE_PAD;
+  const stepCount = sketch.phases.reduce((n, p) => n + p.steps.length, 0);
+  const loops = sketch.repeats !== "" && stepCount > 1;
+  // Under the title, a band for the "next round" loop to arc through.
+  const top = (sketch.title ? TITLE_H : 0) + (loops ? LOOP_H : 0);
+  const nameW = W + 2 * LANE_PAD - 16;
+  const nameH = Math.max(NAME_H, ...sketch.phases.map((p) => textHeight(p.name, nameW, "m") + 12));
+  const firstStep = top + nameH + LANE_PAD;
   const laneX = (i: number) => i * (W + 2 * LANE_PAD + LANE_GAP);
   const base = { fill: "solid", dash: "draw", size: "s", verticalAlign: "middle" } as const;
 
@@ -146,7 +169,7 @@ export function layoutFlowchart(sketch: FlowchartSketch): Drawing {
       fill: "semi",
       dash: "dashed",
     });
-    d.texts.push({ id: `lane-name-${i}`, role: "lane-name", x: laneX(i) + 8, y: top + 6, w: W + 2 * LANE_PAD - 16, text: phase.name, color, size: "m" });
+    d.texts.push({ id: `lane-name-${i}`, role: "lane-name", x: laneX(i) + 8, y: top + 6, w: nameW, text: phase.name, color, size: "m" });
   });
   d.boxes.push(...steps.map((s) => s.box));
 
@@ -168,7 +191,7 @@ export function layoutFlowchart(sketch: FlowchartSketch): Drawing {
       phase = 0;
     }
     const first = steps.find((s) => s.phase === phase);
-    if (first && first !== last) arrow(last.box, first.box, "next round", { bend: -90, color: "grey", dash: "dashed" });
+    if (first && first !== last) arrow(last.box, first.box, "next round", { bend: loopBend(last.box, first.box, top - LOOP_H / 2), color: "grey", dash: "dashed" });
   }
   if (sketch.endsWhen && last) {
     const label = `Ends: ${sketch.endsWhen}`;

@@ -109,6 +109,26 @@ describe("flowchart layout", () => {
     expect(box(tall, "Light the lantern").y).toBeGreaterThanOrEqual(box(tall, long).y + box(tall, long).h + 20);
   });
 
+  it("a phase name too long for one line moves every lane's steps down, so it never covers a step", () => {
+    const named = (name: string) => layoutSketch("flowchart", { ...ROUND, phases: [...ROUND.phases.slice(0, 2), { ...ROUND.phases[2], name }] });
+
+    const short = named("Storm");
+    const long = named("The storm and the next player's turn");
+
+    expect(box(long, "Move a boat").y).toBeGreaterThan(box(short, "Move a boat").y);
+    expect(box(long, "Storm card drawn?").y).toBe(box(long, "Move a boat").y);
+  });
+
+  it("the 'next round' loop arcs above the lanes, which leave room for it under the title", () => {
+    const looped = layoutSketch("flowchart", ROUND);
+    const once = layoutSketch("flowchart", { ...ROUND, repeats: "" });
+
+    const lane = (d: Drawing) => d.boxes.find((b) => b.role === "lane")!;
+    expect(lane(looped).y).toBeGreaterThan(lane(once).y);
+    const [loop] = looped.arrows.filter((a) => a.label === "next round");
+    expect(loop.bend).toBeGreaterThan(0); // the last step is right of the first: a positive bend curves upwards
+  });
+
   it("the title sits above everything, and the drawing is the same every time", () => {
     const d = layoutSketch("flowchart", ROUND);
 

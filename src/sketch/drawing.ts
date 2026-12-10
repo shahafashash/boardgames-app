@@ -89,6 +89,11 @@ export function linesOf(text: string, w: number, size: Size = "s"): number {
   return lines;
 }
 
+/** The height free text `w` wide wraps to. */
+export function textHeight(text: string, w: number, size: Size = "s"): number {
+  return Math.ceil(linesOf(text, w + 2 * PADDING, size) * FONT[size] * LINE + 4);
+}
+
 /** The height a box `w` wide needs to show `text` without growing (at least `min`). */
 export function heightFor(text: string, w: number, min: number, size: Size = "s"): number {
   return Math.max(min, Math.ceil(linesOf(text, w, size) * FONT[size] * LINE + 2 * PADDING));
