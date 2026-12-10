@@ -257,9 +257,44 @@ describe("a Member asks for a Sketch", () => {
 
     await dana.post(`/api/questions/${id}/sketch`, { kind: "flowchart" });
 
-    expect((await watching.next("thread")).thread.questions[0].sketch.status).toBe("waiting");
-    await finishedSketch(id);
+    const statuses: string[] = [];
+    while (statuses.at(-1) !== "drawn") statuses.push((await watching.next("thread")).thread.questions[0].sketch.status);
+    expect(statuses).toEqual(["waiting", "drawing", "drawn"]);
     await watching.close();
+  });
+
+  it("a Member's own brief is tidied; asking for another kind than the answer chose draws the Question, not the answer's brief", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "The phases of a round" } }], GRID);
+    const { id } = await ask(dana, "What happens in a round?");
+    await finishedSketch(id);
+
+    const own = (await dana.post(`/api/questions/${id}/sketch`, { kind: "grid", brief: "  Berths   and the sea " })).body.question;
+    await finishedSketch(id);
+    const plain = (await dana.post(`/api/questions/${id}/sketch`, { kind: "grid" })).body.question;
+    await finishedSketch(id);
+
+    expect(own.sketch.brief).toBe("Berths and the sea");
+    expect(plain.sketch.brief).toBe("What happens in a round?");
+  });
+
+  it("a Sketch of an answer citing an Expansion's Rule is drawn from that Rule, with the answer", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const krakenId = (await dana.post(`/api/games/${gameId}/expansions`, { name: "Kraken" })).body.expansion.id;
+    await acceptedRulebook(
+      `/api/expansions/${krakenId}`,
+      rulebookPdf("Kraken Rules", [[heading("The Kraken"), text(`The kraken sinks one boat at sea each storm. ${words(20)}`)]]),
+    );
+    scripted([{ answer: "The kraken sinks a boat.", cite: "The Kraken (Kraken expansion)", visual: { kind: "flowchart", brief: "A kraken storm" } }]);
+
+    const feed = await dana.listen(`/api/games/${gameId}/questions`, "POST", { question: "What does the kraken do?", expansions: [krakenId] });
+    const asked = (await feed.rest()).filter((e) => e.event === "question").at(-1)!.data.question;
+
+    expect(asked.sketch.status).toBe("drawn");
+    const [system, user] = sketchCalls()[0].body.messages.map((m: any) => m.content);
+    expect(system).toContain("Lantern Harbor with the Kraken expansion");
+    expect(system).toContain("The Kraken (Kraken expansion)\nThe kraken sinks one boat at sea each storm.");
+    expect(user).toContain("Answer: The kraken sinks a boat.");
   });
 
   it("asking for a Sketch needs a Member, an answered Question and a kind the app draws", async () => {
@@ -473,6 +508,71 @@ describe("scene and anatomy Sketches", () => {
       side: null,
       arrows: [],
     });
+  });
+
+  it("a grid's cells are tidied as they are stored: spacing evened, non-text cells blank, wholly blank rows left out", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Storms", visual: { kind: "grid", brief: "Boats in a storm" } }], {
+      title: " Boats ",
+      columns: ["Place", "  Storm   result "],
+      rows: [["Sea", 3], ["", ""], ["Berth", "safe"]],
+    });
+
+    const { sketch } = await ask(dana, "What happens to boats in a storm?");
+
+    expect(sketch).toMatchObject({ status: "drawn", content: { title: "Boats", columns: ["Place", "Storm result"], rows: [["Sea", ""], ["Berth", "safe"]] } });
+  });
+
+  it("a flowchart's fill is tidied as it is stored: spacing evened, unnamed steps and empty phases left out", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], {
+      title: "A  round",
+      phases: [
+        { name: " Sail ", steps: [{ label: "Move   a boat" }, { label: "  " }, { label: 7 }] },
+        { name: "Rest", steps: [] },
+        { name: "Fish", steps: [{ label: "Take a fish", decision: false, if_yes_go_to: "Sail" }] },
+      ],
+      repeats: "Sail",
+      ends_when: "",
+    });
+
+    const { sketch } = await ask(dana, "What happens in a round?");
+
+    expect(sketch.content).toEqual({
+      title: "A round",
+      phases: [
+        { name: "Sail", steps: [{ label: "Move a boat", decision: false, ifYesGoTo: "" }] },
+        { name: "Fish", steps: [{ label: "Take a fish", decision: false, ifYesGoTo: "" }] },
+      ],
+      repeats: "Sail",
+      endsWhen: "",
+    });
+  });
+
+  it("a scene keeps a side column on the left when asked, and leaves out arrows missing an end", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Storms", visual: { kind: "scene", brief: "The table" } }], {
+      plan: "",
+      title: "The table",
+      rows: [{ label: "Sea", objects: [{ type: "figure", label: "Boat" }] }],
+      side: { position: "left", label: "Supply", objects: [{ type: "pile", label: "Fish" }] },
+      arrows: [{ from: "Boat", to: "Fish", label: "sails to" }, { from: "Boat", to: " ", label: "nowhere" }],
+    });
+
+    const { sketch } = await ask(dana, "How does the table look?");
+
+    expect(sketch.content.side).toEqual({ position: "left", label: "Supply", objects: [{ type: "pile", label: "Fish", color: null, count: 1 }] });
+    expect(sketch.content.arrows).toEqual([{ from: "Boat", to: "Fish", label: "sails to" }]);
+  });
+
+  it("a grid with no rows fails with nothing to draw", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Storms", visual: { kind: "grid", brief: "Boats in a storm" } }], { title: "Boats", columns: ["Place"], rows: [["", ""]] });
+
+    const { sketch, answer } = await ask(dana, "What happens to boats in a storm?");
+
+    expect(sketch).toMatchObject({ status: "failed", content: null });
+    expect(answer.answer).toBe("Sail, then Fish, then Storm.");
   });
 
   it("a scene with no objects or an anatomy with no parts fails with nothing to draw, and the answer stays", async () => {

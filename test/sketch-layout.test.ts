@@ -92,6 +92,15 @@ describe("flowchart layout", () => {
     ]);
   });
 
+  it("a one-step process that repeats has no loop onto itself; a decision with nowhere to go draws nothing and warns of nothing; no title or end, none drawn", () => {
+    const d = layoutSketch("flowchart", { title: "", phases: [{ name: "Sail", steps: [step("Wind up?", { decision: true })] }], repeats: "Sail", endsWhen: "" });
+
+    expect(d.arrows).toEqual([]);
+    expect(d.warnings).toEqual([]);
+    expect(d.texts.filter((t) => t.role === "title")).toEqual([]);
+    expect(d.boxes.filter((b) => b.label.startsWith("Ends"))).toEqual([]);
+  });
+
   it("what ends the process is an oval below the lanes, after the last step", () => {
     const d = layoutSketch("flowchart", { ...ROUND, endsWhen: "Someone has ten fish" });
 
@@ -267,6 +276,19 @@ describe("scene layout", () => {
       expect(name.y + textHeightOf(name)).toBeLessThanOrEqual(supply.y);
       for (const a of things(d)) for (const b of things(d)) if (a !== b) expect(overlap(a, b)).toBe(false);
     }
+  });
+
+  it("a scene of only a side column draws that column and its objects, with no rows", () => {
+    const d = layoutSketch("scene", { ...SCENE, title: "", rows: [], side: { position: "right", label: "Supply", objects: [obj("pile", "Fish supply"), obj("die", "Wind die")] } });
+
+    expect(rows(d)).toEqual([]);
+    const [column] = d.boxes.filter((b) => b.role === "side");
+    const [supply, die] = [thing(d, "Fish supply"), thing(d, "Wind die")];
+    expect(inside(supply, column) && inside(die, column)).toBe(true);
+    expect(column.x).toBeGreaterThanOrEqual(0);
+    expect(column.y).toBeGreaterThanOrEqual(0);
+    for (const b of d.boxes) expect([b.x, b.y, b.w, b.h].every(Number.isFinite)).toBe(true);
+    expect(d.texts.filter((t) => t.role === "title")).toEqual([]);
   });
 
   it("arrows join objects by label, ignoring case; an arrow to a counted object goes to its first copy; an unknown label draws no arrow and warns", () => {
