@@ -8,6 +8,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { call, CallError, type FoundRule, type Game } from "@/client/api";
+import { ExpansionsInPlay, NeedsRulebook } from "@/client/RulesFeatures";
+import { pageImageLink } from "@/client/page-image";
 
 export default function RuleSearchPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,22 +49,16 @@ export default function RuleSearchPage() {
         <Link href={`/library/${id}`}>← {game?.name ?? "Game"}</Link>
       </p>
       <h1>Search the Rules</h1>
-      <form onSubmit={search}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What do you want to look up?" size={40} autoFocus />{" "}
-        <button type="submit" disabled={searching}>
-          {searching ? "Searching…" : "Search"}
-        </button>
-        {game && game.expansions.length > 0 && (
-          <fieldset>
-            <legend>Expansions in play</legend>
-            {game.expansions.map((e) => (
-              <label key={e.id}>
-                <input type="checkbox" checked={inPlay.includes(e.id)} onChange={() => toggle(e.id)} /> {e.name}{" "}
-              </label>
-            ))}
-          </fieldset>
-        )}
-      </form>
+      {game && !game.rulesFeatures && <NeedsRulebook game={game} what="Searching the Rules" />}
+      {game?.rulesFeatures && (
+        <form onSubmit={search}>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="What do you want to look up?" size={40} autoFocus />{" "}
+          <button type="submit" disabled={searching}>
+            {searching ? "Searching…" : "Search"}
+          </button>
+          <ExpansionsInPlay game={game} inPlay={inPlay} toggle={toggle} />
+        </form>
+      )}
       {problem && <p role="alert">{problem}</p>}
       {rules && rules.length === 0 && <p>No Rules to search yet.</p>}
       {rules && (
@@ -87,7 +83,7 @@ export default function RuleSearchPage() {
               <p>
                 Pages:{" "}
                 {rule.pages.map((p) => (
-                  <a key={p.page} href={p.image} target="_blank" rel="noreferrer">
+                  <a key={p.page} href={pageImageLink(p)} target="_blank" rel="noreferrer">
                     p. {p.page}{" "}
                   </a>
                 ))}

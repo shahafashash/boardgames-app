@@ -30,11 +30,12 @@ and again after updating the code:
 ./scripts/setup-python.sh
 ```
 
-Import Rulebooks before Game Night, not while someone is asking a Question: each PDF takes
-about 1–2 minutes and about 3–4 GB of memory, and imports run one at a time. Pages without
-a text layer are read by OCR automatically (a PDF whose pages all have text skips OCR, which is
-much faster). The Rulebook page shows how long each step of its last import took. If an import
-fails, the Game's Rulebook shows the reason and the PDFs can be attached again.
+Import Rulebooks before Game Night, not while someone is asking a Question: a PDF with a text
+layer takes about 20–45 seconds, a scanned one a minute or two (on a MacBook Air M3), with
+about 3–4 GB of memory, and imports run one at a time. Only pages without a text layer are
+read by OCR, which is most of a scanned PDF's time. The Rulebook page shows how long each step
+of its last import took. If an import fails, the Game's Rulebook shows the reason and the PDFs
+can be attached again.
 
 ### Rule search
 

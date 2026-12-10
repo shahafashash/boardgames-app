@@ -1,0 +1,101 @@
+/*
+ * Phone basics only; the at-the-table design is still open.
+ * Every tappable control is at least 44 px tall, and form fields use a 16 px
+ * font so iOS Safari doesn't zoom in on focus.
+ */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+button {
+  padding: 8px 14px;
+  margin: 4px 8px 4px 0;
+}
+
+input,
+select {
+  padding: 6px 8px;
+  max-width: 100%;
+}
+
+textarea {
+  padding: 8px;
+  width: 100%;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+/* A checkbox stays beside its label, and the whole label is the 44 px target. */
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-right: 16px;
+  white-space: nowrap;
+}
+
+/* Links stay in the flow of text, with a 44 px tall touch area. */
+a {
+  padding-block: 14px;
+}
+
+summary {
+  min-height: 44px;
+  padding-block: 10px;
+  box-sizing: border-box;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  border: 1px solid #888;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog-field {
+  display: block;
+  margin: 12px 0;
+}
+
+.dialog-field input,
+.dialog-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 0;
+}

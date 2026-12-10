@@ -4,15 +4,22 @@ import "server-only";
  * Guessing how a document's headings nest (pure): the level of each heading,
  * 1 for the top, from what Docling's JSON gives. In order of trust:
  *
- * 1. A contents page or table listing at least two of the headings: entries
- *    nest by indent (or by their numbering, "2.1"); a heading the contents
- *    leave out goes one level under the listed heading before it.
+ * 1. A contents page or table listing at least two of the headings at more
+ *    than one level: entries nest by indent (or by their numbering, "2.1"); a
+ *    heading the contents leave out goes one level under the listed heading
+ *    before it.
  * 2. Docling's section header `level`, when it gives more than one level.
  * 3. Heading size: each heading's box height per line stands in for its font
- *    size; sizes within 10% of each other are one level, bigger is higher.
+ *    size; sizes within 10% of each other are one size tier, bigger is
+ *    higher. A tier only nests under the ones above it when the book shows it
+ *    (see nestedTiers), and sizes nest at most three levels deep. A contents
+ *    listing its entries at one level names the chapters (see withChapters).
+ * 4. A contents page listing its entries at one level: listed headings are
+ *    level 1, the others one level under the listed heading before them.
  *
  * When none of these tells headings apart, every heading is level 1 (a flat
- * outline). A document title is always level 1, never a parent of everything.
+ * outline). The document's title (Docling's "title", or a cover heading that
+ * dwarfs every other) is TITLE_LEVEL: it heads no Rule and is no parent.
  */
 
 /** What Docling says about one heading. */
@@ -20,6 +27,8 @@ export type HeadingFacts = {
   text: string;
   /** Docling labels a document title "title", other headings "section_header". */
   title: boolean;
+  /** The page it is on. */
+  page: number;
   /** Docling's section header level, if it gives one. */
   level?: number;
   /** Estimated font size (box height per line), if the heading has a box. */
@@ -31,15 +40,78 @@ export type ContentsEntry = { text: string; indent?: number };
 
 /** Sizes within this share of a level's biggest heading belong to that level. */
 const SAME_SIZE = 0.9;
+/**
+ * Sizes nest headings at most this deep: smaller sizes are run-in headings,
+ * callouts and labels in pictures, which read best beside the third level.
+ */
+const MAX_SIZE_LEVEL = 3;
 /** Indents within this many points are one level of a contents page. */
 const SAME_INDENT = 4;
 
+/** The level of the document's title: above every heading, yet the parent of none. */
+export const TITLE_LEVEL = 0;
+/** A first heading on page 1 at least this many times bigger than any other is the cover's title. */
+const COVER_TITLE = 1.5;
+
 export function headingLevels(headings: HeadingFacts[], contents: ContentsEntry[]): number[] {
-  return fromContents(headings, contents) ?? fromDocling(headings) ?? fromSizes(headings) ?? headings.map(() => 1);
+  const cover = coverTitle(headings);
+  const marked = cover === undefined ? headings : headings.map((h, i) => (i === cover ? { ...h, title: true } : h));
+  const listed = contentsLevels(contents);
+  // Contents listing every entry at one level only say which headings are chapters, not how the rest nest.
+  const nests = [...listed.values()].some((level) => level > 1);
+  const bySize = fromDocling(marked) ?? fromSizes(marked);
+  const levels =
+    (nests ? fromContents(marked, listed) : undefined) ??
+    (bySize && withChapters(bySize, marked, contents)) ??
+    fromContents(marked, listed) ??
+    marked.map(() => 1);
+  return levels.map((level, i) => (marked[i].title ? TITLE_LEVEL : level));
 }
 
-function fromContents(headings: HeadingFacts[], contents: ContentsEntry[]): number[] | undefined {
-  const levels = contentsLevels(contents);
+/**
+ * Levels from sizes, with the headings a one-level contents lists as chapters
+ * (level 1). Contents entries are often shortened ("FAQ" for "FAQs & Random
+ * Rules", "Unlocks & Ascension" for "Unlocks"), so an entry names the first
+ * heading after the previous entry's whose words start with its words, or
+ * that it starts with.
+ */
+function withChapters(levels: number[], headings: HeadingFacts[], contents: ContentsEntry[]): number[] {
+  const chapters = new Set<number>();
+  let from = 0;
+  // The same contents may be read twice (as lines of text and as a table): each entry counts once.
+  const entries = [...new Map(contents.map((c) => [comparable(c.text), c])).values()];
+  for (const entry of entries) {
+    const words = wordsOf(entry.text);
+    const found = headings.findIndex((h, i) => i >= from && !h.title && startsAlike(words, wordsOf(h.text)));
+    if (found < 0) continue;
+    chapters.add(found);
+    from = found + 1;
+  }
+  return levels.map((level, i) => (chapters.has(i) ? 1 : level));
+}
+
+/** A heading's words as compared with a contents entry: numbering, case, punctuation and plural "s" ignored. */
+function wordsOf(text: string): string[] {
+  return comparable(text)
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w.replace(/s$/, ""));
+}
+
+function startsAlike(a: string[], b: string[]): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length > 0 && short.every((w, i) => long[i] === w);
+}
+
+/** The cover's title: Docling often reads it as an ordinary heading, but it dwarfs every other one. */
+function coverTitle(headings: HeadingFacts[]): number | undefined {
+  const [first, ...rest] = headings;
+  if (!first || first.title || first.page !== 1 || first.size === undefined) return undefined;
+  const biggest = Math.max(0, ...rest.flatMap((h) => (h.size === undefined ? [] : [h.size])));
+  return biggest > 0 && first.size >= biggest * COVER_TITLE ? 0 : undefined;
+}
+
+function fromContents(headings: HeadingFacts[], levels: Map<string, number>): number[] | undefined {
   const listed = headings.filter((h) => levels.has(comparable(h.text))).length;
   if (listed < 2) return undefined;
   let lastListed = 0;
@@ -82,7 +154,36 @@ function fromSizes(headings: HeadingFacts[]): number[] | undefined {
     "descending",
   );
   if (sizes.size < 2) return undefined;
-  return headings.map((h) => (h.title || h.size === undefined ? 1 : sizes.get(h.size)!));
+  const tierOf = headings.map((h) => (h.title || h.size === undefined ? undefined : sizes.get(h.size)!));
+  const levelOf = nestedTiers(tierOf.filter((t) => t !== undefined));
+  return tierOf.map((t) => (t === undefined ? 1 : levelOf.get(t)!));
+}
+
+/**
+ * Which size tiers (1 = biggest) are levels of their own, from the headings'
+ * tiers in reading order. A tier nests under the bigger ones above it only if
+ * the book shows it: one of their headings is directly followed by one of its
+ * own (a chapter opening its first section), and most of its headings come
+ * after the first of theirs. Otherwise it is the same level: a second chapter
+ * style, e.g. bigger banners on a few late pages.
+ */
+function nestedTiers(sequence: number[]): Map<number, number> {
+  const levels = new Map<number, number>();
+  let above = new Set<number>();
+  let level = 0;
+  for (const tier of [...new Set(sequence)].sort((a, b) => a - b)) {
+    const own = sequence.flatMap((t, i) => (t === tier ? [i] : []));
+    const firstAbove = sequence.findIndex((t) => above.has(t));
+    const opened = sequence.some((t, i) => above.has(t) && sequence[i + 1] === tier);
+    const nests = level === 0 || (level < MAX_SIZE_LEVEL && opened && own.filter((i) => i > firstAbove).length * 2 > own.length);
+    if (nests) {
+      level++;
+      above = new Set();
+    }
+    above.add(tier);
+    levels.set(tier, level);
+  }
+  return levels;
 }
 
 /** Groups values into numbered tiers (1 = first in `order`); a value joins the tier whose first value it is `close` to. */

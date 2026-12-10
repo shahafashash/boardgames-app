@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, type Member } from "@/client/api";
+import { useDialog } from "@/client/Dialog";
 
 export default function Home() {
   const [me, setMe] = useState<Member | null | undefined>(undefined);
@@ -78,6 +79,7 @@ function PickName({ members, act }: { members: Member[]; act: Act }) {
 }
 
 function Tonight({ me, members, act }: { me: Member; members: Member[]; act: Act }) {
+  const ask = useDialog();
   return (
     <>
       <p>
@@ -94,15 +96,19 @@ function Tonight({ me, members, act }: { me: Member; members: Member[]; act: Act
             {m.name} {m.present ? "(present)" : ""}{" "}
             <button
               onClick={act(async () => {
-                const name = window.prompt(`Rename ${m.name} to:`, m.name);
-                if (name) await call("PATCH", `/api/members/${m.id}`, { name });
+                const typed = await ask({
+                  title: `Rename ${m.name}`,
+                  fields: [{ name: "name", label: "New name", value: m.name, required: true }],
+                  confirm: "Rename",
+                });
+                if (typed?.name) await call("PATCH", `/api/members/${m.id}`, { name: typed.name });
               })}
             >
               Rename
             </button>{" "}
             <button
               onClick={act(async () => {
-                if (window.confirm(`Remove ${m.name} from the Members?`)) await call("DELETE", `/api/members/${m.id}`);
+                if (await ask({ title: `Remove ${m.name} from the Members?`, confirm: "Remove" })) await call("DELETE", `/api/members/${m.id}`);
               })}
             >
               Remove

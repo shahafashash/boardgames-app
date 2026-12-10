@@ -18,6 +18,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { useDialog } from "@/client/Dialog";
+import { pageImageLink } from "@/client/page-image";
+import { ExpansionsInPlay, NeedsRulebook } from "@/client/RulesFeatures";
 import { Sketch } from "@/client/Sketch";
 import {
   ask,
@@ -146,54 +149,48 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
           onProblem={(e) => setProblem(message(e))}
         />
       ))}
-      <form onSubmit={submit}>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={thread ? "Ask a follow-up" : "What do you want to know?"}
-          rows={3}
-          cols={40}
-          autoFocus
-        />
-        {earlier.filter((e) => e.threadId !== thread?.id).length > 0 && (
-          <div>
-            <small>Asked before:</small>
-            <ul>
-              {earlier
-                .filter((e) => e.threadId !== thread?.id)
-                .map((e) => (
-                  <li key={e.questionId}>
-                    <Link href={`/library/${gameId}/threads/${e.threadId}#q${e.questionId}`}>{e.question}</Link>
-                    <br />
-                    <small>
-                      {e.answer} ({e.member}
-                      {e.expansions.length > 0 && `, with ${e.expansions.map((x) => x.name).join(", ")}`})
-                    </small>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        )}
-        <br />
-        <button type="submit" disabled={asking}>
-          {asking ? "Asking…" : thread ? "Ask a follow-up" : "Ask"}
-        </button>{" "}
-        {thread && (
-          <button type="button" onClick={newQuestion} disabled={asking}>
-            New question
-          </button>
-        )}
-        {game && game.expansions.length > 0 && (
-          <fieldset>
-            <legend>Expansions in play</legend>
-            {game.expansions.map((e) => (
-              <label key={e.id}>
-                <input type="checkbox" checked={inPlay.includes(e.id)} onChange={() => toggle(e.id)} /> {e.name}{" "}
-              </label>
-            ))}
-          </fieldset>
-        )}
-      </form>
+      {game && !game.rulesFeatures && <NeedsRulebook game={game} what="Asking a Question" />}
+      {game?.rulesFeatures && (
+        <form onSubmit={submit}>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={thread ? "Ask a follow-up" : "What do you want to know?"}
+            rows={3}
+            cols={40}
+            autoFocus
+          />
+          {earlier.filter((e) => e.threadId !== thread?.id).length > 0 && (
+            <div>
+              <small>Asked before:</small>
+              <ul>
+                {earlier
+                  .filter((e) => e.threadId !== thread?.id)
+                  .map((e) => (
+                    <li key={e.questionId}>
+                      <Link href={`/library/${gameId}/threads/${e.threadId}#q${e.questionId}`}>{e.question}</Link>
+                      <br />
+                      <small>
+                        {e.answer} ({e.member}
+                        {e.expansions.length > 0 && `, with ${e.expansions.map((x) => x.name).join(", ")}`})
+                      </small>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+          <br />
+          <button type="submit" disabled={asking}>
+            {asking ? "Asking…" : thread ? "Ask a follow-up" : "Ask"}
+          </button>{" "}
+          {thread && (
+            <button type="button" onClick={newQuestion} disabled={asking}>
+              New question
+            </button>
+          )}
+          <ExpansionsInPlay game={game} inPlay={inPlay} toggle={toggle} />
+        </form>
+      )}
       {othersWaiting && (
         <p>
           <small>
@@ -237,10 +234,18 @@ function Exchange({
 }) {
   const answer = question.answer;
   const [busy, setBusy] = useState(false);
+  const ask = useDialog();
 
   async function flag(wrong: boolean) {
-    const note = wrong ? window.prompt("What is wrong with this answer? (optional)", "") : null;
-    if (wrong && note === null) return; // cancelled
+    const typed = wrong
+      ? await ask({
+          title: "Flag this answer as wrong",
+          fields: [{ name: "note", label: "What is wrong with it? (optional)", multiline: true }],
+          confirm: "Flag as wrong",
+        })
+      : null;
+    if (wrong && typed === null) return; // cancelled
+    const note = typed?.note ?? null;
     setBusy(true);
     try {
       const path = `/api/questions/${question.id}/flag`;
@@ -341,7 +346,7 @@ function Cited({ rule }: { rule: AnswerRule }) {
       {rule.label}
       {rule.from.expansionId !== null && ` (${rule.from.name})`} ·{" "}
       {rule.pages.map((p) => (
-        <a key={p.page} href={p.image} target="_blank" rel="noreferrer">
+        <a key={p.page} href={pageImageLink(p)} target="_blank" rel="noreferrer">
           p. {p.page}{" "}
         </a>
       ))}

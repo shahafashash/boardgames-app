@@ -1,5 +1,5 @@
 import "server-only";
-import { handle, idParam } from "./http";
+import { handle, idParam, readJson } from "./http";
 import { requireMemberOnPhone } from "./phone";
 import {
   acceptedRules,
@@ -7,6 +7,7 @@ import {
   addDocuments,
   attachRulebook,
   gameOrExpansion,
+  renameHeading,
   rulebookOf,
   uploadedDocuments,
   type GameOrExpansion,
@@ -28,6 +29,8 @@ export function rulebookRoutes(kind: "game" | "expansion"): {
   accept: { POST: Handler };
   /** `…/rulebook/documents`: POST adds documents. */
   documents: { POST: Handler };
+  /** `…/rulebook/headings`: PATCH renames a heading everywhere in the outline. */
+  headings: { PATCH: Handler };
   /** `…/rules`: GET the accepted Rules. */
   rules: { GET: Handler };
 } {
@@ -67,6 +70,19 @@ export function rulebookRoutes(kind: "game" | "expansion"): {
           requireMemberOnPhone(request);
           const rulebook = await addDocuments(await whose(context), await uploadedDocuments(request));
           return Response.json({ rulebook }, { status: 202 });
+        }),
+    },
+    headings: {
+      /**
+       * Outline review: rename a heading in every Rule's heading path at once,
+       * `{ heading: "lay pire", to: "Slay the Spire" }`; `to: ""` removes it.
+       * Answers with the whole Rulebook.
+       */
+      PATCH: (request, context) =>
+        handle(async () => {
+          requireMemberOnPhone(request);
+          const { heading, to } = await readJson(request);
+          return Response.json({ rulebook: renameHeading(await whose(context), heading, to) });
         }),
     },
     rules: {
