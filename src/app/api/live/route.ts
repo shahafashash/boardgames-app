@@ -1,3 +1,4 @@
+import { handle } from "@/server/http";
 import { liveStream } from "@/server/live";
 import { currentQueue } from "@/server/model-queue";
 import { currentPick } from "@/server/pick";
@@ -11,5 +12,5 @@ export const dynamic = "force-dynamic";
  * answering and whose are waiting).
  */
 export function GET(request: Request) {
-  return liveStream(request, () => ({ pick: { pick: currentPick() }, queue: { queue: currentQueue() } }));
+  return handle(() => liveStream(request, () => ({ pick: { pick: currentPick() }, queue: { queue: currentQueue() } })));
 }
