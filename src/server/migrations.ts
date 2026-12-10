@@ -190,4 +190,8 @@ export const migrations: string[] = [
   UPDATE question SET thread_id = id;
   CREATE INDEX question_by_thread ON question (thread_id, id);
   `,
+  // 12: Sketches: the Sketch drawn for a Question's answer (JSON: kind, brief, status, problem, content, timing).
+  `
+  ALTER TABLE question ADD COLUMN sketch TEXT;
+  `,
 ];

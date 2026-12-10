@@ -2,10 +2,11 @@ import "server-only";
 import { ApiError } from "./http";
 import type { Member } from "./members";
 import { requireGame } from "./library";
-import { askQuestion, questionsOfThread, readQuestion, type Exchange, type QuestionView } from "./questions";
+import { askQuestion, questionsOfThread, questionView, readQuestion, type Exchange, type QuestionView } from "./questions";
 import { DEFAULT_ANSWER } from "./questions/settings";
 import { isRunning, runtime, type Runtime } from "./runtime";
 import { checkScope } from "./search";
+import { askForSketch } from "./sketches";
 
 /**
  * Threads: every Question opens a Thread ("new question") or follows up in
@@ -64,6 +65,18 @@ function ask(member: Member, thread: number, question: string, scope: { game: nu
   });
   threadChanged(thread);
   return id;
+}
+
+/**
+ * A Member asks for a Sketch of an answered Question (`{ kind?, brief? }`),
+ * e.g. one the answer didn't offer, or again after one failed. It waits its
+ * turn in the model queue; its Thread is pushed as it is drawn.
+ */
+export function sketchAnswer(_member: Member, questionId: number, body: Record<string, unknown>): QuestionView {
+  const rt = runtime();
+  const thread = askForSketch(rt, questionId, body, (thread) => threadChanged(thread, rt));
+  threadChanged(thread);
+  return questionView(questionId);
 }
 
 /**

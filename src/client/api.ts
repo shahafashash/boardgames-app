@@ -1,6 +1,8 @@
 // What screens use to call the server API. Errors carry the server's `{ error }`
 // message and any other fields it sent (e.g. the existing Game for a duplicate).
 
+import type { SketchContent, SketchKindName } from "@/sketch/kinds";
+
 export class CallError extends Error {
   constructor(
     message: string,
@@ -195,11 +197,29 @@ export type Question = {
     quoteFound: boolean | null;
     rejectedCitations: unknown[];
   } | null;
+  /** The Sketch under the answer, shown after it; null when none was chosen or asked for. */
+  sketch: Sketch | null;
 };
 
-/** The model queue, pushed live as `queue`: whose Question is being answered, whose are waiting. */
+/** A Sketch: the model's fill (game objects); phones lay it out with layoutSketch (src/sketch/kinds.ts). */
+export type Sketch = {
+  [K in SketchKindName]: {
+    kind: K;
+    brief: string;
+    status: "waiting" | "drawing" | "drawn" | "failed";
+    problem: string | null;
+    content: SketchContent[K] | null;
+  };
+}[SketchKindName];
+
+/** Ask for a Sketch of an answered Question; without `kind`, the kind its answer chose. Its Thread is pushed as it is drawn. */
+export function askForSketch(questionId: number, kind?: SketchKindName): Promise<{ question: Question }> {
+  return call("POST", `/api/questions/${questionId}/sketch`, kind ? { kind } : {});
+}
+
+/** The model queue, pushed live as `queue`: whose Question is being answered (or Sketch drawn), whose are waiting. */
 export type ModelQueue = { running: QueueItem | null; waiting: QueueItem[] };
-export type QueueItem = { question: number; gameId: number; game: string; member: string; text: string };
+export type QueueItem = { work: "answer" | "sketch"; question: number; gameId: number; game: string; member: string; text: string };
 
 /**
  * A Thread: its Questions oldest first; the first is the opening Question

@@ -1,0 +1,203 @@
+import "server-only";
+import { ApiError } from "./http";
+import { requireGame } from "./library";
+import { inModelQueue } from "./model-queue";
+import { acceptedRules, type Owner, type RuleView } from "./rulebooks";
+import { isRunning, type Runtime } from "./runtime";
+import { chat } from "./questions/chat";
+import { gameTitle, ruleText, type PromptRule } from "./questions/prompt";
+import { DEFAULT_SKETCH } from "./questions/settings";
+import { isSketchKind, SKETCH_KINDS, type SketchContent, type SketchKindName } from "@/sketch/kinds";
+
+/**
+ * Sketches: a picture under an answer. When the answer's `visual.kind` names a
+ * kind the app draws, or a Member asks for one, a second model call fills that
+ * kind's schema with game objects (never coordinates), from the Rules the
+ * answer cites. It waits its turn in the model queue behind whatever is
+ * already waiting, so the answer text always comes first. The fill is stored
+ * on the Question; phones lay it out and draw it (src/sketch/, tldraw).
+ */
+
+export type SketchStatus = "waiting" | "drawing" | "drawn" | "failed";
+
+export type SketchView = {
+  [K in SketchKindName]: {
+    kind: K;
+    /** One sentence saying what the picture must show. */
+    brief: string;
+    status: SketchStatus;
+    /** Why it couldn't be drawn. */
+    problem: string | null;
+    /** The model's fill (game objects), once drawn. */
+    content: SketchContent[K] | null;
+  };
+}[SketchKindName];
+
+type StoredSketch = SketchView & { timing?: { waited: number; total: number } };
+
+type QuestionRow = {
+  id: number;
+  thread_id: number;
+  game_id: number;
+  expansions: string;
+  member_name: string;
+  text: string;
+  status: string;
+  rules: string | null;
+  answer: string | null;
+  sketch: string | null;
+};
+
+type StoredAnswer = { answer: string; cited: number[]; visual: { kind: string; brief: string } };
+
+// Questions whose Sketch this server is drawing or has queued (one set per runtime).
+const working = new WeakMap<Runtime, Set<number>>();
+
+function workingOn(rt: Runtime): Set<number> {
+  let set = working.get(rt);
+  if (!set) working.set(rt, (set = new Set()));
+  return set;
+}
+
+/** The kind of Sketch an answer's `visual` asks for, if the app draws that kind. */
+export function sketchKindOf(visual: { kind: string }): SketchKindName | null {
+  return isSketchKind(visual.kind) ? visual.kind : null;
+}
+
+/**
+ * Queue the Sketch for Question `id` (its answer is stored, or will be by the
+ * time the model is free). Stored as waiting at once; `notify` is called as it
+ * starts drawing and when it is drawn or failed. Resolves when it is finished.
+ */
+export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief: string, notify: () => void): Promise<void> {
+  const row = questionRow(rt, id);
+  const base = { kind, brief, problem: null, content: null };
+  store(rt, id, { ...base, status: "waiting" } as StoredSketch);
+  workingOn(rt).add(id);
+  const queued = performance.now();
+  const item = {
+    work: "sketch" as const,
+    question: id,
+    gameId: row.game_id,
+    game: requireGame(row.game_id).name,
+    member: row.member_name,
+    text: row.text,
+  };
+  return inModelQueue(item, async () => {
+    if (!isRunning(rt)) throw new Error("The server stopped");
+    const started = performance.now();
+    store(rt, id, { ...base, status: "drawing" } as StoredSketch);
+    notify();
+    const content = await fill(rt, questionRow(rt, id), kind, brief);
+    if (!isRunning(rt)) throw new Error("The server stopped");
+    const timing = { waited: Math.round(started - queued), total: Math.round(performance.now() - started) };
+    store(rt, id, { ...base, status: "drawn", content, timing } as StoredSketch);
+  })
+    .catch((error) => {
+      if (!isRunning(rt) || !rowExists(rt, id)) return;
+      const problem = error instanceof ApiError ? error.message : `Something went wrong: ${(error as Error).message}`;
+      store(rt, id, { ...base, status: "failed", problem } as StoredSketch);
+    })
+    .finally(() => {
+      workingOn(rt).delete(id);
+      if (isRunning(rt) && rowExists(rt, id)) notify();
+    });
+}
+
+/**
+ * A Member asks for a Sketch of an answered Question (`{ kind?, brief? }`):
+ * without `kind`, the kind the answer chose. Returns the Question's Thread.
+ */
+export function askForSketch(rt: Runtime, id: number, body: Record<string, unknown>, notify: (thread: number) => void): number {
+  const row = rowExists(rt, id) ? questionRow(rt, id) : undefined;
+  if (!row) throw new ApiError(404, "No such Question");
+  if (row.status !== "answered" || !row.answer) throw new ApiError(409, "Only an answered Question can have a Sketch");
+  const current = sketchView(rt, id, row.sketch);
+  if (current && (current.status === "waiting" || current.status === "drawing")) {
+    throw new ApiError(409, "The Sketch is already being drawn");
+  }
+  const answer = JSON.parse(row.answer) as StoredAnswer;
+  const kind = body.kind === undefined ? sketchKindOf(answer.visual) : body.kind;
+  if (!isSketchKind(kind)) {
+    throw new ApiError(400, `Say which kind of Sketch to draw: ${Object.keys(SKETCH_KINDS).join(" or ")}`);
+  }
+  const asked = typeof body.brief === "string" ? body.brief.trim().replace(/\s+/g, " ") : "";
+  const brief = asked || (answer.visual.kind === kind && answer.visual.brief) || row.text;
+  void startSketch(rt, id, kind, brief, () => notify(row.thread_id));
+  return row.thread_id;
+}
+
+/** A Question's Sketch as phones see it; one left unfinished by a restart reads as failed. */
+export function sketchView(rt: Runtime, id: number, stored: string | null): SketchView | null {
+  if (!stored) return null;
+  const { timing: _, ...sketch } = JSON.parse(stored) as StoredSketch;
+  const unfinished = sketch.status === "waiting" || sketch.status === "drawing";
+  if (unfinished && !workingOn(rt).has(id)) {
+    return { ...sketch, status: "failed", problem: "The app stopped before the Sketch was drawn: ask for it again" };
+  }
+  return sketch;
+}
+
+/** The second model call: the kind's schema, filled from the Rules the answer cites. */
+async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: string) {
+  const answer = JSON.parse(row.answer ?? "{}") as Partial<StoredAnswer>;
+  const supplied = row.rules ? (JSON.parse(row.rules) as { id: number }[]).map((r) => r.id) : [];
+  const ruleIds = answer.cited?.length ? answer.cited : supplied;
+  const expansions = JSON.parse(row.expansions) as { id: number; name: string }[];
+  const rules = currentRules(row.game_id, expansions, ruleIds);
+  const title = gameTitle(requireGame(row.game_id).name, expansions.map((e) => e.name));
+  const earlier = rt.storage
+    .prepare("SELECT text FROM question WHERE thread_id = ? AND id < ? AND status = 'answered' ORDER BY id DESC LIMIT 1")
+    .get(row.thread_id, row.id) as { text: string } | undefined;
+
+  const { schema, guide, read } = SKETCH_KINDS[kind];
+  const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${title}.
+${guide}
+Name game things only (phases, steps, cells); the app does all the layout, so never give positions or sizes.
+Be faithful to the Rules below; never add things they don't say.
+
+Rules:
+${rules.map((r) => `${r.label}${r.expansion ? ` (${r.expansion} expansion)` : ""}\n${ruleText(r)}`).join("\n\n")}`;
+  const user = [
+    earlier && `Earlier Question: ${earlier.text}`,
+    `Question: ${row.text}`,
+    answer.answer && `Answer: ${answer.answer}`,
+    `What to draw: ${brief}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const raw = await chat(rt.ollama, DEFAULT_SKETCH, [{ role: "system", content: system }, { role: "user", content: user }], schema, () => {});
+  const content = read(raw);
+  if (!content) throw new ApiError(502, "The model's Sketch had nothing to draw");
+  return content;
+}
+
+/** The Rules with these ids, as they read now (a Rule removed since is left out), in the order given. */
+function currentRules(gameId: number, expansions: { id: number; name: string }[], ids: number[]): PromptRule[] {
+  const owners: [Owner, string | null][] = [[{ game: gameId }, null], ...expansions.map((e): [Owner, string] => [{ expansion: e.id }, e.name])];
+  const found = new Map<number, PromptRule>();
+  for (const [owner, expansion] of owners) {
+    let rules: RuleView[];
+    try {
+      rules = acceptedRules(owner);
+    } catch {
+      continue; // no accepted Rulebook (any more)
+    }
+    for (const r of rules) {
+      if (ids.includes(r.id)) found.set(r.id, { label: r.label, text: r.text, errata: r.errata.map((e) => e.text), expansion });
+    }
+  }
+  return ids.flatMap((id) => found.get(id) ?? []);
+}
+
+function questionRow(rt: Runtime, id: number): QuestionRow {
+  return rt.storage.prepare("SELECT * FROM question WHERE id = ?").get(id) as QuestionRow;
+}
+
+function rowExists(rt: Runtime, id: number): boolean {
+  return rt.storage.prepare("SELECT 1 FROM question WHERE id = ?").get(id) !== undefined;
+}
+
+function store(rt: Runtime, id: number, sketch: StoredSketch) {
+  rt.storage.prepare("UPDATE question SET sketch = ? WHERE id = ?").run(JSON.stringify(sketch), id);
+}

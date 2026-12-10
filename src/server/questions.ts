@@ -9,6 +9,7 @@ import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
 import { answerSchema, exchangeText, gameTitle, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
 import { DEFAULT_ANSWER } from "./questions/settings";
+import { sketchKindOf, sketchView, startSketch, type SketchView } from "./sketches";
 
 /**
  * Questions: a Member asks about a Game and the Expansions in play, opening a
@@ -16,7 +17,9 @@ import { DEFAULT_ANSWER } from "./questions/settings";
  * Thread's earlier exchanges). In the model queue (one answer at a time), the
  * Rules are searched, the answer model answers from them in the schema-forced
  * shape, the app checks the answer, and the asking phone sees it stream in.
- * Every Question and its answer is stored.
+ * Every Question and its answer is stored. When the answer says a picture
+ * would help, its Sketch is drawn after it (sketches.ts), and the asking
+ * phone's stream stays open until the Sketch is finished too.
  */
 
 export type QuestionStatus = "waiting" | "searching" | "answering" | "answered" | "failed";
@@ -56,6 +59,8 @@ export type QuestionView = {
   /** The Rules the model was given, best match first (once searched). */
   rules: AnswerRule[] | null;
   answer: Answer | null;
+  /** The Sketch under the answer (shown after it), or null. */
+  sketch: SketchView | null;
 };
 
 type QuestionRow = {
@@ -71,6 +76,7 @@ type QuestionRow = {
   problem: string | null;
   rules: string | null;
   answer: string | null;
+  sketch: string | null;
 };
 
 /** Stored answer: like CheckedAnswer, with Rule ids for `cited`. */
@@ -78,8 +84,11 @@ type StoredAnswer = Omit<CheckedAnswer, "cited"> & { cited: number[] };
 
 type Timing = { waited: number; search: number; firstWords: number | null; total: number };
 
-/** Questions being worked on by this server: the answer so far, and the phones watching. */
-type Active = { partial: QuestionView["partial"]; watchers: Set<(view: QuestionView) => void> };
+/**
+ * Questions being worked on by this server: the answer so far, the phones
+ * watching, and the Sketch being drawn after the answer (watched until done).
+ */
+type Active = { partial: QuestionView["partial"]; watchers: Set<(view: QuestionView) => void>; sketch?: Promise<void> };
 const working = new WeakMap<Runtime, Map<number, Active>>();
 
 function activeOf(rt: Runtime): Map<number, Active> {
@@ -140,7 +149,7 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
   activeOf(rt).set(id, { partial: null, watchers: new Set() });
 
   const title = gameTitle(game.name, inPlay.map((e) => e.name));
-  const item: QueueItem = { question: id, gameId: game.id, game: game.name, member: member.name, text: question };
+  const item: QueueItem = { work: "answer", question: id, gameId: game.id, game: game.name, member: member.name, text: question };
   const queued = performance.now();
   inModelQueue(item, () => answer(rt, id, question, asking, title, queued))
     .catch((error) => {
@@ -151,7 +160,8 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
     .finally(() => {
       if (!isRunning(rt)) return;
       const active = activeOf(rt).get(id);
-      activeOf(rt).delete(id);
+      if (active?.sketch) active.sketch.finally(() => activeOf(rt).delete(id));
+      else activeOf(rt).delete(id);
       const view = findQuestion(id);
       if (!view) return; // its Game was removed meanwhile
       for (const watch of active?.watchers ?? []) watch(view);
@@ -229,6 +239,14 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
   };
   const active = activeOf(rt).get(id);
   if (active) active.partial = null;
+  // The Sketch waits its turn after the answer; it is stored as waiting before the answer shows.
+  const kind = sketchKindOf(checked.visual);
+  if (kind && active) {
+    active.sketch = startSketch(rt, id, kind, checked.visual.brief || question, () => {
+      changed(rt, id);
+      asking.onChange();
+    });
+  }
   update("answered", { answer: JSON.stringify(stored), timing: JSON.stringify(timing) });
 }
 
@@ -281,15 +299,18 @@ function toView(row: QuestionRow): QuestionView {
       ...stored,
       cited: stored.cited.flatMap((ruleId) => rules?.find((r) => r.id === ruleId) ?? []),
     },
+    sketch: sketchView(runtime(), row.id, row.sketch),
   };
 }
 
-const finished = (view: QuestionView) => view.status === "answered" || view.status === "failed";
+const sketching = (view: QuestionView) => view.sketch?.status === "waiting" || view.sketch?.status === "drawing";
+const finished = (view: QuestionView) => view.status === "failed" || (view.status === "answered" && !sketching(view));
 
 /**
  * The asking phone's stream (server-sent events): `question` → `{ question }`
  * with the whole Question each time it changes (waiting, searching, the answer
- * growing word by word, answered or failed); the stream ends once it is done.
+ * growing word by word, answered or failed, then any Sketch waiting, drawing,
+ * and drawn or failed); the stream ends once it is done.
  */
 export function questionStream(request: Request, id: number): Response {
   const rt = runtime();

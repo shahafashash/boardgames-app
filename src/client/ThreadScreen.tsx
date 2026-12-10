@@ -3,7 +3,8 @@
 // A Thread: a Question and its follow-ups. A Member types a Question, ticks
 // the Expansions in play, and watches the answer stream in: the quote and
 // answer first, then each cited Rule (label + page; a page opens its image),
-// then any "Not from the Rulebook" block. Each further Question is a
+// then any "Not from the Rulebook" block, then any Sketch (drawn after the
+// answer, read-only, with "Expand"). Each further Question is a
 // follow-up in the same Thread, until "New question" starts a fresh one.
 // Others' follow-ups in this Thread appear live. While another Question is
 // being answered, it waits. Plain and functional: the phone design is open.
@@ -12,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ask, call, CallError, onLive, type AnswerRule, type Game, type ModelQueue, type Question, type Thread } from "@/client/api";
+import { Sketch } from "@/client/Sketch";
 
 export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: number }) {
   const router = useRouter();
@@ -52,13 +54,19 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
     setAsking(true);
     setProblem(null);
     const to = thread ? { thread: thread.id } : { game: gameId };
+    let done = false;
     try {
       await ask(to, text, inPlay, (q) => {
         setStreaming(q);
         setThread((shown) => shown ?? { id: q.threadId, gameId: q.gameId, startedAt: q.askedAt, lastAskedAt: q.askedAt, questions: [q] });
         if (!thread) window.history.replaceState(null, "", `/library/${gameId}/threads/${q.threadId}`);
+        // The stream stays open while a Sketch is drawn; the next Question can be typed once this one is answered.
+        if (!done && q.status === "answered") {
+          done = true;
+          setText("");
+          setAsking(false);
+        }
       });
-      setText("");
     } catch (e) {
       setProblem(message(e));
     } finally {
@@ -177,6 +185,7 @@ function Exchange({ question }: { question: Question }) {
               <p>{answer.suggestion}</p>
             </aside>
           )}
+          <Sketch question={question} />
         </>
       )}
       <hr />

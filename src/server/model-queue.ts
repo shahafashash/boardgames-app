@@ -4,13 +4,15 @@ import { isRunning, runtime, type Runtime } from "./runtime";
 /**
  * The model queue: the Host's laptop runs one answer at a time, so work that
  * calls the answer model (answering a Question, from its rule search to its
- * last word; later a Sketch) waits its turn here. Every change is pushed to
+ * last word; drawing a Sketch) waits its turn here. Every change is pushed to
  * all phones as `queue` → `{ queue: { running, waiting } }`, so anyone can see
  * whose Question is being answered and whose are "waiting…".
  */
 
 /** What phones are told about one piece of queued work. */
 export type QueueItem = {
+  /** Answering the Question, or drawing the Sketch for its answer. */
+  work: "answer" | "sketch";
   /** The Question the work is for. */
   question: number;
   gameId: number;
@@ -43,8 +45,9 @@ export function currentQueue(): QueueView {
 /** How many pieces of work run before this Question's (0 = it is running), or null if it isn't queued. */
 export function placeInQueue(question: number): number | null {
   const { running, waiting } = queueOf(runtime());
-  if (running?.question === question) return 0;
-  const i = waiting.findIndex((w) => w.question === question);
+  const answering = (item: QueueItem) => item.work === "answer" && item.question === question;
+  if (running && answering(running)) return 0;
+  const i = waiting.findIndex(answering);
   return i < 0 ? null : i + (running ? 1 : 0);
 }
 

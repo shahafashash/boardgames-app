@@ -1,0 +1,345 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { heading, rulebookPdf, text, words } from "./docling";
+import { createTestApp, type Phone, type TestApp } from "./harness";
+import { startModels, type ModelStub } from "./models";
+
+// Sketches: when the answer says a picture would help (its `visual.kind`), or
+// a Member asks for one, a second call to the model fills that kind's schema
+// with game objects (never coordinates), and the Sketch is stored on the
+// Question and shown after the answer. Fixtures are a made-up "Lantern
+// Harbor", never real Rulebook text.
+
+let models: ModelStub;
+beforeAll(async () => {
+  models = await startModels();
+});
+afterAll(() => models.close());
+
+let app: TestApp;
+let dana: Phone;
+let gameId: number;
+beforeEach(async () => {
+  models.reset();
+  app = createTestApp({ ollama: models.url, reranker: { url: models.url } });
+  dana = app.phone();
+  await dana.post("/api/me", { name: "Dana" });
+  gameId = (await dana.post("/api/games", { name: "Lantern Harbor", minPlayers: 2, maxPlayers: 5 })).body.game.id;
+});
+afterEach(() => app.close());
+
+async function imported(phone: Phone, path: string) {
+  for (let i = 0; i < 200; i++) {
+    const { body } = await phone.get(path);
+    if (body.rulebook?.status !== "importing") return body.rulebook;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("import never finished");
+}
+
+async function acceptedRulebook(owner: string, pdf: ReturnType<typeof rulebookPdf>) {
+  await dana.upload(`${owner}/rulebook`, "documents", [pdf]);
+  const rulebook = await imported(dana, `${owner}/rulebook`);
+  if (rulebook.status === "review") await dana.post(`${owner}/rulebook/accept`);
+}
+
+const ROUND_SENTENCE = "Each round has three phases in order: Sail, Fish and Storm.";
+const STORM_SENTENCE = "When the storm card is drawn every boat at sea returns to port.";
+
+const harborRules = () =>
+  rulebookPdf("Lantern Harbor Rules", [
+    [heading("Rounds"), text(`${ROUND_SENTENCE} After the Storm phase a new round begins with Sail. ${words(20)}`)],
+    [heading("Fishing"), text(`Sail a boat to an open berth and take one fish token. ${words(20)}`)],
+    [heading("Storms"), text(`${STORM_SENTENCE} ${words(20)}`)],
+  ]);
+
+const FLOWCHART = {
+  title: "A round of Lantern Harbor",
+  phases: [
+    { name: "Sail", steps: [{ label: "Move a boat to a berth" }] },
+    { name: "Fish", steps: [{ label: "Take one fish token" }] },
+    { name: "Storm", steps: [{ label: "Storm card drawn?", decision: true, if_yes_go_to: "Boats return to port" }, { label: "Boats return to port" }] },
+  ],
+  repeats: "Sail",
+  ends_when: "",
+};
+
+/** FLOWCHART as phones receive it. */
+const FLOWCHART_STORED = {
+  title: "A round of Lantern Harbor",
+  phases: [
+    { name: "Sail", steps: [{ label: "Move a boat to a berth", decision: false, ifYesGoTo: "" }] },
+    { name: "Fish", steps: [{ label: "Take one fish token", decision: false, ifYesGoTo: "" }] },
+    {
+      name: "Storm",
+      steps: [
+        { label: "Storm card drawn?", decision: true, ifYesGoTo: "Boats return to port" },
+        { label: "Boats return to port", decision: false, ifYesGoTo: "" },
+      ],
+    },
+  ],
+  repeats: "Sail",
+  endsWhen: "",
+};
+
+const GRID = {
+  title: "Berths and the sea",
+  columns: ["Place", "Fish", "Storm"],
+  rows: [
+    ["Berth", "1 token", "safe"],
+    ["Sea", "none", "back to port"],
+  ],
+};
+
+/** Whether a call to the chat model is the Sketch's second call (not an answer). */
+const isSketchCall = (body: any) => !body.format.required.includes("quote");
+
+/** The number the model was given a Rule under, in an answer's prompt. */
+function numberOf(body: any, label: string): number {
+  const prompt: string = body.messages[0].content;
+  const found = [...prompt.matchAll(/^\[(\d+)\] (.+)$/gm)].find((m) => m[2] === label);
+  if (!found) throw new Error(`${label} was not supplied`);
+  return Number(found[1]);
+}
+
+type Scripted = { answer?: string; cite?: string; visual?: { kind: string; brief: string } };
+
+/**
+ * The stand-in model answers each Question with the next of `answers` (the last
+ * repeats) and fills each Sketch with `sketch` (a value, or raw text).
+ */
+function scripted(answers: Scripted[], sketch: unknown = FLOWCHART) {
+  let n = 0;
+  models.answerWith((body: any) => {
+    if (isSketchCall(body)) return sketch;
+    const a = answers[Math.min(n++, answers.length - 1)];
+    return {
+      quote: "",
+      answer: a.answer ?? "Sail, then Fish, then Storm.",
+      cited: a.cite ? [numberOf(body, a.cite)] : [],
+      answerable: true,
+      ask_back: "",
+      suggestion: "",
+      visual: a.visual ?? { kind: "none", brief: "" },
+    };
+  });
+}
+
+const chats = () => models.calls.filter((c) => c.path === "/api/chat");
+const sketchCalls = () => chats().filter((c) => isSketchCall(c.body));
+
+/** Ask from a phone; resolves to every `question` push on its stream, until the stream ends. */
+async function askAll(phone: Phone, question: string, thread?: number) {
+  const path = thread === undefined ? `/api/games/${gameId}/questions` : `/api/threads/${thread}/questions`;
+  const feed = await phone.listen(path, "POST", { question });
+  return (await feed.rest()).filter((e) => e.event === "question").map((e) => e.data.question);
+}
+
+const ask = async (phone: Phone, question: string, thread?: number) => (await askAll(phone, question, thread)).at(-1);
+
+/** The Question once its Sketch is drawn or failed. */
+async function finishedSketch(id: number) {
+  for (let i = 0; i < 200; i++) {
+    const { question } = (await dana.get(`/api/questions/${id}`)).body;
+    if (question.sketch?.status === "drawn" || question.sketch?.status === "failed") return question;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error("the Sketch never finished");
+}
+
+describe("the answer chooses a Sketch", () => {
+  it("an answer whose visual is a flowchart is followed by a second call filling the flowchart schema, and the Sketch arrives after the answer", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "The three phases of a round, looping back to Sail" } }]);
+
+    const pushes = await askAll(dana, "What happens in a round?");
+
+    const answered = pushes.findIndex((q) => q.status === "answered");
+    expect(pushes[answered]).toMatchObject({ answer: { answer: "Sail, then Fish, then Storm." }, sketch: { kind: "flowchart", content: null } });
+    expect(pushes.at(-1)).toMatchObject({
+      status: "answered",
+      sketch: { kind: "flowchart", brief: "The three phases of a round, looping back to Sail", status: "drawn", problem: null, content: FLOWCHART_STORED },
+    });
+    const [call] = sketchCalls();
+    expect(call.body.format.required).toEqual(["title", "phases", "repeats"]);
+    expect(call.body.format.properties.phases.items.properties.steps.items.required).toEqual(["label"]);
+    const prompt = call.body.messages.map((m: any) => m.content).join("\n");
+    expect(prompt).toContain("The three phases of a round, looping back to Sail");
+    expect(prompt).toContain("What happens in a round?");
+    expect(prompt).toContain(ROUND_SENTENCE);
+    expect(prompt).not.toContain(STORM_SENTENCE); // only the cited Rules
+    expect(chats().indexOf(call)).toBe(1); // after the answer
+  });
+
+  it('an answer whose visual is "none" draws nothing: no second call', async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Fishing" }]);
+
+    const question = await ask(dana, "How many fish tokens per berth?");
+
+    expect(question).toMatchObject({ status: "answered", sketch: null });
+    expect(chats()).toHaveLength(1);
+  });
+
+  it("an answer whose visual is a grid gets a grid Sketch", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Fishing", visual: { kind: "grid", brief: "Berth versus sea" } }], GRID);
+
+    const question = await ask(dana, "How do berths and the sea compare?");
+
+    expect(question.sketch).toEqual({ kind: "grid", brief: "Berth versus sea", status: "drawn", problem: null, content: GRID });
+    expect(sketchCalls()[0].body.format.required).toEqual(["title", "columns", "rows"]);
+  });
+
+  it("the Sketch is stored on the Question and pushed to every phone as part of its Thread", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }]);
+    const watching = await app.phone().listen();
+
+    const { threadId, id } = await ask(dana, "What happens in a round?");
+
+    let thread = (await watching.next("thread")).thread;
+    const statuses = [];
+    while (thread.questions[0].sketch?.status !== "drawn") {
+      statuses.push(thread.questions[0].sketch?.status ?? null);
+      thread = (await watching.next("thread")).thread;
+    }
+    expect(thread.id).toBe(threadId);
+    expect(statuses).toContain("drawing");
+    expect(thread.questions[0].sketch.content).toEqual(FLOWCHART_STORED);
+    expect((await app.phone().get(`/api/questions/${id}`)).body.question.sketch).toMatchObject({ status: "drawn", content: FLOWCHART_STORED });
+    expect((await app.phone().get(`/api/threads/${threadId}`)).body.thread.questions[0].sketch.status).toBe("drawn");
+    await watching.close();
+  });
+});
+
+describe("a Member asks for a Sketch", () => {
+  it('a follow-up "can you draw that?" gets a Sketch of the earlier exchange', async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([
+      { cite: "Rounds" },
+      { answer: "Here is a round as a flowchart.", cite: "Rounds", visual: { kind: "flowchart", brief: "The phases of a round" } },
+    ]);
+    const { threadId } = await ask(dana, "What happens in a round?");
+
+    const followUp = await ask(dana, "Can you draw that?", threadId);
+
+    expect(followUp).toMatchObject({ threadId, sketch: { kind: "flowchart", status: "drawn", content: FLOWCHART_STORED } });
+    const prompt = sketchCalls()[0].body.messages.at(-1).content;
+    expect(prompt).toContain("Earlier Question: What happens in a round?");
+    expect(prompt).toContain("Question: Can you draw that?");
+  });
+
+  it("a Member can ask for a Sketch of an answer that has none, and every phone sees it drawn", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds" }]);
+    const { id, threadId } = await ask(dana, "What happens in a round?");
+    const watching = await app.phone().listen();
+
+    const { status, body } = await dana.post(`/api/questions/${id}/sketch`, { kind: "flowchart" });
+
+    expect(status).toBe(202);
+    expect(body.question.sketch).toMatchObject({ kind: "flowchart", brief: "What happens in a round?", status: "waiting" });
+    let thread = (await watching.next("thread")).thread;
+    while (thread.questions[0].sketch?.status !== "drawn") thread = (await watching.next("thread")).thread;
+    expect(thread).toMatchObject({ id: threadId, questions: [{ answer: { answer: "Sail, then Fish, then Storm." }, sketch: { content: FLOWCHART_STORED } }] });
+    const [call] = sketchCalls();
+    expect(call.body.messages.at(-1).content).toContain("What to draw: What happens in a round?");
+    expect(call.body.messages[0].content).toContain(ROUND_SENTENCE);
+    await watching.close();
+  });
+
+  it("asking for a Sketch needs a Member, an answered Question and a kind the app draws", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds" }]);
+    const { id } = await ask(dana, "What happens in a round?");
+
+    expect((await app.phone().post(`/api/questions/${id}/sketch`, { kind: "flowchart" })).status).toBe(401);
+    expect((await dana.post(`/api/questions/999/sketch`, { kind: "flowchart" })).status).toBe(404);
+    expect((await dana.post(`/api/questions/${id}/sketch`, {})).status).toBe(400); // the answer chose none
+    expect((await dana.post(`/api/questions/${id}/sketch`, { kind: "mermaid" })).status).toBe(400);
+    expect(sketchCalls()).toHaveLength(0);
+  });
+
+  it("a Sketch already being drawn can't be asked for again", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds" }], GRID);
+    const { id } = await ask(dana, "What happens in a round?");
+    const model = models.hold();
+
+    expect((await dana.post(`/api/questions/${id}/sketch`, { kind: "grid" })).status).toBe(202);
+    expect((await dana.post(`/api/questions/${id}/sketch`, { kind: "flowchart" })).status).toBe(409);
+    model.release();
+    expect((await finishedSketch(id)).sketch).toMatchObject({ kind: "grid", status: "drawn" });
+  });
+});
+
+describe("when a Sketch can't be drawn", () => {
+  it("a Sketch the model can't fill fails, the answer stays, and it can be asked for again", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], { title: "Nothing", phases: [], repeats: "" });
+
+    const question = await ask(dana, "What happens in a round?");
+
+    expect(question).toMatchObject({ status: "answered", answer: { answer: "Sail, then Fish, then Storm." } });
+    expect(question.sketch).toMatchObject({ kind: "flowchart", status: "failed", problem: expect.stringMatching(/nothing to draw/), content: null });
+
+    scripted([{ cite: "Rounds" }], FLOWCHART);
+    expect((await dana.post(`/api/questions/${question.id}/sketch`, {})).status).toBe(202);
+    expect((await finishedSketch(question.id)).sketch).toMatchObject({ kind: "flowchart", brief: "A round", status: "drawn", content: FLOWCHART_STORED });
+  });
+
+  it("a Sketch cut off by the model's length limit, or with Ollama down, fails with a reason", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], '{"title": "A round", "phases": [');
+
+    const cut = await ask(dana, "What happens in a round?");
+
+    expect(cut.sketch).toMatchObject({ status: "failed", problem: expect.stringMatching(/not readable|cut off/) });
+  });
+
+  it("a Sketch left unfinished by a restart reads as failed", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds" }]);
+    const { id } = await ask(dana, "What happens in a round?");
+    models.hold();
+    await dana.post(`/api/questions/${id}/sketch`, { kind: "flowchart" });
+    while (sketchCalls().length === 0) await new Promise((r) => setTimeout(r, 5)); // the model is drawing it
+
+    app.restart();
+
+    const { question } = (await dana.get(`/api/questions/${id}`)).body;
+    expect(question.sketch).toMatchObject({ status: "failed", problem: expect.stringMatching(/ask for it again/) });
+  });
+});
+
+describe("the model queue", () => {
+  it("a Question asked while an answer is being written is answered before that answer's Sketch is drawn", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }, { cite: "Fishing" }]);
+    const model = models.hold();
+    const first = await dana.listen(`/api/games/${gameId}/questions`, "POST", { question: "What happens in a round?" });
+    while ((await first.next("question")).question.partial === null);
+    const second = await dana.listen(`/api/games/${gameId}/questions`, "POST", { question: "How many fish per berth?" });
+
+    model.release(); // the first answer
+    model.release(); // the second answer
+    model.release(); // the Sketch
+    await Promise.all([first.rest(), second.rest()]);
+
+    const order = chats().map((c) => (isSketchCall(c.body) ? "sketch" : c.body.messages.at(-1).content));
+    expect(order).toEqual(["What happens in a round?", "How many fish per berth?", "sketch"]);
+  });
+
+  it("while a Sketch is drawn, every phone sees it in the model queue", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }]);
+    const watching = await app.phone().listen();
+
+    await ask(dana, "What happens in a round?");
+
+    let queue = (await watching.next("queue")).queue;
+    while (queue.running?.work !== "sketch") queue = (await watching.next("queue")).queue;
+    expect(queue.running).toMatchObject({ work: "sketch", gameId, game: "Lantern Harbor", member: "Dana", text: "What happens in a round?" });
+    await watching.close();
+  });
+});

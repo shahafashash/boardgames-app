@@ -1,6 +1,6 @@
 import "server-only";
 import { ApiError } from "../http";
-import type { AnswerSettings } from "./settings";
+import type { ModelSettings } from "./settings";
 
 /**
  * The answer model, reached through Ollama's `POST /api/chat`: streamed
@@ -20,7 +20,7 @@ export type ChatProgress = {
 /** Streams one schema-forced answer and returns the parsed JSON. Fails with 503 when Ollama can't answer. */
 export async function chat(
   ollama: string,
-  settings: AnswerSettings,
+  settings: ModelSettings,
   messages: ChatMessage[],
   format: object,
   onProgress: (progress: ChatProgress) => void,
