@@ -41,6 +41,8 @@ export type Game = {
   /** Phone-ready strings, with a note per Expansion that changes a detail. */
   display: Display;
   expansions: Expansion[];
+  /** Rule search and Questions are on: the Rulebook's outline has been accepted. */
+  rulesFeatures: boolean;
 };
 
 export type Display = Record<"players" | "bestPlayers" | "playTime" | "complexity" | "modes", string>;
@@ -57,6 +59,8 @@ export type Expansion = {
   complexity: number | null;
   modes: Mode[];
   display: Display;
+  /** The Expansion's Rulebook has been accepted, so it can be in play for search and Questions. */
+  rulesFeatures: boolean;
 };
 
 /** Subscribe to a live-update event (server-sent events from /api/live). Returns an unsubscribe. */
@@ -86,7 +90,8 @@ export type Pick = {
   starter: { id: number; name: string } | null;
   filters: Filters;
   candidates: Candidate[];
-  loosen: { filter: keyof Filters; removed: number } | null;
+  /** When nothing fits: the filter that removed the most, and the filters with it loosened (`to`). */
+  loosen: { filter: keyof Filters; removed: number; to: Filters } | null;
   nominations: (Candidate & { by: { id: number; name: string } | null })[];
   way: "wheel" | "vote" | null;
   running: { candidates: Candidate[]; suggested: boolean } | null;
