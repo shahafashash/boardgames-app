@@ -190,7 +190,17 @@ export const migrations: string[] = [
   UPDATE question SET thread_id = id;
   CREATE INDEX question_by_thread ON question (thread_id, id);
   `,
-  // 12: Sketches: the Sketch drawn for a Question's answer (JSON: kind, brief, status, problem, content, timing).
+  // 12: wrong-answer flags: an answer a Member flagged as wrong (unflagging deletes the row).
+  `
+  CREATE TABLE answer_flag (
+    question_id INTEGER PRIMARY KEY REFERENCES question(id) ON DELETE CASCADE,
+    member_id   INTEGER REFERENCES member(id) ON DELETE SET NULL,
+    member_name TEXT NOT NULL, -- who flagged it, kept if the Member is removed
+    note        TEXT,          -- what is wrong, if they said
+    flagged_at  TEXT NOT NULL
+  );
+  `,
+  // 13: Sketches: the Sketch drawn for a Question's answer (JSON: kind, brief, status, problem, content, timing).
   `
   ALTER TABLE question ADD COLUMN sketch TEXT;
   `,

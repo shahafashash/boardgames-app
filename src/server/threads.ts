@@ -26,6 +26,8 @@ export type ThreadView = {
   startedAt: string;
   /** When its latest Question was asked; the Game's list is ordered by it, latest first. */
   lastAskedAt: string;
+  /** "May be out of date": an answer in it cites a Rule that changed since, and it hasn't been asked again since. */
+  outOfDate: boolean;
   questions: QuestionView[];
 };
 
@@ -53,6 +55,19 @@ export function followUp(member: Member, threadId: number, body: Record<string, 
   const scope = { game: thread.game_id, expansions: expansions ?? lastInPlay(thread) };
   checkScope(scope, { accepted: true });
   return ask(member, thread.id, question, scope);
+}
+
+/**
+ * "Re-ask": ask a Question again, word for word, as a follow-up in its Thread
+ * (e.g. once its answer may be out of date), with the Expansions it was asked
+ * with that are still in the Library. The earlier answer is kept.
+ */
+export function reask(member: Member, questionId: number): number {
+  const earlier = questionView(questionId);
+  const thread = requireThread(earlier.threadId);
+  const scope = { game: thread.game_id, expansions: stillInLibrary(thread, earlier.expansions) };
+  checkScope(scope, { accepted: true });
+  return ask(member, thread.id, earlier.question, scope);
 }
 
 function ask(member: Member, thread: number, question: string, scope: { game: number; expansions: number[] }): number {
@@ -92,6 +107,22 @@ export function threadChanged(thread: number, rt: Runtime = runtime()): void {
   if (view) rt.live.publish("thread", { thread: view });
 }
 
+/**
+ * Rules changed or were removed (a re-import, new errata, a later outline
+ * review): push every Thread with an answer citing one of them, now marked
+ * "may be out of date".
+ */
+export function rulesChanged(ruleIds: number[], rt: Runtime = runtime()): void {
+  if (ruleIds.length === 0 || !isRunning(rt)) return;
+  const threads = rt.storage
+    .prepare(
+      `SELECT DISTINCT q.thread_id AS id FROM question q, json_each(q.answer, '$.cited') c
+       WHERE c.value IN (${ruleIds.map(() => "?").join(", ")}) ORDER BY q.thread_id`,
+    )
+    .all(...ruleIds) as { id: number }[];
+  for (const { id } of threads) threadChanged(id, rt);
+}
+
 export function threadView(id: number): ThreadView {
   const view = findThread(id);
   if (!view) throw new ApiError(404, "No such Thread");
@@ -127,23 +158,34 @@ function toView(row: ThreadRow): ThreadView {
     gameId: row.game_id,
     startedAt: row.started_at,
     lastAskedAt: questions.at(-1)?.askedAt ?? row.started_at,
+    outOfDate: questions.some((q) => q.outOfDate && q.outOfDate.reasked === null),
     questions,
   };
 }
 
-/** The Thread's last answered exchanges before Question `id` (at most `followUpExchanges`), oldest first. */
-function exchangesBefore(thread: number, id: number): Exchange[] {
+/**
+ * The Thread's Questions whose exchanges are carried with Question `id`: its
+ * last answered ones before it (at most `followUpExchanges`), oldest first.
+ */
+export function carriedBefore(thread: number, id: number): QuestionView[] {
   return questionsOfThread(thread)
     .filter((q) => q.id < id && q.status === "answered" && q.answer)
-    .slice(-DEFAULT_ANSWER.followUpExchanges)
-    .map((q) => ({ question: q.question, answer: q.answer! }));
+    .slice(-DEFAULT_ANSWER.followUpExchanges);
+}
+
+function exchangesBefore(thread: number, id: number): Exchange[] {
+  return carriedBefore(thread, id).map((q) => ({ question: q.question, answer: q.answer!, outOfDate: q.outOfDate !== null }));
 }
 
 /** The Expansions in play with the Thread's last Question, still in the Library. */
 function lastInPlay(thread: ThreadRow): number[] {
-  const last = questionsOfThread(thread.id).at(-1);
+  return stillInLibrary(thread, questionsOfThread(thread.id).at(-1)?.expansions ?? []);
+}
+
+/** Those of these Expansions of the Thread's Game that are still in the Library. */
+function stillInLibrary(thread: ThreadRow, expansions: { id: number }[]): number[] {
   const game = checkScope({ game: thread.game_id, expansions: [] }).game;
-  return (last?.expansions ?? []).map((e) => e.id).filter((id) => game.expansions.some((e) => e.id === id));
+  return expansions.map((e) => e.id).filter((id) => game.expansions.some((e) => e.id === id));
 }
 
 function requireThread(id: number): ThreadRow {
