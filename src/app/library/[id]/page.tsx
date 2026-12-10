@@ -6,22 +6,37 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { call, type Expansion, type Game, type Removal } from "@/client/api";
+import { useDialog } from "@/client/Dialog";
 import { ExpansionForm, expansionChanges, type ExpansionInput } from "@/client/ExpansionForm";
 import { GameDetails, GameForm, type GameInput } from "@/client/GameForm";
 import { ThreadList } from "@/client/ThreadList";
 
-function confirmation({ game, goesWith }: Removal): string {
-  const lines = [`Remove ${game.name} from the Library?`];
-  const list = (label: string, names: string[]) => {
-    if (names.length > 0) lines.push(`${label}: ${names.join(", ")}`);
-  };
-  list("Its Expansions", goesWith.expansions.map((e) => e.name));
-  list("Its Rulebooks", goesWith.rulebooks.map((r) => r.name));
-  list("Its Threads", goesWith.threads.map((t) => t.question));
-  if (lines.length > 1) lines.splice(1, 0, "These go with it:");
-  return lines.join("\n");
+/** Everything that goes with the Game, listed in full for the confirmation. */
+function goingWith({ goesWith }: Removal): ReactNode {
+  const lists: [string, string[]][] = [
+    ["Its Expansions", goesWith.expansions.map((e) => e.name)],
+    ["Its Rulebooks", goesWith.rulebooks.map((r) => r.name)],
+    ["Its Threads", goesWith.threads.map((t) => t.question)],
+  ];
+  const shown = lists.filter(([, names]) => names.length > 0);
+  if (shown.length === 0) return null;
+  return (
+    <>
+      <p>These go with it:</p>
+      {shown.map(([label, names]) => (
+        <div key={label}>
+          <strong>{label}</strong>
+          <ul>
+            {names.map((name, i) => (
+              <li key={i}>{name}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
 }
 
 export default function GamePage() {
@@ -30,6 +45,7 @@ export default function GamePage() {
   const [game, setGame] = useState<Game | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ask = useDialog();
 
   useEffect(() => {
     call<{ game: Game }>("GET", `/api/games/${id}`)
@@ -63,7 +79,7 @@ export default function GamePage() {
   };
 
   const removeExpansion = async (expansion: Expansion) => {
-    if (!window.confirm(`Remove ${expansion.name} from ${game?.name}?`)) return;
+    if (!(await ask({ title: `Remove ${expansion.name} from ${game?.name}?`, confirm: "Remove" }))) return;
     setError(null);
     try {
       await call("DELETE", `/api/expansions/${expansion.id}`);
@@ -77,7 +93,8 @@ export default function GamePage() {
     setError(null);
     try {
       const removal = await call<Removal>("GET", `/api/games/${id}/removal`);
-      if (!window.confirm(confirmation(removal))) return;
+      const confirmed = await ask({ title: `Remove ${removal.game.name} from the Library?`, message: goingWith(removal), confirm: "Remove" });
+      if (!confirmed) return;
       await call("DELETE", `/api/games/${id}`);
       router.push("/library");
     } catch (e) {
@@ -106,11 +123,18 @@ export default function GamePage() {
           ) : (
             <>
               <GameDetails game={game} />
-              <p>
-                <Link href={`/library/${game.id}/rulebook`}>Rulebook</Link> ·{" "}
-                <Link href={`/library/${game.id}/search`}>Search the Rules</Link> ·{" "}
-                <Link href={`/library/${game.id}/ask`}>Ask a Question</Link>
-              </p>
+              {game.rulesFeatures ? (
+                <p>
+                  <Link href={`/library/${game.id}/rulebook`}>Rulebook</Link> ·{" "}
+                  <Link href={`/library/${game.id}/search`}>Search the Rules</Link> ·{" "}
+                  <Link href={`/library/${game.id}/ask`}>Ask a Question</Link>
+                </p>
+              ) : (
+                <p>
+                  Searching the Rules and asking Questions need the Rulebook, attached and its outline accepted.{" "}
+                  <Link href={`/library/${game.id}/rulebook`}>Attach or review the Rulebook</Link>
+                </p>
+              )}
               <p>
                 <button onClick={() => setEditing(true)}>Edit</button> <button onClick={remove}>Remove</button>
               </p>

@@ -186,6 +186,25 @@ describe("an Expansion's Rulebook", () => {
     expect((await imported()).rules.map((r: any) => r.label)).toEqual(["Setup"]);
   });
 
+  it("a Game's Expansions say which have their rules features on, to offer only those as in play", async () => {
+    const downfall = await addExpansion();
+    const promos = (await dana.post(`/api/games/${gameId}/expansions`, { name: "Promo Cards" })).body.expansion.id as number;
+    await dana.upload(`/api/expansions/${downfall}/rulebook`, "documents", [
+      rulebookPdf("Downfall Rules", [[heading("Bosses"), text("Play the bosses in reverse.")]]),
+    ]);
+    await imported(dana, downfall, "expansions");
+    await dana.post(`/api/expansions/${downfall}/rulebook/accept`);
+
+    const game = (await app.phone().get(`/api/games/${gameId}`)).body.game;
+
+    expect(game.rulesFeatures).toBe(false);
+    expect(game.expansions.map((e: any) => [e.id, e.rulesFeatures])).toEqual([
+      [downfall, true],
+      [promos, false],
+    ]);
+    expect((await app.phone().get(`/api/expansions/${downfall}`)).body.expansion.rulesFeatures).toBe(true);
+  });
+
   it("removing a Game lists and removes its Expansions' Rulebooks too", async () => {
     const expansionId = await addExpansion();
     await dana.upload(`/api/expansions/${expansionId}/rulebook`, "documents", [
@@ -249,6 +268,19 @@ describe("reviewing the outline", () => {
     const rules = await app.phone().get(`/api/games/${gameId}/rules`);
     expect(rules.status).toBe(200);
     expect(rules.body.rules.map((r: any) => r.label)).toEqual(["Setup", "Combat", "Rewards"]);
+  });
+
+  it("a Game says whether its rules features are on: off with no Rulebook or in review, on once accepted", async () => {
+    const game = async () => (await app.phone().get(`/api/games/${gameId}`)).body.game;
+    expect((await game()).rulesFeatures).toBe(false);
+
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [rulebookPdf("Spire Rules", book)]);
+    await imported();
+    expect((await game()).rulesFeatures).toBe(false);
+
+    await dana.post(`/api/games/${gameId}/rulebook/accept`);
+    expect((await game()).rulesFeatures).toBe(true);
+    expect((await app.phone().get("/api/games")).body.games[0].rulesFeatures).toBe(true);
   });
 
   it("a Member fixes a Rule's heading path", async () => {

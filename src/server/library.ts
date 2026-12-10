@@ -36,11 +36,18 @@ export type GameDetails = {
  */
 export type GameDisplay = Display;
 
+/**
+ * Whether Rule search and Questions are on: the Game's or Expansion's Rulebook
+ * outline has been accepted (and stays so through later re-imports). Phones
+ * offer the rules features, and an Expansion as "in play", only when it is on.
+ */
+type RulesFeatures = { rulesFeatures: boolean };
+
 /** An Expansion under a base Game: only what it changes (`null` = no change), plus the Modes it adds. */
-export type Expansion = Changes & { id: number; gameId: number; display: Display };
+export type Expansion = Changes & { id: number; gameId: number; display: Display } & RulesFeatures;
 
 /** A Game in the Library, as phones see it, with its Expansions. */
-export type Game = GameDetails & { id: number; display: GameDisplay; expansions: Expansion[] };
+export type Game = GameDetails & { id: number; display: GameDisplay; expansions: Expansion[] } & RulesFeatures;
 
 type ExpansionRow = {
   id: number;
@@ -52,10 +59,12 @@ type ExpansionRow = {
   play_time: number | null;
   complexity: number | null;
   modes: string | null;
+  rules_features: number;
 };
 
 const SELECT_EXPANSIONS = `
-  SELECT e.*, (SELECT group_concat(mode) FROM expansion_mode WHERE expansion_id = e.id) AS modes
+  SELECT e.*, (SELECT group_concat(mode) FROM expansion_mode WHERE expansion_id = e.id) AS modes,
+    EXISTS (SELECT 1 FROM rulebook WHERE expansion_id = e.id AND accepted = 1) AS rules_features
   FROM expansion e`;
 
 const modesOf = (stored: string | null) => MODES.filter((m) => (stored ?? "").split(",").includes(m));
@@ -70,7 +79,7 @@ function toExpansion(row: ExpansionRow): Expansion {
     complexity: row.complexity,
     modes: modesOf(row.modes),
   };
-  return { id: row.id, gameId: row.game_id, ...changes, display: displayChanges(changes) };
+  return { id: row.id, gameId: row.game_id, ...changes, display: displayChanges(changes), rulesFeatures: row.rules_features === 1 };
 }
 
 function expansionsOf(gameId: number): Expansion[] {
@@ -89,10 +98,12 @@ type GameRow = {
   play_time: number | null;
   complexity: number | null;
   modes: string | null;
+  rules_features: number;
 };
 
 const SELECT_GAMES = `
-  SELECT g.*, (SELECT group_concat(mode) FROM game_mode WHERE game_id = g.id) AS modes
+  SELECT g.*, (SELECT group_concat(mode) FROM game_mode WHERE game_id = g.id) AS modes,
+    EXISTS (SELECT 1 FROM rulebook WHERE game_id = g.id AND accepted = 1) AS rules_features
   FROM game g`;
 
 function toGame(row: GameRow): Game {
@@ -107,7 +118,7 @@ function toGame(row: GameRow): Game {
     modes,
   };
   const expansions = expansionsOf(row.id);
-  return { id: row.id, ...details, display: displayWithNotes(details, expansions), expansions };
+  return { id: row.id, ...details, display: displayWithNotes(details, expansions), expansions, rulesFeatures: row.rules_features === 1 };
 }
 
 export function listGames(): Game[] {
@@ -230,7 +241,7 @@ export function addGame(input: Record<string, unknown>): Game {
  * optional one back to "not set". Any Member may edit any Game.
  */
 export function editGame(id: number, changes: Record<string, unknown>): Game {
-  const { id: _, display: __, expansions: ___, ...current } = requireGame(id);
+  const { id: _, display: __, expansions: ___, rulesFeatures: ____, ...current } = requireGame(id);
   const d = cleanDetails({ ...current, ...changes });
   refuseDuplicate(d.name, id);
   inTransaction(runtime(), () => {
@@ -339,7 +350,7 @@ export function addExpansion(gameId: number, input: Record<string, unknown>): Ex
 
 /** Change an Expansion: only the details given change; `null` clears one back to "no change". */
 export function editExpansion(id: number, changes: Record<string, unknown>): Expansion {
-  const { id: _, gameId, display: __, ...current } = requireExpansion(id);
+  const { id: _, gameId, display: __, rulesFeatures: ___, ...current } = requireExpansion(id);
   const game = requireGame(gameId);
   const c = cleanChanges({ ...current, ...changes }, game);
   refuseDuplicateExpansion(game, c.name, id);
