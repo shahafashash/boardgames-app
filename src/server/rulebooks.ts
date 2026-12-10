@@ -8,6 +8,7 @@ import { correctedRule, errataNotes, isErrataDocument, markErrataSections, type 
 import { linkRules } from "./rulebook/links";
 import { buildOutline, type Paragraph } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
+import { rulesChanged } from "./threads";
 import { warmUp } from "./search/embeddings";
 import { DEFAULT_SEARCH } from "./search/settings";
 
@@ -529,7 +530,8 @@ type Changes = { changed(ruleId: number): void; removed(ruleId: number): void };
  * so what they say changed too).
  */
 function changingRules<T>(rt: Runtime, rulebookId: number, work: (changes: Changes) => T): T {
-  return inTransaction(rt, () => {
+  const recorded: number[] = [];
+  const result = inTransaction(rt, () => {
     const at = rt.now().toISOString();
     const changed = new Set<number>();
     const removed = new Set<number>();
@@ -550,8 +552,12 @@ function changingRules<T>(rt: Runtime, rulebookId: number, work: (changes: Chang
     const record = rt.storage.prepare("INSERT INTO rule_change (rulebook_id, rule_id, change, at) VALUES (?, ?, ?, ?)");
     for (const id of changed) if (!removed.has(id)) record.run(rulebookId, id, "changed", at);
     for (const id of removed) record.run(rulebookId, id, "removed", at);
+    recorded.push(...changed, ...removed);
     return result;
   });
+  // Answers citing these Rules may be out of date now: their Threads are pushed to every phone.
+  rulesChanged(recorded, rt);
+  return result;
 }
 
 /** Errata Rule → the Rule it corrects. */

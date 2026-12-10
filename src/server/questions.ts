@@ -4,6 +4,7 @@ import { eventStream } from "./live";
 import type { Member } from "./members";
 import { inModelQueue, placeInQueue, type QueueItem } from "./model-queue";
 import { isRunning, runtime, type Runtime } from "./runtime";
+import { ruleChangesSince } from "./rulebooks";
 import { checkScope, searchRules, type FoundRule, type SearchScope } from "./search";
 import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
@@ -56,7 +57,25 @@ export type QuestionView = {
   /** The Rules the model was given, best match first (once searched). */
   rules: AnswerRule[] | null;
   answer: Answer | null;
+  /** Set while a Member says the answer is wrong: phones keep showing it, with a warning. */
+  flag: Flag | null;
+  /**
+   * "May be out of date": Rules the answer cites changed or were removed (by a
+   * re-import, new errata or a later outline review) after it was asked. The
+   * answer is kept as it was. Null while nothing it cites has changed.
+   */
+  outOfDate: OutOfDate | null;
 };
+
+export type OutOfDate = {
+  /** The cited Rules that changed, as the answer cited them, with their latest change. */
+  rules: (Pick<AnswerRule, "id" | "label" | "citation"> & { change: "changed" | "removed"; at: string })[];
+  /** The Question asked again later in the Thread, answered from the changed Rules; null until then. */
+  reasked: number | null;
+};
+
+/** A wrong-answer flag; `member.id` is null once that Member has been removed. */
+export type Flag = { member: { id: number | null; name: string }; flaggedAt: string; note: string | null };
 
 type QuestionRow = {
   id: number;
@@ -71,7 +90,15 @@ type QuestionRow = {
   problem: string | null;
   rules: string | null;
   answer: string | null;
+  // from answer_flag
+  flag_member_id: number | null;
+  flag_member_name: string | null;
+  flag_note: string | null;
+  flagged_at: string | null;
 };
+
+const SELECT_QUESTION = `SELECT q.*, f.member_id AS flag_member_id, f.member_name AS flag_member_name, f.note AS flag_note, f.flagged_at
+  FROM question q LEFT JOIN answer_flag f ON f.question_id = q.id`;
 
 /** Stored answer: like CheckedAnswer, with Rule ids for `cited`. */
 type StoredAnswer = Omit<CheckedAnswer, "cited"> & { cited: number[] };
@@ -103,7 +130,7 @@ export function readQuestion(body: Record<string, unknown>): { question: string;
 }
 
 /** An earlier exchange of a Thread, carried to the model with a follow-up. */
-export type Exchange = { question: string; answer: Answer };
+export type Exchange = { question: string; answer: Answer; outOfDate: boolean };
 
 export type Asking = {
   thread: number;
@@ -204,7 +231,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
             // The Thread so far: each earlier exchange as the Member's Question and the app's answer.
             ...exchanges.flatMap((e): ChatMessage[] => [
               { role: "user", content: e.question },
-              { role: "assistant", content: exchangeText(e.answer) },
+              { role: "assistant", content: exchangeText(e.answer, e.outOfDate) },
             ]),
             { role: "user", content: question },
           ],
@@ -248,13 +275,13 @@ export function questionView(id: number): QuestionView {
 }
 
 export function findQuestion(id: number): QuestionView | undefined {
-  const row = runtime().storage.prepare("SELECT * FROM question WHERE id = ?").get(id) as QuestionRow | undefined;
+  const row = runtime().storage.prepare(`${SELECT_QUESTION} WHERE q.id = ?`).get(id) as QuestionRow | undefined;
   return row && toView(row);
 }
 
 /** A Thread's Questions, oldest first. */
 export function questionsOfThread(thread: number): QuestionView[] {
-  const rows = runtime().storage.prepare("SELECT * FROM question WHERE thread_id = ? ORDER BY id").all(thread) as QuestionRow[];
+  const rows = runtime().storage.prepare(`${SELECT_QUESTION} WHERE q.thread_id = ? ORDER BY q.id`).all(thread) as QuestionRow[];
   return rows.map(toView);
 }
 
@@ -262,6 +289,7 @@ function toView(row: QuestionRow): QuestionView {
   const active = activeOf(runtime()).get(row.id);
   const rules = row.rules ? (JSON.parse(row.rules) as AnswerRule[]) : null;
   const stored = row.answer ? (JSON.parse(row.answer) as StoredAnswer) : null;
+  const cited = stored ? stored.cited.flatMap((ruleId) => rules?.find((r) => r.id === ruleId) ?? []) : [];
   // A Question left unfinished by a restart is not being worked on any more.
   const interrupted = !active && row.status !== "answered" && row.status !== "failed";
   return {
@@ -277,10 +305,36 @@ function toView(row: QuestionRow): QuestionView {
     problem: interrupted ? "The app stopped before this Question was answered: ask it again" : row.problem,
     partial: active?.partial ?? null,
     rules,
-    answer: stored && {
-      ...stored,
-      cited: stored.cited.flatMap((ruleId) => rules?.find((r) => r.id === ruleId) ?? []),
-    },
+    answer: stored && { ...stored, cited },
+    flag:
+      row.flagged_at === null
+        ? null
+        : { member: { id: row.flag_member_id, name: row.flag_member_name! }, flaggedAt: row.flagged_at, note: row.flag_note },
+    outOfDate: outOfDate(row, cited),
+  };
+}
+
+/** Which of the Rules an answer cites changed after the Question was asked. */
+function outOfDate(row: QuestionRow, cited: AnswerRule[]): OutOfDate | null {
+  const changes = ruleChangesSince(
+    cited.map((r) => r.id),
+    new Date(row.asked_at),
+  );
+  if (changes.length === 0) return null;
+  const latest = changes.map((c) => c.at).sort().at(-1)!;
+  // Asked again: the same Question, later in the Thread, asked after the latest change and answered.
+  const reasked = runtime()
+    .storage.prepare(
+      `SELECT id FROM question WHERE thread_id = ? AND id > ? AND text = ? COLLATE NOCASE AND asked_at > ? AND status = 'answered'
+       ORDER BY id LIMIT 1`,
+    )
+    .get(row.thread_id, row.id, row.text, latest) as { id: number } | undefined;
+  return {
+    rules: changes.map(({ rule, change, at }) => {
+      const { id, label, citation } = cited.find((r) => r.id === rule)!;
+      return { id, label, citation, change, at };
+    }),
+    reasked: reasked?.id ?? null,
   };
 }
 
