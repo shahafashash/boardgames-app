@@ -58,7 +58,7 @@ const FLOWCHART = {
   phases: [
     { name: "Sail", steps: [{ label: "Move a boat to a berth" }] },
     { name: "Fish", steps: [{ label: "Take one fish token" }] },
-    { name: "Storm", steps: [{ label: "Storm card drawn?", decision: true, if_yes_go_to: "Boats return to port" }, { label: "Boats return to port" }] },
+    { name: "Storm", steps: [{ label: "Storm card drawn?", decision: true, if_yes_go_to: "Boats return to port" }, { label: "Pass the lantern" }, { label: "Boats return to port" }] },
   ],
   repeats: "Sail",
   ends_when: "",
@@ -74,6 +74,7 @@ const FLOWCHART_STORED = {
       name: "Storm",
       steps: [
         { label: "Storm card drawn?", decision: true, ifYesGoTo: "Boats return to port" },
+        { label: "Pass the lantern", decision: false, ifYesGoTo: "" },
         { label: "Boats return to port", decision: false, ifYesGoTo: "" },
       ],
     },
@@ -162,7 +163,7 @@ describe("the answer chooses a Sketch", () => {
     });
     const [call] = sketchCalls();
     expect(call.body.format.required).toEqual(["title", "phases", "repeats"]);
-    expect(call.body.format.properties.phases.items.properties.steps.items.required).toEqual(["label"]);
+    expect(call.body.format.properties.phases.items.properties.steps.items.required).toEqual(["label", "decision", "if_yes_go_to"]); // the model says of every step whether it branches
     const prompt = call.body.messages.map((m: any) => m.content).join("\n");
     expect(prompt).toContain("The three phases of a round, looping back to Sail");
     expect(prompt).toContain("What happens in a round?");
@@ -228,6 +229,60 @@ describe("a Member asks for a Sketch", () => {
     const prompt = sketchCalls()[0].body.messages.at(-1).content;
     expect(prompt).toContain("Earlier Question: What happens in a round?");
     expect(prompt).toContain("Question: Can you draw that?");
+  });
+
+  it('"Can you draw the start of a turn?" asks for a picture, not about drawing cards: the model is told so, and a Sketch is drawn even if it chose none', async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", answer: "Each round is Sail, Fish, then Storm." }]);
+
+    const question = await ask(dana, "Can you draw the start of a turn?");
+
+    expect(question).toMatchObject({
+      status: "answered",
+      answer: { answer: "Each round is Sail, Fish, then Storm." },
+      sketch: { kind: "flowchart", brief: "Can you draw the start of a turn?", status: "drawn", content: FLOWCHART_STORED },
+    });
+    const told = chats()[0].body.messages.at(-1).content;
+    expect(told).toMatch(/^Can you draw the start of a turn\?\n/);
+    expect(told).toMatch(/picture/);
+  });
+
+  it("a picture asked for in other words gets a Sketch, of the kind the model chose when it chose one", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const asks = [
+      "Could you show me how a round goes?",
+      "can you please sketch the storm phase",
+      "Can you diagram the order of play?",
+      "Can you picture a round for me?",
+      "Draw me the turn order",
+    ];
+    for (const text of asks) {
+      scripted([{ cite: "Rounds" }]);
+      expect((await ask(dana, text)).sketch, text).toMatchObject({ kind: "flowchart", status: "drawn" });
+    }
+    scripted([{ cite: "Storms" }], SCENE);
+    expect((await ask(dana, "Can you show me the storm deck and where it goes?")).sketch).toMatchObject({ kind: "scene", status: "drawn" });
+    scripted([{ cite: "Fishing", visual: { kind: "grid", brief: "Berths compared" } }], GRID);
+    expect((await ask(dana, "Can you show the berths?")).sketch).toMatchObject({ kind: "grid", brief: "Berths compared", status: "drawn" });
+  });
+
+  it("a rules question about drawing or showing cards is not a request for a picture", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const asks = [
+      "Can you draw two cards on your turn?",
+      "Can you draw a card from the discard pile?",
+      "Can you draw more than five cards?",
+      "Can you show your hand to other players?",
+      "Can you draw again after the storm?",
+      "How many cards do I draw?",
+    ];
+    for (const text of asks) {
+      scripted([{ cite: "Rounds" }]);
+      const question = await ask(dana, text);
+      expect(question.sketch, text).toBeNull();
+      expect(models.calls.filter((c) => c.path === "/api/chat").at(-1)!.body.messages.at(-1).content, text).toBe(text);
+    }
+    expect(sketchCalls()).toHaveLength(0);
   });
 
   it("a Member can ask for a Sketch of an answer that has none, and every phone sees it drawn", async () => {
@@ -359,13 +414,28 @@ describe("when a Sketch can't be drawn", () => {
     expect((await finishedSketch(question.id)).sketch).toMatchObject({ kind: "flowchart", brief: "A round", status: "drawn", content: FLOWCHART_STORED });
   });
 
-  it("a Sketch cut off by the model's length limit, or with Ollama down, fails with a reason", async () => {
+  it("a Sketch cut off by the model's length limit fails saying the Sketch was cut off, and the answer stays", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], '{"title": "A round", "phases": [');
+    models.doneReason((body: any) => (isSketchCall(body) ? "length" : "stop"));
 
     const cut = await ask(dana, "What happens in a round?");
 
-    expect(cut.sketch).toMatchObject({ status: "failed", problem: expect.stringMatching(/not readable|cut off/) });
+    expect(cut).toMatchObject({ status: "answered", answer: { answer: "Sail, then Fish, then Storm." } });
+    expect(cut.sketch).toMatchObject({ status: "failed", problem: "The Sketch was cut off before it was finished." });
+  });
+
+  it("a Sketch the model wrote unreadably, or with Ollama down, fails with a reason naming the Sketch", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], '{"title": "A round", "phases": [');
+
+    const unreadable = await ask(dana, "What happens in a round?");
+    models.failWith(500);
+    await dana.post(`/api/questions/${unreadable.id}/sketch`, {});
+    const down = await finishedSketch(unreadable.id);
+
+    expect(unreadable.sketch).toMatchObject({ status: "failed", problem: "The model's Sketch was not readable." });
+    expect(down.sketch).toMatchObject({ status: "failed", problem: "Ollama could not draw the Sketch with gemma4:12b: broken." });
   });
 
   it("a Sketch left unfinished by a restart reads as failed", async () => {
@@ -480,6 +550,57 @@ describe("scene and anatomy Sketches", () => {
     });
   }
 
+  it("every kind's schema caps each list and each text, so a model repeating itself stops well inside its length limit", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+    scripted([{ cite: "Setup" }], SCENE);
+    const { id } = await ask(dana, "How does it look?");
+    const fills = { flowchart: FLOWCHART, grid: GRID, scene: SCENE, anatomy: ANATOMY };
+
+    for (const [kind, fill] of Object.entries(fills)) {
+      scripted([{ cite: "Setup" }], fill);
+      await dana.post(`/api/questions/${id}/sketch`, { kind });
+      await finishedSketch(id);
+    }
+
+    const unbounded: string[] = [];
+    const walk = (schema: any, path: string) => {
+      if (schema.type === "array") {
+        if (!(schema.maxItems > 0)) unbounded.push(path);
+        walk(schema.items, `${path}[]`);
+      } else if (schema.type === "object") {
+        for (const [key, value] of Object.entries(schema.properties)) walk(value, `${path}.${key}`);
+      } else if (schema.type === "string" && !schema.enum && !(schema.maxLength > 0)) {
+        unbounded.push(path);
+      }
+    };
+    const calls = sketchCalls();
+    expect(calls).toHaveLength(4);
+    for (const call of calls) walk(call.body.format, call.body.format.required.join("+"));
+    expect(unbounded).toEqual([]);
+  });
+
+  it("a scene in which the model repeats the same object keeps it once (a count draws copies)", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+    const discard = { type: "pile", label: "Discard pile" };
+    scripted([{ cite: "Setup", visual: { kind: "scene", brief: "The piles" } }], {
+      plan: "",
+      title: "Piles",
+      rows: [{ label: "Player", objects: [{ type: "pile", label: "Draw pile" }, discard, discard, { ...discard, label: "discard  pile" }, discard] }],
+    });
+
+    const { sketch } = await ask(dana, "Where do the piles go?");
+
+    expect(sketch.content.rows).toEqual([
+      {
+        label: "Player",
+        objects: [
+          { type: "pile", label: "Draw pile", color: null, count: 1 },
+          { type: "pile", label: "Discard pile", color: null, count: 1 },
+        ],
+      },
+    ]);
+  });
+
   it("a scene's objects are tidied as they are stored: an unknown type is a note, a bad count is one copy, unnamed objects and empty rows are left out", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
     scripted([{ cite: "Setup", visual: { kind: "scene", brief: "The table" } }], {
@@ -547,6 +668,65 @@ describe("scene and anatomy Sketches", () => {
       repeats: "Sail",
       endsWhen: "",
     });
+  });
+
+  it("a flowchart's decisions are stored only where both branches go somewhere else; the others are stored as plain steps", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Storms", visual: { kind: "flowchart", brief: "A storm" } }], {
+      title: "A storm",
+      phases: [
+        {
+          name: "Storm",
+          steps: [
+            { label: "Discard pile becomes draw pile", decision: true, if_yes_go_to: "Boats return to port" },
+            { label: "Storm card drawn?", decision: true, if_yes_go_to: "boats return to PORT" },
+            { label: "Boats stay out?", decision: true, if_yes_go_to: "Pass the lantern" },
+            { label: "Pass the lantern" },
+            { label: "Boats return to port" },
+          ],
+        },
+      ],
+      repeats: "",
+      ends_when: "",
+    });
+
+    const { sketch } = await ask(dana, "What happens in a storm?");
+
+    expect(sketch.content.phases[0].steps).toEqual([
+      { label: "Discard pile becomes draw pile", decision: false, ifYesGoTo: "" }, // no question
+      { label: "Storm card drawn?", decision: true, ifYesGoTo: "Boats return to port" },
+      { label: "Boats stay out?", decision: false, ifYesGoTo: "" }, // yes and no go to the same step
+      { label: "Pass the lantern", decision: false, ifYesGoTo: "" },
+      { label: "Boats return to port", decision: false, ifYesGoTo: "" },
+    ]);
+    expect(layoutSketch("flowchart", sketch.content).warnings).toEqual([]);
+  });
+
+  it("a flowchart decision whose 'yes' names a step the model never listed gets that step as its 'yes' branch, and 'no' skips it", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Storms", visual: { kind: "flowchart", brief: "A storm" } }], {
+      title: "A storm",
+      phases: [
+        { name: "Storm", steps: [{ label: "Draw the storm card", decision: false, if_yes_go_to: "" }, { label: "Boat at sea?", decision: true, if_yes_go_to: "Return it to port" }] },
+        { name: "Next", steps: [{ label: "Pass the lantern", decision: false, if_yes_go_to: "" }] },
+      ],
+      repeats: "",
+      ends_when: "",
+    });
+
+    const { sketch } = await ask(dana, "What happens in a storm?");
+
+    expect(sketch.content.phases).toEqual([
+      {
+        name: "Storm",
+        steps: [
+          { label: "Draw the storm card", decision: false, ifYesGoTo: "" },
+          { label: "Boat at sea?", decision: true, ifYesGoTo: "Return it to port", ifNoGoTo: "Pass the lantern" },
+          { label: "Return it to port", decision: false, ifYesGoTo: "" },
+        ],
+      },
+      { name: "Next", steps: [{ label: "Pass the lantern", decision: false, ifYesGoTo: "" }] },
+    ]);
   });
 
   it("a scene keeps a side column on the left when asked, and leaves out arrows missing an end", async () => {

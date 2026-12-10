@@ -73,6 +73,59 @@ export function sketchKindOf(answer: { answerable: boolean; cited: unknown[]; vi
   return canHaveSketch(answer) && isSketchKind(answer.visual.kind) ? answer.visual.kind : null;
 }
 
+// "Can you sketch …?": these verbs always ask for a picture.
+const PICTURE_VERBS = /^(sketch|diagram|picture|illustrate|chart|visuali[sz]e|map out)$/i;
+// "Can you draw/show …?" asks for a picture only when what follows is a thing to
+// picture ("the start of a turn", "me how …", "that"), not when a player draws
+// or shows something ("two cards", "again", "your hand", "during …").
+const THING_TO_PICTURE = /^(the|a|an|that|this|these|those|it|me|us|how|what|where|which|out)$/i;
+const GAME_THINGS = /\b(cards?|hand|decks?|piles?|tiles?|tokens?|again|more|extra|another|until)\b/i;
+const REQUEST = /(?:\b(?:can|could|would|will)\s+you\s+(?:please\s+)?|^\s*please\s+|^\s*(?=\w+\s+(?:me|us)\b))(map out|\w+)\b\s*(.*)$/i;
+
+/**
+ * The verb with which a Question asks the app for a picture ("Can you draw the
+ * start of a turn?" → "draw"), or null. In a card game "draw" usually means
+ * drawing cards, so "Can you draw two cards?" is a rules Question, not a request.
+ */
+export function pictureAsked(question: string): string | null {
+  const match = REQUEST.exec(question);
+  if (!match) return null;
+  const [, verb, rest] = match;
+  if (PICTURE_VERBS.test(verb)) return verb.toLowerCase();
+  if (!/^(draw|show)$/i.test(verb)) return null;
+  const words = rest.split(/[^\w']+/).filter(Boolean);
+  if (!words[0] || !THING_TO_PICTURE.test(words[0])) return null;
+  if (/^(me|us)$/i.test(words[0])) return verb.toLowerCase(); // "show me …" is always for the asker to see
+  return GAME_THINGS.test(words.slice(0, 4).join(" ")) ? null : verb.toLowerCase();
+}
+
+/** What the answer model is told after a Question asking for a picture, so it doesn't read "draw" as drawing cards. */
+export function pictureNote(verb: string): string {
+  return `(Here "${verb}" means a picture: answer from the Rules as usual, and set "visual" to the kind of picture that shows it, not "none".)`;
+}
+
+/**
+ * The Sketch to draw under an answer: the one its `visual` chose, else, when
+ * the Question asked for a picture, the kind its words suggest (a process by
+ * default) with the Question as the brief. Null when there is none to draw.
+ */
+export function sketchFor(
+  answer: { answerable: boolean; cited: unknown[]; visual: { kind: string; brief: string } },
+  question: string,
+): { kind: SketchKindName; brief: string } | null {
+  const chosen = sketchKindOf(answer);
+  if (chosen) return { kind: chosen, brief: answer.visual.brief || question };
+  if (!canHaveSketch(answer) || !pictureAsked(question)) return null;
+  const kind: SketchKindName = /\b(compar\w*|differen\w*|versus|vs)\b/i.test(question)
+    ? "grid"
+    : /\b(set ?up|layout|lay(?:s|ing)? out|laid out|where|placed?)\b/i.test(question)
+      ? "scene"
+      : /\b(parts|anatomy|icons?|symbols?)\b/i.test(question)
+        ? "anatomy"
+        : "flowchart";
+  return { kind, brief: question };
+}
+
 /**
  * Queue the Sketch for Question `id` (its answer is stored, or will be by the
  * time the model is free). Stored as waiting at once; `notify` is called as it
@@ -104,7 +157,7 @@ export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief
   })
     .catch((error) => {
       if (!isRunning(rt) || !rowExists(rt, id)) return;
-      const problem = error instanceof ApiError ? error.message : `Something went wrong: ${(error as Error).message}`;
+      const problem = sentence(error instanceof ApiError ? error.message : `Something went wrong drawing the Sketch: ${(error as Error).message}`);
       store(rt, id, { ...base, status: "failed", problem } as StoredSketch);
     })
     .finally(() => {
@@ -145,7 +198,7 @@ export function sketchView(rt: Runtime, id: number, stored: string | null): Sket
   const { timing: _, ...sketch } = JSON.parse(stored) as StoredSketch;
   const unfinished = sketch.status === "waiting" || sketch.status === "drawing";
   if (unfinished && !workingOn(rt).has(id)) {
-    return { ...sketch, status: "failed", problem: "The app stopped before the Sketch was drawn: ask for it again" };
+    return { ...sketch, status: "failed", problem: "The app stopped before the Sketch was drawn: ask for it again." };
   }
   return sketch;
 }
@@ -156,7 +209,7 @@ async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: 
   const expansions = JSON.parse(row.expansions) as { id: number; name: string }[];
   // Only the cited Rules: the Sketch shows what they say, nothing more.
   const rules = currentRules(row.game_id, expansions, answer.cited ?? []);
-  if (rules.length === 0) throw new ApiError(409, "The Rules this answer cites are gone: nothing to draw from");
+  if (rules.length === 0) throw new ApiError(409, "The Rules this answer cites are gone: the Sketch has nothing to draw from");
   const playing = gameName(requireGame(row.game_id).name, expansions.map((e) => e.name));
   const earlier = rt.storage
     .prepare("SELECT text FROM question WHERE thread_id = ? AND id < ? AND status = 'answered' ORDER BY id DESC LIMIT 1")
@@ -178,7 +231,7 @@ ${rules.map((r) => `${r.label}${r.expansion ? ` (${r.expansion} expansion)` : ""
   ]
     .filter(Boolean)
     .join("\n");
-  const raw = await chat(rt.ollama, DEFAULT_SKETCH, [{ role: "system", content: system }, { role: "user", content: user }], schema, () => {});
+  const raw = await chat(rt.ollama, DEFAULT_SKETCH, [{ role: "system", content: system }, { role: "user", content: user }], schema, () => {}, "Sketch");
   const content = read(raw);
   if (!content) throw new ApiError(502, "The model's Sketch had nothing to draw");
   return content;
@@ -211,6 +264,11 @@ function questionRow(rt: Runtime, id: number): QuestionRow {
 
 function rowExists(rt: Runtime, id: number): boolean {
   return rt.storage.prepare("SELECT 1 FROM question WHERE id = ?").get(id) !== undefined;
+}
+
+/** A reason is shown on its own, before "Try again": it ends with a full stop. */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function store(rt: Runtime, id: number, sketch: StoredSketch) {

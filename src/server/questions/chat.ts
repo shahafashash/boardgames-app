@@ -17,14 +17,21 @@ export type ChatProgress = {
   strings: Record<string, string>;
 };
 
-/** Streams one schema-forced answer and returns the parsed JSON. Fails with 503 when Ollama can't answer. */
+/**
+ * Streams one schema-forced answer and returns the parsed JSON. Fails with 503
+ * when Ollama can't answer, 502 when the JSON is cut off or unreadable; the
+ * reasons name `what` the model was writing (an answer or a Sketch).
+ */
 export async function chat(
   ollama: string,
   settings: ModelSettings,
   messages: ChatMessage[],
   format: object,
   onProgress: (progress: ChatProgress) => void,
+  what: "answer" | "Sketch" = "answer",
 ): Promise<unknown> {
+  const needs = what === "answer" ? "Questions need" : "Sketches need";
+  const doing = what === "answer" ? "answer" : "draw the Sketch";
   let response: Response;
   try {
     response = await fetch(new URL("/api/chat", ollama), {
@@ -41,11 +48,11 @@ export async function chat(
       }),
     });
   } catch {
-    throw new ApiError(503, `Questions need Ollama: it isn't running at ${ollama}`);
+    throw new ApiError(503, `${needs} Ollama: it isn't running at ${ollama}`);
   }
   if (!response.ok || !response.body) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(503, `Ollama could not answer with ${settings.model}: ${body.error ?? `status ${response.status}`}`);
+    throw new ApiError(503, `Ollama could not ${doing} with ${settings.model}: ${body.error ?? `status ${response.status}`}`);
   }
 
   let content = "";
@@ -56,7 +63,7 @@ export async function chat(
   const read = (line: string) => {
     if (!line.trim()) return;
     const event = JSON.parse(line) as { message?: { content?: string }; done?: boolean; done_reason?: string; error?: string };
-    if (event.error) throw new ApiError(503, `Ollama could not answer with ${settings.model}: ${event.error}`);
+    if (event.error) throw new ApiError(503, `Ollama could not ${doing} with ${settings.model}: ${event.error}`);
     content += event.message?.content ?? "";
     if (event.done) doneReason = event.done_reason ?? "stop";
   };
@@ -74,11 +81,11 @@ export async function chat(
   }
   read(pending + decoder.decode());
 
-  if (doneReason === "length") throw new ApiError(502, "The answer was cut off before it was finished");
+  if (doneReason === "length") throw new ApiError(502, `The ${what} was cut off before it was finished`);
   try {
     return JSON.parse(content);
   } catch {
-    throw new ApiError(502, "The model's answer was not readable");
+    throw new ApiError(502, `The model's ${what} was not readable`);
   }
 }
 

@@ -10,7 +10,7 @@ import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
 import { answerSchema, exchangeText, gameName, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
 import { DEFAULT_ANSWER } from "./questions/settings";
-import { sketchKindOf, sketchView, startSketch, type SketchView } from "./sketches";
+import { pictureAsked, pictureNote, sketchFor, sketchView, startSketch, type SketchView } from "./sketches";
 
 /**
  * Questions: a Member asks about a Game and the Expansions in play, opening a
@@ -230,6 +230,8 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
     expansion: r.from.expansionId !== null ? r.from.name : null,
   }));
   let firstWords: number | null = null;
+  // "Can you draw the start of a turn?" asks for a picture, not about drawing cards.
+  const picture = pictureAsked(question);
   const raw =
     prompt.length === 0
       ? {} // Nothing to answer from: a decline, without asking the model.
@@ -243,7 +245,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
               { role: "user", content: e.question },
               { role: "assistant", content: exchangeText(e.answer, e.outOfDate) },
             ]),
-            { role: "user", content: question },
+            { role: "user", content: picture ? `${question}\n${pictureNote(picture)}` : question },
           ],
           answerSchema(prompt.length),
           ({ strings }) => {
@@ -267,9 +269,9 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
   const active = activeOf(rt).get(id);
   if (active) active.partial = null;
   // The Sketch waits its turn after the answer; it is stored as waiting before the answer shows.
-  const kind = sketchKindOf(checked);
-  if (kind && active) {
-    active.sketch = startSketch(rt, id, kind, checked.visual.brief || question, () => {
+  const sketch = sketchFor(checked, question);
+  if (sketch && active) {
+    active.sketch = startSketch(rt, id, sketch.kind, sketch.brief, () => {
       changed(rt, id);
       asking.onChange();
     });

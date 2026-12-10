@@ -4,12 +4,32 @@
 // every box a geo shape, every text a text shape, every arrow an arrow bound
 // to its two boxes. The layout is the app's; tldraw only renders it. Loaded
 // in the browser only (see Sketch.tsx), as tldraw needs the DOM.
+//
+// The drawing is fitted to the width of the screen, not to its height, so its
+// text stays readable on a phone: inline, the canvas then grows as tall as
+// the drawing needs (up to `maxHeight`, past which the whole of it is fitted
+// in); expanded, a tall drawing starts at its top and is panned down.
 
 import { createShapeId, Tldraw, toRichText, type Editor, type TLShapeId } from "tldraw";
 import "tldraw/tldraw.css";
 import type { Drawing } from "@/sketch/drawing";
 
-export default function SketchCanvas({ drawing, interactive }: { drawing: Drawing; interactive: boolean }) {
+const MARGIN = 8; // screen pixels around the drawing
+const MAX_ZOOM = 1.5; // a small drawing isn't blown up past this
+
+export default function SketchCanvas({
+  drawing,
+  interactive,
+  maxHeight,
+  onHeight,
+}: {
+  drawing: Drawing;
+  interactive: boolean;
+  /** Inline: the most screen height the drawing may take; taller, the whole of it is fitted in. */
+  maxHeight?: number;
+  /** Told the screen height the drawing takes once fitted (to size an inline canvas). */
+  onHeight?: (height: number) => void;
+}) {
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: interactive ? "auto" : "none" }}>
       <Tldraw
@@ -17,11 +37,24 @@ export default function SketchCanvas({ drawing, interactive }: { drawing: Drawin
         onMount={(editor) => {
           draw(editor, drawing);
           editor.updateInstanceState({ isReadonly: true });
-          editor.zoomToFit({ animation: { duration: 0 } });
+          const height = fitWidth(editor, maxHeight);
+          if (height !== null) onHeight?.(height);
         }}
       />
     </div>
   );
+}
+
+/** Zoom so the drawing fills the screen's width, its top at the top; returns the screen height it then takes. */
+function fitWidth(editor: Editor, maxHeight?: number): number | null {
+  const bounds = editor.getCurrentPageBounds();
+  if (!bounds || bounds.w === 0) return null;
+  const view = editor.getViewportScreenBounds();
+  let zoom = Math.min(MAX_ZOOM, (view.w - 2 * MARGIN) / bounds.w);
+  if (maxHeight !== undefined && bounds.h * zoom + 2 * MARGIN > maxHeight) zoom = (maxHeight - 2 * MARGIN) / bounds.h;
+  // Screen = (page + camera) × zoom: the drawing centred across, MARGIN from the top.
+  editor.setCamera({ x: (view.w - bounds.w * zoom) / 2 / zoom - bounds.x, y: MARGIN / zoom - bounds.y, z: zoom }, { immediate: true });
+  return Math.ceil(bounds.h * zoom + 2 * MARGIN);
 }
 
 function draw(editor: Editor, drawing: Drawing) {
@@ -66,7 +99,11 @@ function draw(editor: Editor, drawing: Drawing) {
       const fromId = ids.get(a.from);
       const toId = ids.get(a.to);
       if (!from || !to || !fromId || !toId) continue;
-      const start = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
+      // Between the boxes' centres, or between the middles of one side of each (to curve round a column).
+      const anchor = { x: a.side === "right" ? 1 : a.side === "left" ? 0 : 0.5, y: 0.5 };
+      const at = (b: typeof from) => ({ x: b.x + b.w * anchor.x, y: b.y + b.h * anchor.y });
+      const start = at(from);
+      const end = at(to);
       const id = createShapeId();
       editor.createShape({
         id,
@@ -75,7 +112,7 @@ function draw(editor: Editor, drawing: Drawing) {
         y: start.y,
         props: {
           start: { x: 0, y: 0 },
-          end: { x: to.x + to.w / 2 - start.x, y: to.y + to.h / 2 - start.y },
+          end: { x: end.x - start.x, y: end.y - start.y },
           richText: toRichText(a.label),
           bend: a.bend,
           color: a.color,
@@ -84,10 +121,10 @@ function draw(editor: Editor, drawing: Drawing) {
           font: "draw",
         },
       });
-      const anchor = { normalizedAnchor: { x: 0.5, y: 0.5 }, isPrecise: false, isExact: false };
+      const binding = { normalizedAnchor: anchor, isPrecise: a.side !== undefined, isExact: false };
       editor.createBindings([
-        { fromId: id, toId: fromId, type: "arrow", props: { terminal: "start", ...anchor } },
-        { fromId: id, toId: toId, type: "arrow", props: { terminal: "end", ...anchor } },
+        { fromId: id, toId: fromId, type: "arrow", props: { terminal: "start", ...binding } },
+        { fromId: id, toId: toId, type: "arrow", props: { terminal: "end", ...binding } },
       ]);
     }
   });

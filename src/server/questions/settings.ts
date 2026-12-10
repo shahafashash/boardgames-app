@@ -29,11 +29,15 @@ export const DEFAULT_ANSWER: AnswerSettings = {
   followUpExchanges: 3,
 };
 
-/** The Sketch's second call (#34): the same model; a fill is longer than an answer's JSON. */
+/**
+ * The Sketch's second call (#34): the same model; a fill is longer than an
+ * answer's JSON. Each kind's schema caps its lists and texts, so a fill can't
+ * run on; even the largest the caps allow (about 1,100 tokens) fits in this.
+ */
 export const DEFAULT_SKETCH: ModelSettings = {
   model: DEFAULT_ANSWER.model,
   temperature: 0.2,
   numCtx: 8192,
-  numPredict: 1000,
+  numPredict: 1600,
   keepAlive: DEFAULT_ANSWER.keepAlive,
 };

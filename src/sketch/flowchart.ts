@@ -4,9 +4,15 @@
  * phase the process returns to ("next round"), and what ends it.
  */
 
-import { emptyDrawing, heightFor, textHeight, type Arrow, type Box, type Color, type Drawing } from "./drawing";
+import { emptyDrawing, heightFor, textHeight, titleHeight, type Arrow, type Box, type Color, type Drawing } from "./drawing";
 
-export type FlowchartStep = { label: string; decision: boolean; ifYesGoTo: string };
+export type FlowchartStep = {
+  label: string;
+  decision: boolean;
+  ifYesGoTo: string;
+  /** Where a decision goes on "no" when that isn't the next step (set by the app, see `readFlowchart`). */
+  ifNoGoTo?: string;
+};
 export type FlowchartSketch = {
   title: string;
   phases: { name: string; steps: FlowchartStep[] }[];
@@ -21,45 +27,60 @@ export const flowchartSchema = {
   type: "object",
   required: ["title", "phases", "repeats"],
   properties: {
-    title: { type: "string" },
+    title: { type: "string", maxLength: 80 },
     phases: {
       type: "array",
+      maxItems: 6,
       items: {
         type: "object",
         required: ["name", "steps"],
         properties: {
-          name: { type: "string" },
+          name: { type: "string", maxLength: 60 },
           steps: {
             type: "array",
+            maxItems: 6,
             items: {
               type: "object",
-              required: ["label"],
+              // Every step says whether it branches: left optional, the model skipped "decision" and drew questions as plain steps.
+              required: ["label", "decision", "if_yes_go_to"],
               properties: {
-                label: { type: "string" },
-                decision: { type: "boolean", description: "true if this step is a yes/no question" },
-                if_yes_go_to: { type: "string", description: "for a decision: label of the step to go to on yes (else continue)" },
+                label: { type: "string", maxLength: 80 },
+                decision: { type: "boolean", description: 'true if this step is a yes/no question (its label ends with "?")' },
+                if_yes_go_to: {
+                  type: "string",
+                  maxLength: 80,
+                  description: 'for a decision: the exact label of another step (not the next one) to go to on yes; on no it goes on to the next step. "" for other steps',
+                },
               },
             },
           },
         },
       },
     },
-    repeats: { type: "string", description: 'name of the phase the process returns to after the last step, or "" if it does not repeat' },
-    ends_when: { type: "string", description: 'short condition that ends the whole process, or ""' },
+    repeats: { type: "string", maxLength: 60, description: 'name of the phase the process returns to after the last step, or "" if it does not repeat' },
+    ends_when: { type: "string", maxLength: 100, description: 'short condition that ends the whole process, or ""' },
   },
 };
 
 /** What the model is told about drawing a flowchart. */
-export const flowchartGuide = `Draw a flowchart as phases in order, each with its steps in order (1-5 steps each, labels under 6 words, the Rules' own wording).
+export const flowchartGuide = `Draw a flowchart as phases in order, each with its steps in order (1-5 steps each, labels under 6 words, the Rules' own wording). Cover every phase the brief asks for.
 Each step says what is done, taken from the Rules (e.g. "Draw one card"); never a placeholder like "Perform actions" or "At start of Birdsong". Don't repeat the phase name as a step.
-Use "decision" only for a real yes/no question in the Rules.
+Use "decision" only for a real yes/no question in the Rules, and word its label as that question, ending with "?" (e.g. "Draw pile empty?").
+On "no" a decision goes on to the next step. "if_yes_go_to" is the exact label of the step to go to on "yes": another step, never the next one (e.g. a step further on, or one to do again).
 "repeats": the phase the process starts again from, e.g. the first phase when turns or rounds follow one another; "" only if it happens once. "ends_when": what ends it, if the Rules say, else "".`;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
-/** The model's fill, tidied (blank steps and empty phases dropped); null when there is nothing to draw. */
+/**
+ * The model's fill, tidied: blank steps and empty phases dropped. A decision
+ * whose "yes" names a step the model never listed (Gemma often does: "Draw
+ * pile empty?" → "Shuffle discard pile") gets that step right after it as its
+ * "yes" branch, and "no" skips it to the step that came next. A decision that
+ * still can't branch (see `branches`) is kept as a plain step. Null when there
+ * is nothing to draw.
+ */
 export function readFlowchart(raw: unknown): FlowchartSketch | null {
   const a = obj(raw);
   const phases = list(a.phases)
@@ -75,144 +96,187 @@ export function readFlowchart(raw: unknown): FlowchartSketch | null {
     }))
     .filter((p) => p.steps.length > 0);
   if (phases.length === 0) return null;
-  return { title: str(a.title), phases, repeats: str(a.repeats), endsWhen: str(a.ends_when) };
+  const sketch: FlowchartSketch = { title: str(a.title), phases, repeats: str(a.repeats), endsWhen: str(a.ends_when) };
+
+  for (const phase of phases) {
+    for (let j = 0; j < phase.steps.length; j++) {
+      const step = phase.steps[j];
+      const steps = flat(sketch);
+      const i = steps.findIndex((s) => s.step === step);
+      const listed = steps.some((s) => same(s.step.label, step.ifYesGoTo));
+      if (!step.decision || !step.label.endsWith("?") || !step.ifYesGoTo || listed || i === steps.length - 1) continue;
+      step.ifNoGoTo = steps[i + 1].step.label;
+      phase.steps.splice(j + 1, 0, { label: step.ifYesGoTo, decision: false, ifYesGoTo: "" });
+    }
+  }
+
+  const { branch } = branches(sketch);
+  flat(sketch).forEach(({ step }, i) => {
+    const to = branch.get(i);
+    if (!step.decision) return;
+    if (!to) {
+      Object.assign(step, { decision: false, ifYesGoTo: "" });
+      delete step.ifNoGoTo;
+    } else {
+      step.ifYesGoTo = flat(sketch)[to.yes].step.label;
+      if (step.ifNoGoTo !== undefined && typeof to.no === "number") step.ifNoGoTo = flat(sketch)[to.no].step.label;
+    }
+  });
+  return sketch;
+}
+
+/** Every step in order, with its phase. */
+const flat = (sketch: FlowchartSketch) => sketch.phases.flatMap((p, phase) => p.steps.map((step) => ({ step, phase })));
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Where the process goes from its steps (indexes into the steps in order):
+ * the step the last one loops back to ("next round"), and where each decision
+ * goes on "yes" and on "no". "No" goes on to the next step (or the one its
+ * `ifNoGoTo` names), or, from the last step, round the loop or to the end. A
+ * decision that isn't a yes/no question, or whose "yes" goes nowhere, back to
+ * itself or where "no" goes, or whose "no" goes nowhere, can't branch: it has
+ * no branches, and a warning says why.
+ */
+function branches(sketch: FlowchartSketch) {
+  const steps = flat(sketch);
+  const warnings: string[] = [];
+  const last = steps.length - 1;
+  let loopTo: number | null = null;
+  if (sketch.repeats) {
+    let phase = sketch.phases.findIndex((p) => same(p.name, sketch.repeats));
+    if (phase < 0) {
+      warnings.push(`It repeats "${sketch.repeats}", which is not a phase: looped to the first phase`);
+      phase = 0;
+    }
+    const first = steps.findIndex((s) => s.phase === phase);
+    if (first !== last) loopTo = first;
+  }
+  const branch = new Map<number, { yes: number; no: number | "end" }>();
+  const find = (label: string) => steps.findIndex((s) => same(s.step.label, label));
+  steps.forEach(({ step }, i) => {
+    if (!step.decision) return;
+    const to = step.ifYesGoTo ? find(step.ifYesGoTo) : -1;
+    const no = step.ifNoGoTo ? find(step.ifNoGoTo) : i < last ? i + 1 : (loopTo ?? (sketch.endsWhen ? "end" : null));
+    const problem = !step.label.endsWith("?")
+      ? "is no yes/no question"
+      : !step.ifYesGoTo
+        ? "goes nowhere on yes"
+        : to < 0
+          ? `goes to "${step.ifYesGoTo}" on yes, which is not a step`
+          : to === i
+            ? "goes back to itself on yes"
+            : no === -1
+              ? `goes to "${step.ifNoGoTo}" on no, which is not a step`
+              : to === no
+                ? `goes to "${steps[to].step.label}" on yes and on no`
+                : no === null
+                  ? "goes nowhere on no"
+                  : null;
+    if (problem || no === null) warnings.push(`The decision "${step.label}" ${problem}: drawn as a step`);
+    else branch.set(i, { yes: to, no });
+  });
+  return { steps, loopTo, branch, warnings };
 }
 
 const PHASE_COLORS: Color[] = ["blue", "red", "green", "violet", "orange", "light-blue"];
-const W = 190; // step width
+const W = 210; // step width
+const PAD = 14; // inside a lane
+const NAME_W = 96; // the phase name, left of the steps
+const STEP_X = PAD + NAME_W + 12; // the steps' left edge
+const LANE_W = STEP_X + W + PAD;
 const STEP_GAP = 34;
-const LANE_PAD = 18;
-const LANE_GAP = 56;
-const NAME_H = 40; // room for the phase name at the top of its lane (more if it wraps)
-const TITLE_H = 60;
-const LOOP_H = 50;
+const BRANCH_GAP = 46; // after a decision, room for "yes" or "no"
+const LANE_GAP = 26;
+const END_GAP = 30;
+const BRANCH_BULGE = 34; // how far a branch that skips steps curves out right of them
+const LOOP_BULGE = 64; // the "next round" loop, outside every branch
 
 /**
- * The bend of the "next round" arrow from `from` back to `to`, so that its arc
- * peaks at height `peak` (above the lanes) or, within one lane, swings out to
- * the right of it. tldraw offsets the arc's middle from the middle of the line
- * between the two centres by `bend` along (-dy, dx) / length.
- */
-function loopBend(from: Box, to: Box, peak: number): number {
-  const a = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
-  const b = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-  const [dx, dy] = [b.x - a.x, b.y - a.y];
-  const length = Math.hypot(dx, dy) || 1;
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  if (Math.abs(dx) < W) return Math.round((W / 2 + LANE_PAD + 20) / (-dy / length || 1)); // out to the right
-  return Math.round((peak - mid.y) / (dx / length));
-}
-
-/**
- * Swimlanes: one column per phase, left to right; its steps stacked top to
- * bottom (each box as tall as its label needs), a decision as a diamond.
- * Arrows join the steps in order, across phases too; after a decision the
- * arrow on is "no", and a curved "yes" goes to the step it names. The last
- * step loops back to the first step of the repeated phase ("next round"), and
- * what ends the process is an oval below. Names are matched ignoring case;
- * a name that matches nothing becomes a warning, never a crash.
+ * One column, narrow enough to read on a phone: each phase a lane, top to
+ * bottom in order, named on its left; its steps stacked in the column (each
+ * box as tall as its label needs), a decision as a diamond. Arrows join the
+ * steps in order straight down the column, across phases too; after a
+ * decision the arrow on is "no" (or "yes", see `readFlowchart`), and the
+ * other branch curves round the right of the column to the step it names,
+ * clear of every step. The last step loops back to the first step of
+ * the repeated phase ("next round"), further out on the right, and what ends
+ * the process is an oval below. Names are matched ignoring case; what doesn't
+ * fit the schema becomes a warning, never a crash (see `branches`).
  */
 export function layoutFlowchart(sketch: FlowchartSketch): Drawing {
   const d = emptyDrawing();
-  const stepCount = sketch.phases.reduce((n, p) => n + p.steps.length, 0);
-  const loops = sketch.repeats !== "" && stepCount > 1;
-  // Under the title, a band for the "next round" loop to arc through.
-  const top = (sketch.title ? TITLE_H : 0) + (loops ? LOOP_H : 0);
-  const nameW = W + 2 * LANE_PAD - 16;
-  const nameH = Math.max(NAME_H, ...sketch.phases.map((p) => textHeight(p.name, nameW, "m") + 12));
-  const firstStep = top + nameH + LANE_PAD;
-  const laneX = (i: number) => i * (W + 2 * LANE_PAD + LANE_GAP);
+  const { loopTo, branch, warnings } = branches(sketch);
+  d.warnings.push(...warnings);
+  const top = titleHeight(sketch.title, LANE_W);
   const base = { fill: "solid", dash: "draw", size: "s", verticalAlign: "middle" } as const;
 
-  const steps: { box: Box; step: FlowchartStep; phase: number }[] = [];
-  let bottom = firstStep;
+  const boxes: Box[] = [];
+  let y = top;
+  let n = 0;
   sketch.phases.forEach((phase, i) => {
     const color = PHASE_COLORS[i % PHASE_COLORS.length];
-    const x = laneX(i) + LANE_PAD;
-    let y = firstStep;
-    phase.steps.forEach((step, j) => {
-      const box: Box = step.decision
+    const laneY = y;
+    let stepY = laneY + PAD + 4;
+    const placed = phase.steps.map((step) => {
+      const index = n++;
+      const branching = branch.has(index);
+      const box: Box = branching
         ? {
             ...base,
-            id: `step-${i}-${j}`,
+            id: `step-${index}`,
             role: "step",
             shape: "diamond",
-            x: x - 10,
-            y,
-            w: W + 20,
+            x: STEP_X,
+            y: stepY,
+            w: W,
             h: Math.max(110, Math.ceil(heightFor(step.label, W * 0.6, 0) * 1.7)),
             label: step.label,
             color,
             fill: "semi",
           }
-        : { ...base, id: `step-${i}-${j}`, role: "step", shape: "rectangle", x, y, w: W, h: heightFor(step.label, W, 56), label: step.label, color };
-      steps.push({ box, step, phase: i });
-      y += box.h + STEP_GAP;
+        : { ...base, id: `step-${index}`, role: "step", shape: "rectangle", x: STEP_X, y: stepY, w: W, h: heightFor(step.label, W, 56), label: step.label, color };
+      stepY += box.h + (branching ? BRANCH_GAP : STEP_GAP);
+      return box;
     });
-    bottom = Math.max(bottom, y - STEP_GAP);
+    const last = placed.at(-1)!;
+    const nameH = textHeight(phase.name, NAME_W, "s");
+    const h = Math.max(last.y + last.h + PAD - laneY, nameH + 20);
+    d.boxes.push({ ...base, id: `lane-${i}`, role: "lane", shape: "rectangle", x: 0, y: laneY, w: LANE_W, h, label: "", color, fill: "semi", dash: "dashed" });
+    d.texts.push({ id: `lane-name-${i}`, role: "lane-name", x: PAD - 6, y: laneY + 10, w: NAME_W, text: phase.name, color, size: "s" });
+    boxes.push(...placed);
+    y = laneY + h + LANE_GAP;
   });
-
-  // Lanes behind the steps, all as deep as the longest phase.
-  sketch.phases.forEach((phase, i) => {
-    const color = PHASE_COLORS[i % PHASE_COLORS.length];
-    d.boxes.push({
-      ...base,
-      id: `lane-${i}`,
-      role: "lane",
-      shape: "rectangle",
-      x: laneX(i),
-      y: top,
-      w: W + 2 * LANE_PAD,
-      h: bottom + LANE_PAD - top,
-      label: "",
-      color,
-      fill: "semi",
-      dash: "dashed",
-    });
-    d.texts.push({ id: `lane-name-${i}`, role: "lane-name", x: laneX(i) + 8, y: top + 6, w: nameW, text: phase.name, color, size: "m" });
-  });
-  d.boxes.push(...steps.map((s) => s.box));
+  d.boxes.push(...boxes);
 
   const arrow = (from: Box, to: Box, label: string, more: Partial<Arrow> = {}) =>
     d.arrows.push({ id: `arrow-${d.arrows.length}`, from: from.id, to: to.id, label, bend: 0, color: "black", dash: "draw", ...more });
-  steps.slice(1).forEach((s, k) => arrow(steps[k].box, s.box, steps[k].step.decision ? "no" : ""));
-  for (const { box, step } of steps) {
-    if (!step.decision || !step.ifYesGoTo) continue;
-    const target = steps.find((s) => s.step.label.toLowerCase() === step.ifYesGoTo.toLowerCase());
-    if (target) arrow(box, target.box, "yes", { bend: 60 });
-    else d.warnings.push(`The decision "${step.label}" goes to "${step.ifYesGoTo}", which is not a step`);
-  }
+  // Round the right of the column: a negative bend curves a downward arrow right, a positive one an upward arrow.
+  const around = (from: Box, to: Box, bulge: number) => ({ side: "right" as const, bend: to.y > from.y ? -bulge : bulge });
 
-  const last = steps.at(-1);
-  if (sketch.repeats && last) {
-    let phase = sketch.phases.findIndex((p) => p.name.toLowerCase() === sketch.repeats.toLowerCase());
-    if (phase < 0) {
-      d.warnings.push(`It repeats "${sketch.repeats}", which is not a phase: looped to the first phase`);
-      phase = 0;
-    }
-    const first = steps.find((s) => s.phase === phase);
-    if (first && first !== last) arrow(last.box, first.box, "next round", { bend: loopBend(last.box, first.box, top - LOOP_H / 2), color: "grey", dash: "dashed" });
+  const last = boxes.length - 1;
+  // Each step to the next, unless it is a decision going elsewhere both ways.
+  boxes.slice(1).forEach((box, k) => {
+    const to = branch.get(k);
+    if (!to) arrow(boxes[k], box, "");
+    else if (to.yes === k + 1 || to.no === k + 1) arrow(boxes[k], box, to.yes === k + 1 ? "yes" : "no");
+  });
+  // A branch that skips steps (or goes back) curves round them; "no" from the last step is the loop or the end.
+  for (const [from, to] of branch) {
+    if (to.yes !== from + 1) arrow(boxes[from], boxes[to.yes], "yes", around(boxes[from], boxes[to.yes], BRANCH_BULGE));
+    if (typeof to.no === "number" && to.no !== from + 1 && from !== last) arrow(boxes[from], boxes[to.no], "no", around(boxes[from], boxes[to.no], BRANCH_BULGE));
   }
-  if (sketch.endsWhen && last) {
+  if (loopTo !== null) {
+    const label = branch.has(last) ? "no: next round" : "next round";
+    arrow(boxes[last], boxes[loopTo], label, { ...around(boxes[last], boxes[loopTo], LOOP_BULGE), color: "grey", dash: "dashed" });
+  }
+  if (sketch.endsWhen) {
     const label = `Ends: ${sketch.endsWhen}`;
-    const end: Box = {
-      ...base,
-      id: "end",
-      role: "end",
-      shape: "oval",
-      x: laneX(last.phase) + LANE_PAD,
-      y: bottom + LANE_PAD + 30,
-      w: W,
-      h: heightFor(label, W - 30, 60),
-      label,
-      color: "black",
-      fill: "none",
-    };
+    const end: Box = { ...base, id: "end", role: "end", shape: "oval", x: STEP_X, y: y - LANE_GAP + END_GAP, w: W, h: heightFor(label, W - 30, 60), label, color: "black", fill: "none" };
     d.boxes.push(end);
-    arrow(last.box, end, "", { color: "grey", dash: "dotted" });
+    arrow(boxes[last], end, branch.has(last) && loopTo === null ? "no" : "", { color: "grey", dash: "dotted" });
   }
-  if (sketch.title) {
-    d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: laneX(sketch.phases.length) - LANE_GAP, text: sketch.title, color: "black", size: "l" });
-  }
+  if (sketch.title) d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: LANE_W, text: sketch.title, color: "black", size: "l" });
   return d;
 }

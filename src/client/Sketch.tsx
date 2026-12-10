@@ -11,12 +11,17 @@ import { useMemo, useState } from "react";
 import { askForSketch, CallError, type Question } from "@/client/api";
 import { layoutSketch, SKETCH_KINDS, type SketchKindName } from "@/sketch/kinds";
 
+// The most page height an inline Sketch may take; a taller one is shrunk to fit (Expand shows it full size).
+const INLINE_MAX_HEIGHT = 960;
+
 // tldraw needs the browser.
 const SketchCanvas = dynamic(() => import("./SketchCanvas"), { ssr: false, loading: () => <p>Loading the Sketch…</p> });
 
 export function Sketch({ question }: { question: Question }) {
   const [expanded, setExpanded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Inline, the canvas is as tall as the drawing needs once fitted to its width (see SketchCanvas).
+  const [height, setHeight] = useState(320);
   const sketch = question.sketch;
   const drawing = useMemo(
     () => (sketch?.status === "drawn" && sketch.content ? layoutSketch(sketch.kind, sketch.content as never) : null),
@@ -55,7 +60,8 @@ export function Sketch({ question }: { question: Question }) {
   if (sketch.status === "failed" || !drawing) {
     return (
       <p role="alert">
-        The Sketch couldn&apos;t be drawn: {sketch.problem}{" "}
+        {/* The reason names the Sketch and ends with a full stop. */}
+        {sketch.problem}{" "}
         <button type="button" onClick={() => draw(sketch.kind)}>
           Try again
         </button>
@@ -65,8 +71,8 @@ export function Sketch({ question }: { question: Question }) {
   }
   return (
     <figure style={{ margin: 0 }}>
-      <div style={{ position: "relative", width: "100%", maxWidth: 640, height: 320, border: "1px solid #ccc" }}>
-        <SketchCanvas drawing={drawing} interactive={false} />
+      <div style={{ position: "relative", width: "100%", maxWidth: 640, height, border: "1px solid #ccc" }}>
+        <SketchCanvas drawing={drawing} interactive={false} maxHeight={INLINE_MAX_HEIGHT} onHeight={setHeight} />
       </div>
       <figcaption>
         <small>Sketch: {sketch.brief}</small>{" "}

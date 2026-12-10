@@ -3,7 +3,7 @@
  * names the things compared.
  */
 
-import { emptyDrawing, heightFor, type Drawing } from "./drawing";
+import { emptyDrawing, heightFor, titleHeight, type Drawing } from "./drawing";
 
 export type GridSketch = { title: string; columns: string[]; rows: string[][] };
 
@@ -12,9 +12,9 @@ export const gridSchema = {
   type: "object",
   required: ["title", "columns", "rows"],
   properties: {
-    title: { type: "string" },
-    columns: { type: "array", items: { type: "string" } },
-    rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+    title: { type: "string", maxLength: 80 },
+    columns: { type: "array", maxItems: 5, items: { type: "string", maxLength: 60 } },
+    rows: { type: "array", maxItems: 8, items: { type: "array", maxItems: 5, items: { type: "string", maxLength: 80 } } },
   },
 };
 
@@ -36,7 +36,6 @@ export function readGrid(raw: unknown): GridSketch | null {
 }
 
 const CELL_W = 170;
-const TITLE_H = 60;
 
 /**
  * A table of cells in equal columns: the header row solid blue, the first
@@ -48,7 +47,7 @@ export function layoutGrid(sketch: GridSketch): Drawing {
   const n = sketch.columns.length;
   const uneven = sketch.rows.filter((r) => r.length !== n).length;
   const rows = sketch.rows.map((r) => Array.from({ length: n }, (_, i) => r[i] ?? ""));
-  let y = sketch.title ? TITLE_H : 0;
+  let y = titleHeight(sketch.title, n * CELL_W);
   [sketch.columns, ...rows].forEach((row, j) => {
     const size = j === 0 ? "m" : "s";
     const h = Math.max(...row.map((cell) => heightFor(cell, CELL_W, 50, size)));
