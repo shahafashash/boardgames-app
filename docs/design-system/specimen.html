@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-light="a">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,12 +49,11 @@
   --shadow-card:0 18px 34px -8px rgb(3 7 20 / .65),0 2px 4px rgb(3 7 20 / .4);
   --shadow-tucked:0 6px 16px rgb(5 10 25 / .35);
   --shadow-lift:0 30px 60px -12px rgb(3 7 20 / .75),0 4px 10px rgb(3 7 20 / .45);
-  --card-edge:none;
   --scrim:rgb(6 10 24 / .66);
   --focus:#E8ECF5;
 }
 
-/* ── Tokens: light A · Daylight table ────────────────────────── */
+/* ── Tokens: light (the table by day) ─────────────────────────── */
 [data-theme="light"]{
   color-scheme:light;
   --table:#DCE2EC; --table-raised:#EEF1F6; --rail:#F5F7FA; --line:#BFC8D8; --field-line:#6F7C9A;
@@ -70,24 +69,8 @@
   --shadow-card:0 14px 28px -10px rgb(22 32 58 / .30),0 1px 3px rgb(22 32 58 / .16);
   --shadow-tucked:0 4px 10px rgb(22 32 58 / .14);
   --shadow-lift:0 28px 56px -14px rgb(22 32 58 / .38),0 3px 8px rgb(22 32 58 / .16);
-  --card-edge:none;
   --scrim:rgb(22 32 58 / .44);
   --focus:#16203A;
-}
-/* Light B · Ink rails: the table turns to daylight, the chrome stays the card back */
-html[data-light="b"] [data-theme="light"] .chrome, html[data-light="b"][data-theme="light"] .chrome{
-  color-scheme:dark;
-  --table:#16203A; --table-raised:#1D2948; --rail:#101830; --line:#2C3A60; --field-line:#7A88AA;
-  --on-table:#E8ECF5; --on-table-muted:#A9B4CF;
-  --ask-mark:#F2A93B; --rules-mark:#2BA39A; --pick-mark:#E9665A; --danger-mark:#FF8F84; --rules-numeral:#4CC3B8;
-  --nav-on:#EEF0F4; --on-nav-on:#16203A; --focus:#E8ECF5;
-}
-/* Light C · Printed sheet: one white sheet, cards printed as die-lines, no shadows */
-html[data-light="c"] [data-theme="light"], html[data-light="c"][data-theme="light"]{
-  --table:#F4F6F9; --table-raised:#FFFFFF; --rail:#FFFFFF; --line:#C9D0DC;
-  --stock:#FFFFFF; --stock-tucked:#FFFFFF;
-  --shadow-card:none; --shadow-tucked:none; --shadow-lift:0 24px 48px -16px rgb(22 32 58 / .30);
-  --card-edge:2px solid #16203A;
 }
 
 /* Section context: a section's colour owns its band, tab, primary action and marks */
@@ -156,8 +139,8 @@ a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1.5px}
 /* ── Tokens: space, radius, elevation, motion ─────────────────── */
 .space-bar{display:flex;align-items:center;gap:var(--s-3);font-size:13px;color:var(--on-table-muted)}
 .space-bar i{display:block;height:12px;background:var(--ask-mark);border-radius:3px}
-.radius-demo{width:88px;height:64px;background:var(--stock);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600;border:var(--card-edge)}
-.elev{width:140px;height:96px;background:var(--stock);border-radius:var(--r-card);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600;border:var(--card-edge)}
+.radius-demo{width:88px;height:64px;background:var(--stock);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600}
+.elev{width:140px;height:96px;background:var(--stock);border-radius:var(--r-card);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600}
 
 /* ═══════════════ COMPONENTS ═══════════════ */
 
@@ -229,7 +212,7 @@ textarea.input{padding:var(--s-3) var(--s-4);min-height:96px;resize:vertical;lin
 .mono.lg::after{border-radius:10px;inset:4px}
 .mono.xs{width:28px;height:28px;font-size:13px;border-radius:7px}
 .mono.xs::after{inset:2px;border-radius:5px;border-width:1px}
-.menu{background:var(--stock);color:var(--on-stock);border-radius:var(--r-control);box-shadow:var(--shadow-lift);border:var(--card-edge);padding:6px;min-width:220px}
+.menu{background:var(--stock);color:var(--on-stock);border-radius:var(--r-control);box-shadow:var(--shadow-lift);padding:6px;min-width:220px}
 .menu button{display:flex;width:100%;align-items:center;gap:var(--s-3);min-height:var(--hit);padding:0 var(--s-3);border:0;background:none;border-radius:8px;font-weight:600;text-align:left;cursor:pointer;color:var(--on-stock)}
 .menu button:hover{background:var(--stock-tucked)}
 .menu button.danger{color:var(--danger-text)}
@@ -279,7 +262,7 @@ textarea.input{padding:var(--s-3) var(--s-4);min-height:96px;resize:vertical;lin
 .card .ruleno{color:var(--rules-text)}
 
 /* Card: the die-cut player aid */
-.card{position:relative;background:var(--stock);color:var(--on-stock);border-radius:var(--r-card);box-shadow:var(--shadow-card);border:var(--card-edge);overflow:hidden}
+.card{position:relative;background:var(--stock);color:var(--on-stock);border-radius:var(--r-card);box-shadow:var(--shadow-card);overflow:hidden}
 .band{background:var(--sec);color:var(--on-sec);padding:var(--s-3) var(--s-4) var(--s-3) 18px;display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-3);min-height:52px}
 .band .kind{font:800 13px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;margin-right:var(--s-2);white-space:nowrap}
 .band .verdict{font:800 30px/1 var(--font-display);letter-spacing:-.02em}
@@ -438,7 +421,7 @@ dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
 <header class="doc-head">
   <div>
     <h1>The Player Aid</h1>
-    <p>Design system specimen for Game Night Companion. Every answer is a die-cut reference card on the table; its colour band names the kind of card and carries the verdict. Use the black bar at the bottom to switch between light and dark and compare the three light-mode options.</p>
+    <p>Design system specimen for Game Night Companion. Every answer is a die-cut reference card on the table; its colour band names the kind of card and carries the verdict. Use the black bar at the bottom to switch between light and dark.</p>
   </div>
 </header>
 
@@ -448,7 +431,7 @@ dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
   <p class="lede">The same Ask screen built from the components below, at night and by day. Dark is the table under a lamp; light has to hold up at a sunny window. Both follow the device setting.</p>
   <div class="frames">
     <div><div class="frame" data-theme="dark" id="frame-dark"></div><p class="frame-cap">Dark</p></div>
-    <div><div class="frame" data-theme="light" id="frame-light"></div><p class="frame-cap" id="light-cap">Light</p></div>
+    <div><div class="frame" data-theme="light" id="frame-light"></div><p class="frame-cap">Light</p></div>
   </div>
 </section>
 
@@ -487,7 +470,7 @@ dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
 <!-- ══════════ 4 · SPACE, SHAPE, DEPTH, MOTION ══════════ -->
 <section class="sec" id="tokens">
   <h2>Space, shape, depth, motion</h2>
-  <p class="lede">A 4 px grid. Cards are die-cut at 18 px, controls at 12 px; pills are only for the name chip. Depth is declared once per mode: shadows on the dark table and the daylight table, a printed die-line on the printed sheet. Motion is short and says what changed; the one authored moment is a card being dealt onto the table.</p>
+  <p class="lede">A 4 px grid. Cards are die-cut at 18 px, controls at 12 px; pills are only for the name chip. Depth is declared once: soft drop shadows, deeper on the dark table, lighter by day. Cards never take a border. Motion is short and says what changed; the one authored moment is a card being dealt onto the table.</p>
   <div class="grid">
     <div class="stack" id="space-scale"></div>
     <div>
@@ -847,9 +830,6 @@ dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
   <div class="seg" role="group" aria-label="Theme">
     <button data-theme-set="system">System</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button>
   </div>
-  <button id="prev" aria-label="Previous light option">←</button>
-  <span class="lab" id="vlabel"></span>
-  <button id="next" aria-label="Next light option">→</button>
 </div>
 
 <template id="screen">
@@ -894,25 +874,17 @@ dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
 <script>
 /* PROTOTYPE: throwaway wiring for the specimen. */
 const html=document.documentElement;
-const VARIANTS=[["a","Daylight table"],["b","Ink rails"],["c","Printed sheet"]];
 const params=new URLSearchParams(location.search);
-let variant=params.get("variant")||"a"; let themePref=params.get("theme")||"system";
+let themePref=params.get("theme")||"system";
 const mq=matchMedia("(prefers-color-scheme: dark)");
 function apply(){
-  html.dataset.light=variant;
   html.dataset.theme=themePref==="system"?(mq.matches?"dark":"light"):themePref;
-  const v=VARIANTS.find(x=>x[0]===variant);
-  document.getElementById("vlabel").innerHTML=`Light ${v[0].toUpperCase()} <small>(${v[1]})</small>`;
-  document.getElementById("light-cap").textContent=`Light ${v[0].toUpperCase()} · ${v[1]}`;
   document.querySelectorAll("[data-theme-set]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.themeSet===themePref));
-  const p=new URLSearchParams(location.search);p.set("variant",variant);p.set("theme",themePref);history.replaceState(null,"","?"+p);
+  const p=new URLSearchParams(location.search);p.set("theme",themePref);history.replaceState(null,"","?"+p+location.hash);
   requestAnimationFrame(renderContrast);
 }
 mq.addEventListener("change",apply);
 document.querySelectorAll("[data-theme-set]").forEach(b=>b.onclick=()=>{themePref=b.dataset.themeSet;apply()});
-function cycle(d){const i=VARIANTS.findIndex(x=>x[0]===variant);variant=VARIANTS[(i+d+VARIANTS.length)%VARIANTS.length][0];apply()}
-document.getElementById("prev").onclick=()=>cycle(-1);document.getElementById("next").onclick=()=>cycle(1);
-addEventListener("keydown",e=>{if(e.target.closest("input,textarea,[contenteditable]"))return;if(e.key==="ArrowLeft")cycle(-1);if(e.key==="ArrowRight")cycle(1)});
 
 /* phone frames */
 for(const id of ["frame-dark","frame-light"]){document.getElementById(id).append(document.getElementById("screen").content.cloneNode(true))}
@@ -964,7 +936,7 @@ function val(scope,v){if(v==="--white")return"#ffffff";return getComputedStyle(s
 function renderContrast(){
   const dark=document.getElementById("frame-dark"),light=document.getElementById("frame-light");
   document.querySelectorAll(".hex").forEach(e=>{e.textContent=val(e.closest("[data-theme]")||html,e.dataset.var).toUpperCase()});
-  let rows=`<tr><th>Pair</th><th>Need</th><th>Dark</th><th></th><th>Light ${variant.toUpperCase()}</th><th></th></tr>`;
+  let rows=`<tr><th>Pair</th><th>Need</th><th>Dark</th><th></th><th>Light</th><th></th></tr>`;
   for(const[name,fg,bg,need] of PAIRS){
     const cell=s=>{const f=val(s,fg),b=val(s,bg),r=ratio(rgb(f),rgb(b));return`<td><span class="demo" style="background:${b};color:${f}">${r.toFixed(2)}</span></td><td class="${r>=need?"pass":"fail"}">${r>=need?"Pass":"Fail"}</td>`};
     rows+=`<tr><td>${name}</td><td class="num">${need}:1</td>${cell(dark)}${cell(light)}</tr>`}
