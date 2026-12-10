@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>Game Night · The Lexicon</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{--stock:#F4F1EA;--ink:#151515;--mute:#57534B;--hair:#D9D3C6;--rule:#151515;--verm:#C8412B;--ultra:#2C4FA3;--emer:#2F8A5B;
+  --serif:"Source Serif 4",Georgia,serif;--sans:"Public Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{width:390px;height:844px;overflow:hidden;margin:0}
+body{background:var(--stock);color:var(--ink);font:400 16px/1.45 var(--serif);display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;font-variant-numeric:oldstyle-nums proportional-nums}
+::selection{background:var(--ink);color:var(--stock)}
+:focus-visible{outline:2px solid var(--ultra);outline-offset:2px}
+button,input{font:inherit;color:inherit}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em}
+/* shell */
+.top{height:48px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;flex:none}
+.brand{font:600 15px/1 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.08em}
+.chip{height:44px;display:flex;align-items:center;gap:8px;padding:0 4px 0 0;background:none;border:0;font:500 15px/1 var(--sans)}
+.chip i{width:30px;height:30px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font:600 13px/1 var(--sans);font-style:normal}
+.game{padding:4px 16px 0;flex:none}
+.game h1{margin:0;font:700 30px/1.1 var(--serif);letter-spacing:-.015em;font-variation-settings:"opsz" 48}
+.exp{margin:4px 0 0;font:400 14px/1.3 var(--sans);color:var(--mute)}
+.exp b{font-weight:500;color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:0 8px;margin-top:6px;border-bottom:1px solid var(--hair);flex:none}
+.tabs button{height:44px;padding:0 10px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;font:500 15px/1 var(--sans);color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+/* page */
+main{flex:1;min-height:0;padding:0 16px;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 5px;border-bottom:1.5px solid var(--rule);font:600 15px/1 var(--serif)}
+.head span:nth-child(2){font:400 13px/1 var(--serif);color:var(--mute)}
+.head + .hair{height:3px;border-bottom:.5px solid var(--rule)}
+.earlier{margin:10px 0 0;padding-bottom:10px;border-bottom:1px solid var(--hair);font-size:14px;line-height:1.4;color:var(--mute)}
+.earlier b{font-weight:600;color:var(--mute)}
+.q{margin:12px 0 0;font-size:14px;font-family:var(--sans);color:var(--mute)}
+.q + p{margin:2px 0 0;font:italic 400 18px/1.35 var(--serif)}
+.verdict{margin:12px 0 0;font:700 34px/1 var(--serif);letter-spacing:-.02em;font-variation-settings:"opsz" 60}
+.why{margin:6px 0 0;font-size:17px;line-height:1.42}
+.entry{display:grid;grid-template-columns:1fr 112px;gap:14px;margin-top:14px;align-items:start}
+.def{margin:0;padding-left:1.1em;text-indent:-1.1em;font-size:16.5px;line-height:1.45}
+.def b{font-weight:700}
+.def .pg{font-size:14px;color:var(--mute)}
+figure{margin:0;border:1px solid var(--ink);padding:3px}
+figure .in{border:.5px solid var(--ink);padding:8px 6px 6px}
+figure svg{display:block;margin:0 auto}
+figcaption{margin-top:5px;text-align:center;font:400 12px/1.2 var(--serif);font-style:italic}
+.cite{margin-top:14px;min-height:44px;width:100%;display:flex;align-items:center;gap:6px;padding:0 12px;background:none;border:1px solid var(--ink);border-radius:8px;font:500 13.5px/1.2 var(--sans);text-align:left}
+.cite .p{margin-left:auto;padding-left:8px;border-left:1px solid var(--hair);font-weight:600;white-space:nowrap}
+.cite em{font-style:normal;color:var(--mute)}
+.flag{margin-top:2px;height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 4px;background:none;border:0;font:500 14px/1 var(--sans);color:var(--mute);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--hair)}
+/* composer */
+.compose{flex:none;display:flex;gap:8px;padding:8px 16px 10px;border-top:1px solid var(--hair)}
+.compose input{flex:1;height:48px;padding:0 14px;border:1px solid #8A857A;border-radius:10px;background:#FBFAF6;font:400 16px/1 var(--sans);caret-color:var(--ultra)}
+.compose input::placeholder{color:#6A665D}
+.send{width:48px;height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--stock);display:grid;place-items:center}
+/* tab bar */
+nav{flex:none;height:82px;padding:6px 4px 22px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ink);background:var(--stock)}
+nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:44px;text-decoration:none;color:var(--mute);font:500 11.5px/1 var(--sans)}
+nav a[aria-current]{color:var(--ink);font-weight:600}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">Game Night</span>
+  <button class="chip" aria-label="Signed in as Shahaf"><i>S</i>Shahaf</button>
+</header>
+<section class="game">
+  <h1>Slay the Spire</h1>
+  <p class="exp">with: <b>base game</b></p>
+</section>
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true">Ask</button>
+  <button role="tab" aria-selected="false">Rules</button>
+  <button role="tab" aria-selected="false">About</button>
+</div>
+
+<main>
+  <div class="head" aria-label="Rules in view: Player Turn to To play a card">
+    <span class="sc">Player Turn</span><span>12</span><span class="sc">To play a card</span>
+  </div>
+  <div class="hair"></div>
+
+  <p class="earlier"><b>Dana</b> · Do you keep Block between turns? → No: Block is removed at the start of your turn. <span>p. 13</span></p>
+
+  <p class="q">Shahaf asked</p>
+  <p>Can I play a Power card if I have no Energy left?</p>
+
+  <p class="verdict">No.</p>
+  <p class="why">Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</p>
+
+  <div class="entry">
+    <div><p class="def"><b>To play a card:</b> Pay the Energy cost on the upper left of the card. <span class="pg">— p. 12</span></p>
+      <button class="flag">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>
+      Flag as wrong
+    </button>
+    </div>
+    <figure aria-label="Plate I: the player turn, Draw then Play then End">
+      <div class="in">
+        <svg width="92" height="104" viewBox="0 0 92 104" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+          <rect x="6" y="1" width="80" height="24" rx="3" fill="#F6DCD6" stroke="#C8412B" stroke-width="1.5"/>
+          <text x="46" y="17.5" fill="#151515">Draw</text>
+          <path d="M46 26v9m-3.5-4 3.5 4 3.5-4" stroke="#151515" stroke-width="1.2" fill="none"/>
+          <rect x="6" y="40" width="80" height="24" rx="3" fill="#2C4FA3" stroke="#2C4FA3" stroke-width="1.5"/>
+          <text x="46" y="56.5" fill="#FFFFFF">Play</text>
+          <path d="M46 65v9m-3.5-4 3.5 4 3.5-4" stroke="#151515" stroke-width="1.2" fill="none"/>
+          <rect x="6" y="79" width="80" height="24" rx="3" fill="#D8EBDF" stroke="#2F8A5B" stroke-width="1.5"/>
+          <text x="46" y="95.5" fill="#151515">End</text>
+        </svg>
+        <figcaption>Pl. I · The turn</figcaption>
+      </div>
+    </figure>
+  </div>
+
+  <button class="cite" aria-label="Open rule: Combat Round, Player Turn, To play a card, page 12">
+    <span>Combat Round <em>›</em> Player Turn <em>›</em> To play a card</span><span class="p">p. 12</span>
+  </button>
+</main>
+
+<form class="compose" onsubmit="return false">
+  <input type="text" placeholder="Ask a follow-up…" aria-label="Ask a follow-up">
+  <button class="send" aria-label="Send">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+  </button>
+</form>
+
+<nav aria-label="Main">
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>Tonight</a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.6l3.6-.9 3.2 15.4-3.6.9z"/></svg>Library</a>
+  <a href="#"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>Pick</a>
+  <a href="#" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="11" height="15" rx="1.5"/><path d="M9 3.5 19.6 5.2a1.5 1.5 0 0 1 1.2 1.7L19 18.5"/></svg>Slay the Spire</a>
+</nav>
+</body>
+</html>

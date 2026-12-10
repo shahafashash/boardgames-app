@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>Night Chart · Slay the Spire · Ask</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0D1530;--deep:#0A1127;--raise:#141E3F;--chalk:#E9ECF5;--chalk2:#B4BCD6;--quiet:#8E9AC2;--slate:#5E6B95;--line:#232E55;--red:#FF5A47;--amber:#F3B35B}
+*{box-sizing:border-box}
+html,body{width:390px;height:844px;overflow:hidden;margin:0}
+body{background:var(--navy);color:var(--chalk);font:400 16px/1.45 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;position:relative}
+::selection{background:rgba(255,90,71,.35);color:var(--chalk)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font:600 15px Geist;color:var(--chalk)}
+.status i{display:inline-block;width:24px;height:11px;border:1.5px solid var(--chalk2);border-radius:3px;position:relative}
+.status i:after{content:"";position:absolute;inset:1.5px 6px 1.5px 1.5px;background:var(--chalk);border-radius:1px}
+.chip{height:36px;min-width:44px;display:inline-flex;align-items:center;gap:8px;padding:0 12px 0 4px;border:1px solid var(--line);border-radius:18px;background:var(--raise);font:500 14px Geist}
+.chip b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#24305C;font:600 12px Geist;color:var(--chalk)}
+/* game header */
+.game{padding:4px 16px 0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.game h1{margin:0;font:italic 400 38px/1.05 "Instrument Serif",serif;letter-spacing:-.01em;color:var(--chalk)}
+.exp{margin-top:6px;font-size:13px;color:var(--quiet)}
+.exp span{color:var(--chalk2)}
+.sect{display:flex;gap:4px;margin:12px 0 0;padding:0 14px;border-bottom:1px solid var(--line)}
+.sect a{height:44px;padding:0 12px;display:flex;align-items:center;font:500 15px Geist;color:var(--quiet);text-decoration:none;position:relative}
+.sect a[aria-current]{color:var(--chalk)}
+.sect a[aria-current]:after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;background:var(--chalk)}
+/* thread */
+.thread{padding:14px 20px 0}
+.earlier{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--deep);font-size:13px;color:var(--quiet);white-space:nowrap;overflow:hidden}
+.earlier .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.earlier em{font-style:normal;color:var(--chalk2)}
+.pg{font:500 12px Geist;font-variant-numeric:tabular-nums;color:var(--amber);flex:none}
+.q{margin:20px 0 0;display:flex;gap:10px;align-items:flex-start}
+.q b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#24305C;font:600 12px Geist;margin-top:1px}
+.q p{margin:0;font-size:16px;color:var(--chalk2)}
+.q small{display:block;font-size:12px;color:var(--quiet);margin-bottom:2px}
+.verdict{margin:18px 0 0}
+.verdict h2{margin:0;font:600 34px/1 Geist;letter-spacing:-.025em;color:var(--chalk)}
+.verdict p{margin:8px 0 0;font-size:17px;line-height:1.45;color:var(--chalk)}
+/* signature: the red-flashlight ring */
+.ring{position:relative;margin:18px 0 0;padding:14px 16px 14px;border:1.5px solid var(--red);border-radius:14px}
+.ring .tag{position:absolute;top:-9px;left:12px;padding:0 6px;background:var(--navy);font:600 11px Geist;letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
+.ring blockquote{margin:0;font-size:17px;line-height:1.45;color:var(--chalk)}
+.cite{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cchip{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:10px;background:var(--raise);border:1px solid var(--line);font:500 13px/1.25 Geist;color:var(--chalk2);text-decoration:none;max-width:268px}
+.cchip span{color:var(--quiet)}
+.cchip .pg{margin-left:2px}
+.dots{display:flex;align-items:center;gap:6px;flex:none}
+.dots i{display:block;border-radius:50%;background:var(--red)}
+.dots i:nth-child(1){width:12px;height:12px}
+.dots i:nth-child(n+2){width:5px;height:5px;background:var(--amber)}
+.weights{margin-top:8px;font-size:12px;color:var(--quiet)}
+.weights b{font-weight:500;color:var(--chalk2)}
+.acts{display:flex;justify-content:flex-start;margin-top:6px}
+.flag{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 4px;background:none;border:0;font-size:14px;color:var(--quiet)}
+/* follow-up composer */
+.ask{position:absolute;left:0;right:0;bottom:84px;padding:10px 16px;background:linear-gradient(to top,var(--navy) 70%,rgba(13,21,48,0))}
+.field{display:flex;align-items:center;gap:8px;height:52px;padding:0 6px 0 16px;border-radius:26px;background:var(--raise);border:1px solid #2E3A68}
+.field input{flex:1;border:0;background:none;outline:none;font-size:16px;caret-color:var(--red)}
+.field input::placeholder{color:var(--quiet)}
+.send{width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--chalk);color:var(--navy)}
+/* tab bar */
+nav.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;padding:6px 8px 30px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--deep);border-top:1px solid var(--line)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font:500 11px Geist;color:var(--quiet);text-decoration:none;white-space:nowrap}
+nav.tabs a[aria-current]{color:var(--chalk)}
+nav.tabs a[aria-current] svg{color:var(--chalk)}
+nav.tabs .now{max-width:96px;overflow:hidden;text-overflow:ellipsis}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--chalk2)}
+svg{flex:none}
+</style></head>
+<body>
+<div class="status"><span>21:47</span><i></i></div>
+
+<section class="game">
+  <div class="top"><h1>Slay the Spire</h1><button class="chip" aria-label="Signed in as Shahaf"><b>S</b>Shahaf</button></div>
+  <div class="exp">with: <span>base game</span></div>
+</section>
+<nav class="sect" aria-label="Game sections">
+  <a href="#" aria-current="page">Ask</a><a href="#">Rules</a><a href="#">About</a>
+</nav>
+
+<main class="thread">
+  <div class="earlier" aria-label="Earlier Question">
+    <span class="t">Dana · Do you keep Block between turns? → <em>No: Block is removed at the start of your turn.</em></span>
+    <span class="pg">p. 13</span>
+  </div>
+
+  <div class="q"><b aria-hidden="true">S</b><p><small>Shahaf asked</small>Can I play a Power card if I have no Energy left?</p></div>
+
+  <div class="verdict">
+    <h2>No.</h2>
+    <p>Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</p>
+  </div>
+
+  <div class="ring">
+    <span class="tag">Deciding Rule</span>
+    <blockquote>“To play a card: Pay the Energy cost on the upper left of the card.”</blockquote>
+    <div class="cite">
+      <a class="cchip" href="#"><span>Combat Round › Player Turn ›</span> To play a card <span class="pg">p. 12</span></a>
+      <div class="dots" role="img" aria-label="Rules cited: one deciding, two supporting"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <div class="weights"><b>3 Rules cited</b> · p. 12 decided · p. 11, p. 14 supporting</div>
+
+  <div class="acts">
+    <button class="flag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Flag as wrong</button>
+  </div>
+</main>
+
+<form class="ask">
+  <label class="field"><input placeholder="Ask a follow-up…" aria-label="Ask a follow-up"><button class="send" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></label>
+</form>
+
+<nav class="tabs" aria-label="Main">
+  <a href="#"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Tonight</a>
+  <a href="#"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 5l3.5 1-3.5 14-3.5-1"/></svg>Library</a>
+  <a href="#"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r=".6" fill="currentColor"/><circle cx="15" cy="15" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg>Pick</a>
+  <a href="#" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="12" height="16" rx="2"/><path d="M5 6.5V19a2 2 0 0 0 2 2h9"/></svg><span class="now">Slay the Spire</span></a>
+</nav>
+<div class="home"></div>
+</body></html>

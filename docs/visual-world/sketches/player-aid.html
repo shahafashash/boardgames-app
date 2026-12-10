@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>Game Night Companion · The Player Aid</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16203A;--ink2:#1D2948;--line:#2C3A60;--stock:#EEF0F4;--stock2:#DEE2EA;--txt:#E8ECF5;--mute:#A9B4CF;--amber:#F2A93B;--teal:#2BA39A;--coral:#E2574C;--cink:#16203A;--cmute:#4A5677}
+*{box-sizing:border-box}
+html,body{width:390px;height:844px;overflow:hidden;margin:0}
+body{background:var(--ink);color:var(--txt);font:400 16px/1.45 Figtree,system-ui,sans-serif;position:relative;-webkit-font-smoothing:antialiased}
+::selection{background:var(--amber);color:var(--ink)}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 0 8px;height:54px}
+.iconbtn{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;border-radius:12px;color:var(--mute)}
+.chip{height:36px;display:flex;align-items:center;gap:8px;padding:0 14px 0 4px;border-radius:18px;background:var(--ink2);border:1px solid var(--line);font-weight:600;font-size:15px}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 "Bricolage Grotesque";color:var(--ink)}
+.game{padding:4px 20px 0}
+h1{font:800 32px/1.05 "Bricolage Grotesque",sans-serif;letter-spacing:-.025em;margin:0}
+.exp{margin-top:6px;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.exp b{color:var(--txt);font-weight:600}
+.sect{display:flex;gap:6px;padding:10px 16px 0}
+.sect a{height:44px;display:flex;align-items:center;gap:7px;padding:0 14px 0 10px;border-radius:14px 14px 0 0;font:700 16px/1 "Bricolage Grotesque";color:var(--mute);text-decoration:none;background:var(--ink2)}
+.sect a i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center}
+.sect a.on{background:var(--amber);color:var(--ink)}
+.sect a.on i{background:rgba(22,32,58,.14)}
+.sect .r i{color:var(--teal)}.sect .ab i{color:var(--mute)}
+.table{height:2px;margin:0 16px;background:var(--amber);border-radius:2px}
+.stack{position:relative;padding:12px 16px 0}
+.prev{margin:0 14px;background:var(--stock2);color:var(--cink);border-radius:18px 18px 0 0;padding:0 16px 34px;transform:rotate(-1.4deg);box-shadow:0 6px 16px rgba(5,10,25,.35);opacity:.92}
+.prev .band{margin:0 -16px;height:8px;background:#C98A2C;border-radius:18px 18px 0 0}
+.prev p{margin:8px 0 0;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3B4668}
+.prev p b{color:var(--cink);font-weight:700}
+.card{position:relative;margin-top:-28px;background:var(--stock);color:var(--cink);border-radius:18px;box-shadow:0 18px 34px -8px rgba(3,7,20,.65),0 2px 4px rgba(3,7,20,.4);overflow:hidden}
+.card .band{background:var(--amber);padding:12px 18px 12px;display:flex;align-items:baseline;justify-content:space-between}
+.verdict{font:800 30px/1 "Bricolage Grotesque";letter-spacing:-.02em}
+.verdict small{font:800 14px/1 "Bricolage Grotesque";letter-spacing:.08em;margin-right:8px;vertical-align:5px}
+.band .who{font-size:13px;font-weight:600;color:#4A3210}
+.q{padding:14px 18px 0;font-size:15px;color:var(--cmute);display:flex;gap:10px}
+.q .av{flex:none;width:24px;height:24px;font-size:11px;background:var(--amber)}
+.q span{color:var(--cink);font-weight:600}
+.why{margin:10px 18px 0;font-size:17px;line-height:1.42;font-weight:500;text-wrap:pretty}
+.ref{margin:16px 12px 0;border-top:2px dashed #C5CBD8;padding:14px 6px 0;display:grid;grid-template-columns:28px 1fr;gap:4px 12px}
+.num{width:28px;height:28px;border-radius:50%;background:var(--cink);color:var(--stock);display:grid;place-items:center;font:800 14px/1 "Bricolage Grotesque"}
+.quote{margin:0;font-size:16px;line-height:1.45;color:var(--cink)}
+.quote::before{content:"\201C"}.quote::after{content:"\201D"}
+.cite{grid-column:2;display:flex;align-items:center;gap:8px;margin-top:6px}
+.path{font-size:13px;color:var(--cmute);line-height:1.35;flex:1}
+.pg{height:44px;min-width:76px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:var(--cink);color:var(--stock);border:0;font:700 15px/1 Figtree;font-variant-numeric:tabular-nums;padding:0 12px}
+.pg svg{color:var(--teal)}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 4px 18px;margin-top:4px}
+.foot .src{font-size:13px;color:var(--cmute);display:flex;align-items:center;gap:6px}
+.flag{height:44px;display:flex;align-items:center;gap:6px;padding:0 12px;border:0;background:none;border-radius:12px;font-size:15px;font-weight:600;color:#8A2E26}
+.ask{position:absolute;left:16px;right:16px;bottom:96px;height:56px;display:flex;align-items:center;gap:8px;padding:0 6px 0 18px;background:var(--ink2);border:1px solid var(--line);border-radius:18px}
+.ask input{flex:1;height:44px;border:0;background:none;font-size:16px;outline:0;caret-color:var(--amber)}
+.ask input::placeholder{color:var(--mute)}
+.send{width:44px;height:44px;border:0;border-radius:14px;background:var(--amber);color:var(--ink);display:grid;place-items:center}
+nav{position:absolute;left:0;right:0;bottom:0;height:84px;background:#101830;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr 1.35fr;padding:6px 6px 0}
+nav a{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;color:var(--mute);text-decoration:none;border-radius:14px}
+nav a.pick svg{color:var(--coral)}
+nav a.on{color:var(--ink);background:var(--stock)}
+nav a.on svg{color:var(--ink)}
+nav a.on span{white-space:nowrap}
+nav .dot{width:6px;height:6px;border-radius:50%;background:var(--amber);display:inline-block;margin-right:4px;vertical-align:1px}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#5A6788}
+</style></head><body>
+<header class="top">
+  <button class="iconbtn" aria-label="Game menu"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <div class="chip"><span class="av" style="background:var(--amber)">S</span>Shahaf</div>
+</header>
+<section class="game">
+  <h1>Slay the Spire</h1>
+  <div class="exp"><svg width="16" height="16" viewBox="0 0 24 24"><rect x="4" y="6" width="12" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></svg>with: <b>base game</b></div>
+</section>
+<div class="sect" role="tablist">
+  <a class="on" role="tab" aria-selected="true" href="#"><i><svg width="16" height="16" viewBox="0 0 24 24"><path d="M5 5h14v10H10l-4 4v-4H5z"/></svg></i>Ask</a>
+  <a class="r" role="tab" href="#"><i><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg></i>Rules</a>
+  <a class="ab" role="tab" href="#"><i><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></svg></i>About</a>
+</div>
+<div class="table"></div>
+
+<main class="stack">
+  <article class="prev" aria-label="Earlier question">
+    <div class="band"></div>
+    <p><b>Dana</b> · Do you keep Block between turns?</p>
+    <p><b>No:</b> Block is removed at the start of your turn. · p. 13</p>
+  </article>
+  <article class="card" aria-label="Answer">
+    <div class="band"><div class="verdict"><small>ANSWER ·</small>No.</div><span class="who">Power cards</span></div>
+    <div class="q"><span class="av">S</span><div><span>Can I play a Power card if I have no Energy left?</span></div></div>
+    <p class="why">Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</p>
+    <div class="ref">
+      <span class="num">1</span>
+      <p class="quote">To play a card: Pay the Energy cost on the upper left of the card.</p>
+      <div class="cite">
+        <span class="path">Combat Round › Player Turn › To play a card</span>
+        <button class="pg" aria-label="Open Rulebook at page 12"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>p. 12</button>
+      </div>
+    </div>
+    <div class="foot">
+      <span class="src">From the Rulebook</span>
+      <button class="flag"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>Flag as wrong</button>
+    </div>
+  </article>
+</main>
+
+<form class="ask">
+  <input type="text" placeholder="Ask a follow-up…" aria-label="Ask a follow-up">
+  <button class="send" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+</form>
+
+<nav aria-label="Main">
+  <a href="#"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>Tonight</a>
+  <a href="#"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="M17 5.5l3.5-1 3 14.5" transform="translate(-2 0)"/></svg>Library</a>
+  <a class="pick" href="#"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>Pick</a>
+  <a class="on" href="#" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M5 8h14"/></svg><span><i class="dot"></i>Slay the Spire</span></a>
+</nav>
+<div class="home"></div>
+</body></html>
