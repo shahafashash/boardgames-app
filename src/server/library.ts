@@ -1,8 +1,7 @@
 import "server-only";
 import { ApiError } from "./http";
-import { removeLeftoverRulebookFiles, rulebooksGoingWith } from "./rulebooks";
 import { runtime } from "./runtime";
-import { threadsGoingWith } from "./threads";
+import { inTransaction } from "./transaction";
 import {
   MODES,
   combine,
@@ -202,19 +201,6 @@ function cleanDetails(input: Record<string, unknown>): GameDetails {
 
 // ---- Changing the Library ----
 
-function inTransaction<T>(work: () => T): T {
-  const storage = runtime().storage;
-  storage.exec("BEGIN");
-  try {
-    const result = work();
-    storage.exec("COMMIT");
-    return result;
-  } catch (error) {
-    storage.exec("ROLLBACK");
-    throw error;
-  }
-}
-
 function saveModes(gameId: number, modes: Mode[]) {
   const storage = runtime().storage;
   storage.prepare("DELETE FROM game_mode WHERE game_id = ?").run(gameId);
@@ -226,7 +212,7 @@ function saveModes(gameId: number, modes: Mode[]) {
 export function addGame(input: Record<string, unknown>): Game {
   const d = cleanDetails(input);
   refuseDuplicate(d.name);
-  const id = inTransaction(() => {
+  const id = inTransaction(runtime(), () => {
     const { lastInsertRowid } = runtime()
       .storage.prepare(
         `INSERT INTO game (name, min_players, max_players, best_players, play_time, complexity)
@@ -247,7 +233,7 @@ export function editGame(id: number, changes: Record<string, unknown>): Game {
   const { id: _, display: __, expansions: ___, ...current } = requireGame(id);
   const d = cleanDetails({ ...current, ...changes });
   refuseDuplicate(d.name, id);
-  inTransaction(() => {
+  inTransaction(runtime(), () => {
     runtime()
       .storage.prepare(
         `UPDATE game SET name = ?, min_players = ?, max_players = ?, best_players = ?, play_time = ?, complexity = ?
@@ -264,26 +250,13 @@ export function editGame(id: number, changes: Record<string, unknown>): Game {
  * sees first. Rulebooks (#26) and Threads fill in their lists as they
  * arrive; storage removes them all by cascading from `game`.
  */
-export type Removal = {
-  game: Game;
-  goesWith: {
-    expansions: { id: number; name: string }[];
-    rulebooks: { id: number; name: string }[];
-    threads: { id: number; question: string }[];
-  };
-};
-
-export function removalOf(id: number): Removal {
-  const game = requireGame(id);
-  const expansions = game.expansions.map(({ id, name }) => ({ id, name }));
-  return { game, goesWith: { expansions, rulebooks: rulebooksGoingWith(id), threads: threadsGoingWith(id) } };
-}
-
-/** Remove a Game and everything its Removal lists. Any Member may. */
-export function removeGame(id: number): void {
+/**
+ * Delete a Game from storage; its Expansions, Rulebooks and Threads cascade.
+ * Removing a Game goes through removal.ts, which also deletes Rulebook files.
+ */
+export function deleteGame(id: number): void {
   requireGame(id);
   runtime().storage.prepare("DELETE FROM game WHERE id = ?").run(id);
-  removeLeftoverRulebookFiles();
 }
 
 // ---- Expansions ----
@@ -351,7 +324,7 @@ export function addExpansion(gameId: number, input: Record<string, unknown>): Ex
   const game = requireGame(gameId);
   const c = cleanChanges(input, game);
   refuseDuplicateExpansion(game, c.name);
-  const id = inTransaction(() => {
+  const id = inTransaction(runtime(), () => {
     const { lastInsertRowid } = runtime()
       .storage.prepare(
         `INSERT INTO expansion (game_id, name, min_players, max_players, best_players, play_time, complexity)
@@ -370,7 +343,7 @@ export function editExpansion(id: number, changes: Record<string, unknown>): Exp
   const game = requireGame(gameId);
   const c = cleanChanges({ ...current, ...changes }, game);
   refuseDuplicateExpansion(game, c.name, id);
-  inTransaction(() => {
+  inTransaction(runtime(), () => {
     runtime()
       .storage.prepare(
         `UPDATE expansion SET name = ?, min_players = ?, max_players = ?, best_players = ?, play_time = ?, complexity = ?
@@ -382,11 +355,10 @@ export function editExpansion(id: number, changes: Record<string, unknown>): Exp
   return requireExpansion(id);
 }
 
-/** Remove an Expansion from its base Game. Any Member may. */
-export function removeExpansion(id: number): void {
+/** Delete an Expansion from storage (its Rulebook cascades); removing one goes through removal.ts. */
+export function deleteExpansion(id: number): void {
   requireExpansion(id);
   runtime().storage.prepare("DELETE FROM expansion WHERE id = ?").run(id);
-  removeLeftoverRulebookFiles();
 }
 
 /** A base Game as played with some of its Expansions in play, combined by the fixed rules. */

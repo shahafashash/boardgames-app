@@ -9,15 +9,23 @@
 //   ])
 // gives a fake PDF for `phone.upload`, which test/fake-docling.mjs "extracts".
 
+/**
+ * Where Docling's JSON hints at a heading's place in the outline: `level` (a
+ * section header's level, when Docling gives one), `size` (the height of its
+ * box, a stand-in for font size; default 16) and `indent` (how far right of the
+ * margin its box starts, e.g. an entry on a contents page).
+ */
+export type Layout = { level?: number; size?: number; indent?: number };
+
 export type Block =
-  | { kind: "heading" | "title" | "text" | "page_header" | "page_footer" | "caption"; text: string; offPage?: boolean }
+  | ({ kind: "heading" | "title" | "text" | "page_header" | "page_footer" | "caption"; text: string; offPage?: boolean } & Layout)
   | { kind: "list_item"; text: string; marker: string }
   | { kind: "table"; rows: string[][] }
   | { kind: "picture"; children: Block[] };
 
-export const heading = (text: string): Block => ({ kind: "heading", text });
-export const title = (text: string): Block => ({ kind: "title", text });
-export const text = (text: string): Block => ({ kind: "text", text });
+export const heading = (text: string, layout: Layout = {}): Block => ({ kind: "heading", text, ...layout });
+export const title = (text: string, layout: Layout = {}): Block => ({ kind: "title", text, ...layout });
+export const text = (text: string, layout: Layout = {}): Block => ({ kind: "text", text, ...layout });
 export const listItem = (text: string, marker = "•"): Block => ({ kind: "list_item", text, marker });
 export const table = (rows: string[][]): Block => ({ kind: "table", rows });
 export const picture = (...children: Block[]): Block => ({ kind: "picture", children });
@@ -44,11 +52,12 @@ export function doclingJson(name: string, pages: Block[][]) {
   pages.forEach((blocks, index) => {
     const pageNo = index + 1;
     let y = HEIGHT - 40;
-    const prov = (block: { offPage?: boolean }, length: number) => {
+    const prov = (block: { offPage?: boolean } & Layout, length: number) => {
       const top = y;
-      y -= 20;
-      const l = block.offPage ? WIDTH + 30 : 50;
-      return [{ page_no: pageNo, bbox: { l, t: top, r: l + 400, b: top - 16, coord_origin: "BOTTOMLEFT" }, charspan: [0, length] }];
+      const size = block.size ?? 16;
+      y -= size + 4;
+      const l = block.offPage ? WIDTH + 30 : 50 + (block.indent ?? 0);
+      return [{ page_no: pageNo, bbox: { l, t: top, r: l + 400, b: top - size, coord_origin: "BOTTOMLEFT" }, charspan: [0, length] }];
     };
 
     const add = (block: Block, parent: { self_ref: string; children: { $ref: string }[] }, layer = "body") => {
@@ -115,7 +124,7 @@ export function doclingJson(name: string, pages: Block[][]) {
         orig: block.text,
         text: block.text,
       };
-      if (block.kind === "heading") item.level = 1;
+      if (block.kind === "heading") item.level = block.level ?? 1;
       texts.push(item);
       target.children.push({ $ref: ref });
     };

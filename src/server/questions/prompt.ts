@@ -75,18 +75,18 @@ export function exchangeText(answer: EarlierAnswer, outOfDate = false): string {
     .join("\n");
 }
 
-/** "Lantern Harbor", or "Lantern Harbor with the Kraken expansion". */
-export function gameTitle(game: string, expansions: string[]): string {
+/** The Game's name with the Expansions in play: "Lantern Harbor", or "Lantern Harbor with the Kraken expansion". */
+export function gameName(game: string, expansions: string[]): string {
   if (expansions.length === 0) return game;
   const names = expansions.length === 1 ? expansions[0] : `${expansions.slice(0, -1).join(", ")} and ${expansions.at(-1)}`;
   return `${game} with the ${names} expansion${expansions.length > 1 ? "s" : ""}`;
 }
 
-export function systemPrompt(title: string, rules: PromptRule[]): string {
+export function systemPrompt(game: string, rules: PromptRule[]): string {
   const numbered = rules
     .map((r, i) => `[${i + 1}] ${r.label}${r.expansion ? ` (${r.expansion} expansion)` : ""}\n${ruleText(r)}`)
     .join("\n\n");
-  return `You help a board game group at the table with ${title}.
+  return `You help a board game group at the table with ${game}.
 Answer ONLY from the numbered Rules below. Put the numbers of every Rule you used in "cited".
 Keep "answer" short: 1-4 sentences, plain language.
 First fill "quote": copy, word for word, the sentence(s) from the Rules that directly settle the Question. If no sentence settles it, "quote" is "" and the Question is not answerable.

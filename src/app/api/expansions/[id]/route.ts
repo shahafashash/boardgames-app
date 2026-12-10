@@ -1,5 +1,6 @@
 import { handle, idParam, readJson } from "@/server/http";
-import { editExpansion, removeExpansion, requireExpansion } from "@/server/library";
+import { editExpansion, requireExpansion } from "@/server/library";
+import { removeExpansion } from "@/server/removal";
 import { requireMemberOnPhone } from "@/server/phone";
 
 type Context = { params: Promise<{ id: string }> };

@@ -1,6 +1,9 @@
+import { handle } from "@/server/http";
 import { liveStream } from "@/server/live";
 import { currentQueue } from "@/server/model-queue";
 import { currentPick } from "@/server/pick";
+// Loaded with the live channel so that Threads hear about changed Rules (rule-events.ts) and push them.
+import "@/server/threads";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +14,5 @@ export const dynamic = "force-dynamic";
  * answering and whose are waiting).
  */
 export function GET(request: Request) {
-  return liveStream(request, () => ({ pick: { pick: currentPick() }, queue: { queue: currentQueue() } }));
+  return handle(() => liveStream(request, () => ({ pick: { pick: currentPick() }, queue: { queue: currentQueue() } })));
 }

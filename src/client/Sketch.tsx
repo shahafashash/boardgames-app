@@ -34,6 +34,8 @@ export function Sketch({ question }: { question: Question }) {
   }
 
   if (!sketch) {
+    // A Sketch illustrates the Rules an answer cites: a decline or an answer citing nothing has none.
+    if (!question.answer?.answerable || question.answer.cited.length === 0) return null;
     return (
       <p>
         <small>

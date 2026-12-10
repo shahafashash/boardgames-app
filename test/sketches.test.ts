@@ -37,10 +37,10 @@ async function imported(phone: Phone, path: string) {
   throw new Error("import never finished");
 }
 
-async function acceptedRulebook(owner: string, pdf: ReturnType<typeof rulebookPdf>) {
-  await dana.upload(`${owner}/rulebook`, "documents", [pdf]);
-  const rulebook = await imported(dana, `${owner}/rulebook`);
-  if (rulebook.status === "review") await dana.post(`${owner}/rulebook/accept`);
+async function acceptedRulebook(whose: string, pdf: ReturnType<typeof rulebookPdf>) {
+  await dana.upload(`${whose}/rulebook`, "documents", [pdf]);
+  const rulebook = await imported(dana, `${whose}/rulebook`);
+  if (rulebook.status === "review") await dana.post(`${whose}/rulebook/accept`);
 }
 
 const ROUND_SENTENCE = "Each round has three phases in order: Sail, Fish and Storm.";
@@ -102,7 +102,7 @@ function numberOf(body: any, label: string): number {
   return Number(found[1]);
 }
 
-type Scripted = { answer?: string; cite?: string; visual?: { kind: string; brief: string } };
+type Scripted = { answer?: string; cite?: string; answerable?: boolean; visual?: { kind: string; brief: string } };
 
 /**
  * The stand-in model answers each Question with the next of `answers` (the last
@@ -117,7 +117,7 @@ function scripted(answers: Scripted[], sketch: unknown = FLOWCHART) {
       quote: "",
       answer: a.answer ?? "Sail, then Fish, then Storm.",
       cited: a.cite ? [numberOf(body, a.cite)] : [],
-      answerable: true,
+      answerable: a.answerable ?? true,
       ask_back: "",
       suggestion: "",
       visual: a.visual ?? { kind: "none", brief: "" },
@@ -275,6 +275,28 @@ describe("a Member asks for a Sketch", () => {
 });
 
 describe("when a Sketch can't be drawn", () => {
+  it("a decline gets no Sketch, even when the model chose a kind, and none can be asked for", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ answer: "Ask the table.", answerable: false, visual: { kind: "flowchart", brief: "A round" } }]);
+
+    const declined = await ask(dana, "Can boats fly?");
+
+    expect(declined).toMatchObject({ status: "answered", answer: { answerable: false }, sketch: null });
+    expect((await dana.post(`/api/questions/${declined.id}/sketch`, { kind: "flowchart" })).status).toBe(409);
+    expect(sketchCalls()).toHaveLength(0);
+  });
+
+  it("an answer that cites no Rule gets no Sketch, and none can be asked for", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ visual: { kind: "flowchart", brief: "A round" } }]);
+
+    const uncited = await ask(dana, "What happens in a round?");
+
+    expect(uncited).toMatchObject({ status: "answered", answer: { cited: [] }, sketch: null });
+    expect((await dana.post(`/api/questions/${uncited.id}/sketch`, { kind: "flowchart" })).status).toBe(409);
+    expect(sketchCalls()).toHaveLength(0);
+  });
+
   it("a Sketch the model can't fill fails, the answer stays, and it can be asked for again", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     scripted([{ cite: "Rounds", visual: { kind: "flowchart", brief: "A round" } }], { title: "Nothing", phases: [], repeats: "" });

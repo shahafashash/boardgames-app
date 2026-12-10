@@ -128,7 +128,7 @@ export function clauseRules(items: Item[]): ClauseOutline | undefined {
         intro = { items: [...intro.items, ...own], example: [...intro.example, ...example.slice(1)] };
         continue;
       }
-      rules.push(draft(unit.number, pathOf(unit.number), [...intro.items, ...own], [...intro.example, ...example.slice(1)], "section"));
+      rules.push(draft(unit.number, pathOf(unit.number), [...intro.items, ...own], [...intro.example, ...example.slice(1)], "heading"));
     } else {
       rules.push(draft(unit.number, pathOf(unit.number), [...intro.items, ...unit.items], [...intro.example, ...example], "clause"));
     }
@@ -148,7 +148,7 @@ function pushTo(unit: Unit, item: Item, example: boolean) {
   if (unit.kind === "numbered") (unit.example ??= []).push(example);
 }
 
-function draft(clause: string, path: string[], items: Item[], example: boolean[], kind: "section" | "clause"): RuleDraft {
+function draft(clause: string, path: string[], items: Item[], example: boolean[], kind: "heading" | "clause"): RuleDraft {
   return { path, kind, clause, paragraphs: paragraphs(items.map((item, i) => (example[i] ? { ...item, example: true } : item))) };
 }
 

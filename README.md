@@ -32,8 +32,9 @@ and again after updating the code:
 
 Import Rulebooks before Game Night, not while someone is asking a Question: each PDF takes
 about 1–2 minutes and about 3–4 GB of memory, and imports run one at a time. Pages without
-a text layer are read by OCR automatically. If an import fails, the Game's Rulebook shows the
-reason and the PDFs can be attached again.
+a text layer are read by OCR automatically (a PDF whose pages all have text skips OCR, which is
+much faster). The Rulebook page shows how long each step of its last import took. If an import
+fails, the Game's Rulebook shows the reason and the PDFs can be attached again.
 
 ### Rule search
 

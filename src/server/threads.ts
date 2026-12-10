@@ -4,6 +4,7 @@ import type { Member } from "./members";
 import { requireGame } from "./library";
 import { askQuestion, questionsOfThread, questionView, readQuestion, type Exchange, type QuestionView } from "./questions";
 import { DEFAULT_ANSWER } from "./questions/settings";
+import { onRulesChanged } from "./rule-events";
 import { isRunning, runtime, type Runtime } from "./runtime";
 import { checkScope } from "./search";
 import { askForSketch } from "./sketches";
@@ -110,9 +111,9 @@ export function threadChanged(thread: number, rt: Runtime = runtime()): void {
 /**
  * Rules changed or were removed (a re-import, new errata, a later outline
  * review): push every Thread with an answer citing one of them, now marked
- * "may be out of date".
+ * "may be out of date". Rulebooks tell us through rule-events.ts.
  */
-export function rulesChanged(ruleIds: number[], rt: Runtime = runtime()): void {
+function pushThreadsCiting(ruleIds: number[], rt: Runtime): void {
   if (ruleIds.length === 0 || !isRunning(rt)) return;
   const threads = rt.storage
     .prepare(
@@ -122,6 +123,7 @@ export function rulesChanged(ruleIds: number[], rt: Runtime = runtime()): void {
     .all(...ruleIds) as { id: number }[];
   for (const { id } of threads) threadChanged(id, rt);
 }
+onRulesChanged("threads", pushThreadsCiting);
 
 export function threadView(id: number): ThreadView {
   const view = findThread(id);

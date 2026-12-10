@@ -3,7 +3,9 @@ import "server-only";
 /**
  * Rule search's numbers and model names, in one place: the spec keeps them open
  * (#19 may change how citations and search work), so change them here, or per
- * call with `searchRules(..., { settings })`, without restructuring anything.
+ * call with `searchRules(..., { settings })`, or for the whole app with the
+ * runtime's `search` (the test harness: `createTestApp({ search })`), without
+ * restructuring anything.
  * Defaults are the values validated in the model-comparison prototype (#17, #18).
  */
 export type SearchSettings = {
@@ -23,8 +25,8 @@ export type SearchSettings = {
   /** Okapi BM25 parameters. */
   bm25: { k1: number; b: number };
   embedModel: string;
-  /** Instruction the query is embedded with (Rules are embedded without one). */
-  queryInstruction: string;
+  /** Instruction the Question is embedded with (Rules are embedded without one). */
+  questionInstruction: string;
   /** Rules embedded per Ollama call, and how much of each Rule's text is embedded. */
   embedBatch: number;
   embedChars: number;
@@ -44,7 +46,7 @@ export const DEFAULT_SEARCH: SearchSettings = {
   factionMatches: 5,
   bm25: { k1: 1.2, b: 0.75 },
   embedModel: "qwen3-embedding:0.6b",
-  queryInstruction: "Given a question asked while playing a board game, retrieve the rulebook passages that answer it",
+  questionInstruction: "Given a question asked while playing a board game, retrieve the rulebook passages that answer it",
   embedBatch: 32,
   embedChars: 2000,
   rerankChars: 1500,

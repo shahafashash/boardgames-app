@@ -8,7 +8,7 @@ import { ruleChangesSince } from "./rulebooks";
 import { checkScope, searchRules, type FoundRule, type SearchScope } from "./search";
 import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
-import { answerSchema, exchangeText, gameTitle, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
+import { answerSchema, exchangeText, gameName, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
 import { DEFAULT_ANSWER } from "./questions/settings";
 import { sketchKindOf, sketchView, startSketch, type SketchView } from "./sketches";
 
@@ -175,10 +175,10 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
     ) as { id: number };
   activeOf(rt).set(id, { partial: null, watchers: new Set() });
 
-  const title = gameTitle(game.name, inPlay.map((e) => e.name));
+  const playing = gameName(game.name, inPlay.map((e) => e.name));
   const item: QueueItem = { work: "answer", question: id, gameId: game.id, game: game.name, member: member.name, text: question };
-  const queued = performance.now();
-  inModelQueue(item, () => answer(rt, id, question, asking, title, queued))
+  const queued = rt.elapsed();
+  inModelQueue(item, () => answer(rt, id, question, asking, playing, queued))
     .catch((error) => {
       if (!isRunning(rt)) return;
       const problem = error instanceof ApiError ? error.message : `Something went wrong: ${(error as Error).message}`;
@@ -198,8 +198,8 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
 }
 
 /** Search, then answer from the Rules found; runs when the model is free. */
-async function answer(rt: Runtime, id: number, question: string, asking: Asking, title: string, queued: number) {
-  const started = performance.now();
+async function answer(rt: Runtime, id: number, question: string, asking: Asking, playing: string, queued: number) {
+  const started = rt.elapsed();
   const update = (status: QuestionStatus, more: Partial<Record<"rules" | "answer" | "timing", string>> = {}) => {
     if (!isRunning(rt)) throw new Error("The server stopped");
     const sets = Object.keys(more).map((k) => `, ${k} = ?`).join("");
@@ -212,7 +212,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
   const exchanges = asking.earlier(id);
   // A follow-up is searched together with the Question before it.
   const found = await searchRules(asking.scope, question, { previous: exchanges.at(-1)?.question });
-  const searched = performance.now();
+  const searched = rt.elapsed();
   const supplied: AnswerRule[] = found.map((r) => ({
     id: r.id,
     label: r.label,
@@ -237,7 +237,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
           rt.ollama,
           DEFAULT_ANSWER,
           [
-            { role: "system", content: systemPrompt(title, prompt) },
+            { role: "system", content: systemPrompt(playing, prompt) },
             // The Thread so far: each earlier exchange as the Member's Question and the app's answer.
             ...exchanges.flatMap((e): ChatMessage[] => [
               { role: "user", content: e.question },
@@ -249,7 +249,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
           ({ strings }) => {
             const active = activeOf(rt).get(id);
             if (!active || !isRunning(rt)) return;
-            if (firstWords === null && strings.answer) firstWords = performance.now();
+            if (firstWords === null && strings.answer) firstWords = rt.elapsed();
             active.partial = { quote: strings.quote ?? "", answer: strings.answer ?? "" };
             changed(rt, id);
           },
@@ -257,7 +257,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
 
   const checked = checkAnswer(raw, prompt.map(ruleText));
   const stored: StoredAnswer = { ...checked, cited: checked.cited.map((i) => supplied[i].id) };
-  const done = performance.now();
+  const done = rt.elapsed();
   const timing: Timing = {
     waited: Math.round(started - queued),
     search: Math.round(searched - started),
@@ -267,7 +267,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
   const active = activeOf(rt).get(id);
   if (active) active.partial = null;
   // The Sketch waits its turn after the answer; it is stored as waiting before the answer shows.
-  const kind = sketchKindOf(checked.visual);
+  const kind = sketchKindOf(checked);
   if (kind && active) {
     active.sketch = startSketch(rt, id, kind, checked.visual.brief || question, () => {
       changed(rt, id);

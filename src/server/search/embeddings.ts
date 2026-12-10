@@ -1,5 +1,5 @@
 import "server-only";
-import type { Runtime } from "../runtime";
+import { stopwatch, type Runtime } from "../runtime";
 import { embed } from "./models";
 import type { SearchSettings } from "./settings";
 
@@ -25,11 +25,13 @@ export function searchedText(rule: Omit<SearchedRule, "id" | "corrects">): strin
 /**
  * Embed an accepted Rulebook's Rules ahead of the first search (errata linked to
  * a Rule are searched with it). Best effort: if Ollama isn't running now, the
- * first search embeds them instead.
+ * first search embeds them instead. Resolves to the milliseconds it took
+ * (waiting for other embedding work included), or null if it failed.
  */
-export function warmUp(rt: Runtime, rules: SearchedRule[], settings: SearchSettings): void {
+export function warmUp(rt: Runtime, rules: SearchedRule[], settings: SearchSettings): Promise<number | null> {
   const searched = rules.filter((r) => !r.corrects).map((r) => ({ id: r.id, text: searchedText(r) }));
-  ruleEmbeddings(rt, searched, settings).catch(() => undefined);
+  const took = stopwatch(rt);
+  return ruleEmbeddings(rt, searched, settings).then(took, () => null);
 }
 
 type Row = { rule_id: number; model: string; text: string; vector: Uint8Array };
@@ -77,9 +79,9 @@ function embeddedText(rule: Searchable, settings: SearchSettings) {
   return rule.text.slice(0, settings.embedChars);
 }
 
-/** The query's embedding, with the search instruction the embedding model expects. */
-export async function queryEmbedding(rt: Runtime, query: string, settings: SearchSettings): Promise<Float32Array> {
-  const [vector] = await embed(rt, [`Instruct: ${settings.queryInstruction}\nQuery: ${query}`], settings);
+/** The Question's embedding, with the search instruction (and "Query:" format) the embedding model expects. */
+export async function questionEmbedding(rt: Runtime, question: string, settings: SearchSettings): Promise<Float32Array> {
+  const [vector] = await embed(rt, [`Instruct: ${settings.questionInstruction}\nQuery: ${question}`], settings);
   return vector;
 }
 

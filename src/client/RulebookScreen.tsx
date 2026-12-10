@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, upload, type Rule, type Rulebook } from "@/client/api";
 
-/** `api`: the owner's API path, e.g. "/api/games/3" or "/api/expansions/5". */
+/** `api`: the Game's or Expansion's API path, e.g. "/api/games/3" or "/api/expansions/5". */
 export function RulebookScreen({ api, back, title }: { api: string; back: string; title: string }) {
   const [rulebook, setRulebook] = useState<Rulebook | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +100,14 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
         <section>
           <h2>Documents</h2>
           {rulebook.problem && <p role="alert">The last import failed: {rulebook.problem}</p>}
+          {rulebook.timing && (
+            <p>
+              <small>
+                Last import: reading the PDFs {seconds(rulebook.timing.extract)}, building Rules {seconds(rulebook.timing.build)}, linking{" "}
+                {seconds(rulebook.timing.link)}, embedding for search {rulebook.timing.embed === null ? "not done yet" : seconds(rulebook.timing.embed)}
+              </small>
+            </p>
+          )}
           <ul>
             {rulebook.documents.map((d) => (
               <li key={d.id}>
@@ -138,7 +146,7 @@ export function RulebookScreen({ api, back, title }: { api: string; back: string
               <details>
                 <summary>
                   {rule.citation}
-                  {rule.kind !== "section" && rule.kind !== "clause" && ` (${rule.kind})`}
+                  {rule.kind !== "heading" && rule.kind !== "clause" && ` (${rule.kind})`}
                   {rule.errata.length > 0 && " (corrected by errata)"}
                 </summary>
                 {rule.errata.map((e) => (
@@ -206,4 +214,9 @@ function RuleLinks({ rule, rules }: { rule: Rule; rules: Rule[] }) {
         ))}
     </>
   );
+}
+
+/** "0.4 s", "52 s". */
+function seconds(ms: number): string {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
 }

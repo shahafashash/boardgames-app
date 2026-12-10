@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createLive } from "@/server/live";
 import { openStorage } from "@/server/storage";
 import { setRuntime } from "@/server/runtime";
+import type { SearchSettings } from "@/server/search/settings";
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response;
 type RouteModule = Partial<Record<string, Handler>>;
@@ -216,6 +217,8 @@ export function createTestApp(
     ollama?: string;
     /** The reranker sidecar: reached at a URL, or started with a command (see test/fake-reranker.mjs). */
     reranker?: { url: string } | { command: string[] };
+    /** Rule search's numbers, where a test needs other ones than DEFAULT_SEARCH. */
+    search?: Partial<SearchSettings>;
   } = {},
 ): TestApp {
   const dir = mkdtempSync(join(tmpdir(), "game-night-test-"));
@@ -229,6 +232,7 @@ export function createTestApp(
     setRuntime({
       storage: openStorage(file),
       now: () => now,
+      elapsed: () => performance.now(),
       random: () => draws.shift() ?? 0,
       at: (when, task) => void scheduled.push({ when: when.getTime(), task }),
       live: createLive(),
@@ -238,6 +242,7 @@ export function createTestApp(
       // Local models faked at their HTTP or process boundary.
       ollama: options.ollama ?? NOWHERE,
       reranker: options.reranker ?? { url: NOWHERE },
+      search: options.search,
     });
   };
   start();

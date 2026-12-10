@@ -2,10 +2,10 @@ import "server-only";
 import { ApiError } from "./http";
 import { requireGame } from "./library";
 import { inModelQueue } from "./model-queue";
-import { acceptedRules, type Owner, type RuleView } from "./rulebooks";
+import { acceptedRules, type GameOrExpansion, type RuleView } from "./rulebooks";
 import { isRunning, type Runtime } from "./runtime";
 import { chat } from "./questions/chat";
-import { gameTitle, ruleText, type PromptRule } from "./questions/prompt";
+import { gameName, ruleText, type PromptRule } from "./questions/prompt";
 import { DEFAULT_SKETCH } from "./questions/settings";
 import { isSketchKind, SKETCH_KINDS, type SketchContent, type SketchKindName } from "@/sketch/kinds";
 
@@ -48,7 +48,7 @@ type QuestionRow = {
   sketch: string | null;
 };
 
-type StoredAnswer = { answer: string; cited: number[]; visual: { kind: string; brief: string } };
+type StoredAnswer = { answer: string; cited: number[]; answerable: boolean; visual: { kind: string; brief: string } };
 
 // Questions whose Sketch this server is drawing or has queued (one set per runtime).
 const working = new WeakMap<Runtime, Set<number>>();
@@ -59,9 +59,18 @@ function workingOn(rt: Runtime): Set<number> {
   return set;
 }
 
-/** The kind of Sketch an answer's `visual` asks for, if the app draws that kind. */
-export function sketchKindOf(visual: { kind: string }): SketchKindName | null {
-  return isSketchKind(visual.kind) ? visual.kind : null;
+/**
+ * Whether an answer can have a Sketch: a Sketch illustrates the Rules an answer
+ * cites, so a decline ("the Rulebook doesn't cover this") or an answer citing
+ * no Rule has none.
+ */
+export function canHaveSketch(answer: { answerable: boolean; cited: unknown[] }): boolean {
+  return answer.answerable && answer.cited.length > 0;
+}
+
+/** The kind of Sketch an answer asks for in its `visual`, if it can have one and the app draws that kind. */
+export function sketchKindOf(answer: { answerable: boolean; cited: unknown[]; visual: { kind: string } }): SketchKindName | null {
+  return canHaveSketch(answer) && isSketchKind(answer.visual.kind) ? answer.visual.kind : null;
 }
 
 /**
@@ -74,7 +83,7 @@ export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief
   const base = { kind, brief, problem: null, content: null };
   store(rt, id, { ...base, status: "waiting" } as StoredSketch);
   workingOn(rt).add(id);
-  const queued = performance.now();
+  const queued = rt.elapsed();
   const item = {
     work: "sketch" as const,
     question: id,
@@ -85,12 +94,12 @@ export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief
   };
   return inModelQueue(item, async () => {
     if (!isRunning(rt)) throw new Error("The server stopped");
-    const started = performance.now();
+    const started = rt.elapsed();
     store(rt, id, { ...base, status: "drawing" } as StoredSketch);
     notify();
     const content = await fill(rt, questionRow(rt, id), kind, brief);
     if (!isRunning(rt)) throw new Error("The server stopped");
-    const timing = { waited: Math.round(started - queued), total: Math.round(performance.now() - started) };
+    const timing = { waited: Math.round(started - queued), total: Math.round(rt.elapsed() - started) };
     store(rt, id, { ...base, status: "drawn", content, timing } as StoredSketch);
   })
     .catch((error) => {
@@ -117,7 +126,10 @@ export function askForSketch(rt: Runtime, id: number, body: Record<string, unkno
     throw new ApiError(409, "The Sketch is already being drawn");
   }
   const answer = JSON.parse(row.answer) as StoredAnswer;
-  const kind = body.kind === undefined ? sketchKindOf(answer.visual) : body.kind;
+  if (!canHaveSketch(answer)) {
+    throw new ApiError(409, answer.answerable ? "The answer cites no Rule to draw" : "The Rulebook doesn't cover this, so there is nothing to draw");
+  }
+  const kind = body.kind === undefined ? sketchKindOf(answer) : body.kind;
   if (!isSketchKind(kind)) {
     throw new ApiError(400, `Say which kind of Sketch to draw: ${Object.keys(SKETCH_KINDS).join(" or ")}`);
   }
@@ -141,17 +153,17 @@ export function sketchView(rt: Runtime, id: number, stored: string | null): Sket
 /** The second model call: the kind's schema, filled from the Rules the answer cites. */
 async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: string) {
   const answer = JSON.parse(row.answer ?? "{}") as Partial<StoredAnswer>;
-  const supplied = row.rules ? (JSON.parse(row.rules) as { id: number }[]).map((r) => r.id) : [];
-  const ruleIds = answer.cited?.length ? answer.cited : supplied;
   const expansions = JSON.parse(row.expansions) as { id: number; name: string }[];
-  const rules = currentRules(row.game_id, expansions, ruleIds);
-  const title = gameTitle(requireGame(row.game_id).name, expansions.map((e) => e.name));
+  // Only the cited Rules: the Sketch shows what they say, nothing more.
+  const rules = currentRules(row.game_id, expansions, answer.cited ?? []);
+  if (rules.length === 0) throw new ApiError(409, "The Rules this answer cites are gone: nothing to draw from");
+  const playing = gameName(requireGame(row.game_id).name, expansions.map((e) => e.name));
   const earlier = rt.storage
     .prepare("SELECT text FROM question WHERE thread_id = ? AND id < ? AND status = 'answered' ORDER BY id DESC LIMIT 1")
     .get(row.thread_id, row.id) as { text: string } | undefined;
 
   const { schema, guide, read } = SKETCH_KINDS[kind];
-  const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${title}.
+  const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${playing}.
 ${guide}
 Name game things only; the app does all the layout, so never give positions or sizes.
 Be faithful to the Rules below; never add things they don't say.
@@ -174,12 +186,15 @@ ${rules.map((r) => `${r.label}${r.expansion ? ` (${r.expansion} expansion)` : ""
 
 /** The Rules with these ids, as they read now (a Rule removed since is left out), in the order given. */
 function currentRules(gameId: number, expansions: { id: number; name: string }[], ids: number[]): PromptRule[] {
-  const owners: [Owner, string | null][] = [[{ game: gameId }, null], ...expansions.map((e): [Owner, string] => [{ expansion: e.id }, e.name])];
+  const inPlay: [GameOrExpansion, string | null][] = [
+    [{ game: gameId }, null],
+    ...expansions.map((e): [GameOrExpansion, string] => [{ expansion: e.id }, e.name]),
+  ];
   const found = new Map<number, PromptRule>();
-  for (const [owner, expansion] of owners) {
+  for (const [whose, expansion] of inPlay) {
     let rules: RuleView[];
     try {
-      rules = acceptedRules(owner);
+      rules = acceptedRules(whose);
     } catch {
       continue; // no accepted Rulebook (any more)
     }
