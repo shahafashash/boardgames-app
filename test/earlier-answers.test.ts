@@ -118,6 +118,30 @@ describe("suggesting earlier exchanges while typing", () => {
     expect(await suggested(dana, "boats in a sto ")).toEqual([]);
   });
 
+  it("one typed word is enough to suggest an exchange sharing it; a word being typed that matches nothing counts against", async () => {
+    answering("Back to port.");
+    await ask(dana, "Do boats at sea go back to port in a storm?");
+
+    expect(await suggested(dana, "storm ")).toEqual([["Do boats at sea go back to port in a storm?", "Back to port."]]);
+    expect(await suggested(dana, "storm xyl")).toEqual([]);
+  });
+
+  it("a word being typed counts from its third letter, so it can tell two exchanges apart", async () => {
+    answering("Back to port.", "At dawn.");
+    await ask(dana, "Do boats sink in a storm?");
+    await ask(dana, "When does the storm end?");
+
+    expect(await suggested(dana, "storm boa")).toEqual([["Do boats sink in a storm?", "Back to port."]]);
+  });
+
+  it("an exchange sharing half the typed words is suggested; one sharing fewer is not", async () => {
+    answering("Back to port.");
+    await ask(dana, "Do boats sink in a storm?");
+
+    expect(await suggested(dana, "storm boats lantern berth ")).toEqual([["Do boats sink in a storm?", "Back to port."]]);
+    expect(await suggested(dana, "storm boats lantern berth fish ")).toEqual([]);
+  });
+
   it("the closest match comes first, at most 3 are suggested, and a Question asked again is suggested once, with its latest answer", async () => {
     answering("Old answer.", "Latest answer.", "Fishing answer.", "Lantern answer.", "Berth answer.");
     await ask(dana, "Do boats at sea go back to port in a storm?");

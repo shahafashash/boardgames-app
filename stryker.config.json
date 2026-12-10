@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts",
+    "related": false
+  },
+  "mutate": [
+    "src/server/**/*.ts",
+    "src/sketch/**/*.ts",
+    "!src/server/migrations.ts",
+    "!src/server/rulebook-routes.ts"
+  ],
+  "coverageAnalysis": "perTest",
+  "tsconfigFile": "stryker-skips-tsconfig-rewrite.json",
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "concurrency": 6,
+  "timeoutMS": 10000,
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": { "fileName": "reports/mutation/index.html" },
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "tempDirName": ".stryker-tmp"
+}

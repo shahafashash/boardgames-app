@@ -144,6 +144,82 @@ describe("Rulebooks that number their clauses", () => {
   });
 });
 
+describe("details of numbered Rulebooks", () => {
+  it("chapters and clauses numbered past 9 are found, their titles lose the faction's icon letters, and they can be cited", async () => {
+    const rules = await importPages([
+      [
+        heading("10. Otters OO"),
+        heading("10.1 Rivers"),
+        listItem("Swimming. Otters swim across rivers, then dive as in 10.1.10.", "10.1.9"),
+        listItem("Diving. Otters dive under a raft.", "10.1.10"),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["10 Otters › 10.1 Rivers › 10.1.9 Swimming", "10 Otters › 10.1 Rivers › 10.1.10 Diving"]);
+    expect(rules[0].links.references).toEqual([rules[1].id]);
+  });
+
+  it("a clause citing another clause twice links to it once", async () => {
+    const rules = await importPages([
+      [heading("1. Basics"), heading("1.1 Turns"), listItem("Order. Play clockwise (1.1.2), skipping as in 1.1.2.II.", "1.1.1"), listItem("Skip. Skip a turn.", "1.1.2")],
+    ]);
+
+    expect(rules[0].links.references).toEqual([rules[1].id]);
+  });
+
+  it("a clause title with no full stop in its first 60 characters is cut at a word, marked with …", async () => {
+    const rules = await importPages([
+      [
+        heading("1. Basics"),
+        heading("1.1 Moving"),
+        listItem("Pawns move between neighbouring groves along the river bank when the moon is full", "1.1.1"),
+        listItem("Rafts. Rafts carry two pawns.", "1.1.2"),
+      ],
+    ]);
+
+    expect(rules[0].label).toBe("1 Basics › 1.1 Moving › 1.1.1 Pawns move between neighbouring groves along the river bank…");
+  });
+
+  it("a two-level number in running text is a quantity, not a clause", async () => {
+    const rules = await importPages([
+      [
+        heading("1. Basics"),
+        heading("1.1 Scoring"),
+        listItem("Winter. Fruit left out is scored.", "1.1.1"),
+        text("1.5 points are scored for each pear."),
+        listItem("Spring. Nothing is scored.", "1.1.2"),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.clause, r.text])).toEqual([
+      ["1.1.1", "1.1.1 Winter. Fruit left out is scored.\n\n1.5 points are scored for each pear."],
+      ["1.1.2", "1.1.2 Spring. Nothing is scored."],
+    ]);
+  });
+
+  it("examples after a clause stay with it as examples; an unnumbered heading after the clauses starts a Rule of its own", async () => {
+    const rules = await importPages([
+      [
+        heading("1. Basics"),
+        heading("1.1 Turns"),
+        listItem("Order. Play clockwise.", "1.1.1"),
+        text("Example: Ann plays, then Ben."),
+        heading("Ordering Example"),
+        text("Cara plays last."),
+        listItem("End. The game ends after winter.", "1.1.2"),
+        heading("Variants"),
+        text(`Play with open hands for a gentler game. ${words(25)}`),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.text, r.examples])).toEqual([
+      ["1 Basics › 1.1 Turns › 1.1.1 Order", "1.1.1 Order. Play clockwise.", ["Example: Ann plays, then Ben.", "Ordering Example", "Cara plays last."]],
+      ["1 Basics › 1.1 Turns › 1.1.2 End", "1.1.2 End. The game ends after winter.", []],
+      ["Variants", `Play with open hands for a gentler game. ${words(25)}`, []],
+    ]);
+  });
+});
+
 describe("the outline review of a numbered Rulebook", () => {
   it("is skipped when the clause numbers form a complete tree: rules features turn on at once", async () => {
     await importPages([
@@ -277,6 +353,26 @@ describe("exception links", () => {
     expect(byClause["5.2.3"].links.changes).toEqual([]);
     expect(byClause["5.1.1"].links.changes).toEqual([]);
     expect(byClause["1.1.3"].links.changedBy).toEqual([]);
+  });
+
+  it("a faction Rule like several general Rules changes the one it is most like", async () => {
+    const rules = await importPages([
+      [
+        heading("1. Basics"),
+        heading("1.1 Actions"),
+        listItem("Crafting. To craft a card, a player exhausts workshops matching the card's suit.", "1.1.1"),
+        listItem("Crafting Tools. To craft a tool, a player exhausts workshops and burrows.", "1.1.2"),
+      ],
+      [
+        heading("5. Badgers"),
+        heading("5.2 Faction Rules and Abilities"),
+        listItem("Burrow Crafting. Badgers craft cards by exhausting burrows instead of workshops, matching the card's suit.", "5.2.1"),
+        listItem("Tunnels. Badgers dig tunnels.", "5.2.2"),
+      ],
+    ]);
+    const byClause = Object.fromEntries(rules.map((r) => [r.clause, r]));
+
+    expect(byClause["5.2.1"].links.changes).toEqual([byClause["1.1.1"].id]);
   });
 
   it("replacing a numbered document keeps its clause links", async () => {

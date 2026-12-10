@@ -30,3 +30,7 @@ __pycache__/
 evals/runs/*/answers.jsonl
 evals/runs/*/outline.json
 evals/runs/*/review.md
+
+# Mutation testing (npm run mutate): reports, incremental state and sandboxes
+reports/
+.stryker-tmp/
