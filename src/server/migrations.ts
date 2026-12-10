@@ -204,4 +204,8 @@ export const migrations: string[] = [
   `
   ALTER TABLE question ADD COLUMN sketch TEXT;
   `,
+  // 14: how long a Rulebook's last import took (JSON: milliseconds to extract, build, link, embed).
+  `
+  ALTER TABLE rulebook ADD COLUMN timing TEXT;
+  `,
 ];

@@ -156,6 +156,8 @@ export type Rulebook = {
   rulesFeatures: boolean;
   documents: { id: number; name: string; pages: number | null }[];
   rules: Rule[];
+  /** Milliseconds each step of the last import took; `embed` is null until embedded. */
+  timing: { extract: number; build: number; link: number; embed: number | null } | null;
 };
 
 /** A Rule as an answer shows it: label + pages (each opens its page image), with errata that win over it. */

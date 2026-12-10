@@ -19,13 +19,15 @@ import { openStorage, type Storage } from "./storage";
 export type Runtime = {
   storage: Storage;
   now: () => Date;
+  /** Milliseconds on a monotonic clock, for how long work took (see `stopwatch`). */
+  elapsed: () => number;
   /** A number in [0, 1), like Math.random. */
   random: () => number;
   /** Run `task` once the clock reaches `when` (e.g. a Vote's timer). Lost on restart: re-check on read. */
   at: (when: Date, task: () => void) => void;
   live: Live;
   files: string;
-  /** Run as `[...docling, outDir, pdf]`; python/docling_extract.py documents the contract. */
+  /** Run as `[...docling, outDir, pdf, outDir, pdf, ...]` (one run per import); python/docling_extract.py documents the contract. */
   docling: string[];
   /** Ollama's base URL, for embeddings (and, later, answers). */
   ollama: string;
@@ -47,6 +49,7 @@ export function runtime(): Runtime {
   slot.__gameNightRuntime ??= {
     storage: openStorage(process.env.BOARDGAMES_DB ?? join(process.cwd(), "data", "boardgames.sqlite")),
     now: () => new Date(),
+    elapsed: () => performance.now(),
     random: Math.random,
     at: (when, task) => setTimeout(task, Math.max(0, when.getTime() - Date.now())).unref(),
     live: createLive(),
@@ -62,6 +65,12 @@ export function runtime(): Runtime {
 
 function pythonCommand() {
   return join(process.cwd(), "python", ".venv", "bin", "python");
+}
+
+/** Starts timing on the runtime's monotonic clock: each call gives the whole milliseconds since. */
+export function stopwatch(rt: Runtime): () => number {
+  const start = rt.elapsed();
+  return () => Math.round(rt.elapsed() - start);
 }
 
 /** Whether `rt` is still the server's runtime (work outliving a stop or a test should end quietly). */

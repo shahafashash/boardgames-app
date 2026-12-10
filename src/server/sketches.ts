@@ -83,7 +83,7 @@ export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief
   const base = { kind, brief, problem: null, content: null };
   store(rt, id, { ...base, status: "waiting" } as StoredSketch);
   workingOn(rt).add(id);
-  const queued = performance.now();
+  const queued = rt.elapsed();
   const item = {
     work: "sketch" as const,
     question: id,
@@ -94,12 +94,12 @@ export function startSketch(rt: Runtime, id: number, kind: SketchKindName, brief
   };
   return inModelQueue(item, async () => {
     if (!isRunning(rt)) throw new Error("The server stopped");
-    const started = performance.now();
+    const started = rt.elapsed();
     store(rt, id, { ...base, status: "drawing" } as StoredSketch);
     notify();
     const content = await fill(rt, questionRow(rt, id), kind, brief);
     if (!isRunning(rt)) throw new Error("The server stopped");
-    const timing = { waited: Math.round(started - queued), total: Math.round(performance.now() - started) };
+    const timing = { waited: Math.round(started - queued), total: Math.round(rt.elapsed() - started) };
     store(rt, id, { ...base, status: "drawn", content, timing } as StoredSketch);
   })
     .catch((error) => {

@@ -72,6 +72,19 @@ describe("importing a Rulebook", () => {
     expect(image.body.toString()).toBe("PNG Spire Rules page 2");
   });
 
+  it("the Rulebook shows how long each step of its import took", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [[heading("Setup"), text(`Shuffle the deck. ${words(25)}`)]]),
+      rulebookPdf("Spire FAQ", [[heading("Questions"), text(`Can I pass? Yes. ${words(25)}`)]]),
+    ]);
+
+    const { timing } = await imported();
+
+    // Milliseconds; embedding happens once the outline is accepted (and needs Ollama).
+    expect(timing).toEqual({ extract: expect.any(Number), build: expect.any(Number), link: expect.any(Number), embed: null });
+    expect(timing.extract).toBeGreaterThan(0); // Docling is a process of its own
+  });
+
   it("a Rule that runs onto the next page lists both pages", async () => {
     await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
       rulebookPdf("Spire Rules", [[heading("Setup"), text(`Shuffle the deck. ${words(25)}`)], [text("Then deal.")]]),

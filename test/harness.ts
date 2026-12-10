@@ -232,6 +232,7 @@ export function createTestApp(
     setRuntime({
       storage: openStorage(file),
       now: () => now,
+      elapsed: () => performance.now(),
       random: () => draws.shift() ?? 0,
       at: (when, task) => void scheduled.push({ when: when.getTime(), task }),
       live: createLive(),

@@ -1,6 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fontSize, headingLevels, type ContentsEntry, type HeadingFacts } from "./levels";
 import { isContentsTable } from "./rules";
@@ -47,23 +47,49 @@ export type DoclingDocument = {
 
 export type Extraction = { document: DoclingDocument; pageCount: number; dir: string };
 
+/** Docling could not read the PDF at `index` (or could not start: index 0). */
+export class ExtractionError extends Error {
+  constructor(
+    readonly index: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /**
- * Run Docling on one PDF, writing doc.json and page-N.png into `outDir`.
- * Rejects with Docling's own last words when the process fails.
+ * Run Docling once on these PDFs, in order, writing each one's doc.json and
+ * page-N.png into its `outDir` (one run, so Docling loads its models once).
+ * Rejects with an ExtractionError naming the first PDF not read, with
+ * Docling's own last words.
  */
-export async function extract(command: string[], pdf: string, outDir: string): Promise<Extraction> {
+export async function extract(command: string[], documents: { pdf: string; outDir: string }[]): Promise<Extraction[]> {
   const [program, ...args] = command;
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(program, [...args, outDir, pdf], { stdio: ["ignore", "ignore", "pipe"] });
+  // A doc.json left from an earlier run must not pass for this run's.
+  await Promise.all(documents.map((d) => rm(join(d.outDir, "doc.json"), { force: true })));
+  const pairs = documents.flatMap((d) => [d.outDir, d.pdf]);
+  const failed = await new Promise<string | null>((resolve) => {
+    const child = spawn(program, [...args, ...pairs], { stdio: ["ignore", "ignore", "pipe"] });
     let errors = "";
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       errors = (errors + chunk).slice(-4000);
     });
-    child.on("error", (error) => reject(new Error(`Docling could not start (${error.message}); see the README to set it up`)));
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(lastLine(errors) || `Docling exited with ${code}`))));
+    child.on("error", (error) => resolve(`Docling could not start (${error.message}); see the README to set it up`));
+    child.on("close", (code) => resolve(code === 0 ? null : lastLine(errors) || `Docling exited with ${code}`));
   });
-  const document = JSON.parse(await readFile(join(outDir, "doc.json"), "utf8")) as DoclingDocument;
-  return { document, pageCount: Object.keys(document.pages ?? {}).length, dir: outDir };
+  const extractions: Extraction[] = [];
+  for (const [index, { outDir }] of documents.entries()) {
+    let json: string;
+    try {
+      json = await readFile(join(outDir, "doc.json"), "utf8");
+    } catch {
+      throw new ExtractionError(index, failed ?? "Docling wrote no result");
+    }
+    const document = JSON.parse(json) as DoclingDocument;
+    extractions.push({ document, pageCount: Object.keys(document.pages ?? {}).length, dir: outDir });
+  }
+  if (failed) throw new ExtractionError(documents.length - 1, failed);
+  return extractions;
 }
 
 function lastLine(text: string) {

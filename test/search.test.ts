@@ -236,6 +236,17 @@ describe("embeddings", () => {
       .filter((t) => !t.startsWith("Instruct:"))
       .map((t) => t.split("\n")[0]);
 
+  it("the Rulebook shows how long embedding its Rules took", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+
+    let timing;
+    for (let i = 0; i < 100 && !timing?.embed; i++) {
+      timing = (await dana.get(`/api/games/${gameId}/rulebook`)).body.rulebook.timing;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(timing.embed).toEqual(expect.any(Number));
+  });
+
   it("Rules are embedded once, when the Rulebook is accepted, not on every search", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     for (let i = 0; i < 100 && embeddedRules().length < 3; i++) await new Promise((r) => setTimeout(r, 10));
