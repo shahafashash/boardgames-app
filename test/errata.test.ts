@@ -141,6 +141,90 @@ describe("errata", () => {
     expect(errata).toMatchObject({ label: "Page 1", corrects: null });
   });
 
+  it("a note under an errata heading alone names what it corrects in its first sentence", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(rulebookPdf("Spire Errata", [[heading("Errata"), text("In Combat, enemies act twice. Ignore the old wording about Setup.")]]));
+
+    const errata = (await dana.get(`/api/games/${gameId}/rules`)).body.rules.find((r: any) => r.kind === "errata");
+    expect(errata).toMatchObject({ label: "Errata", corrects: { label: "Combat" } });
+  });
+
+  it("a note naming more of a Rule's headings corrects that Rule", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Spire Rules", [
+        [heading("Combat", { level: 1 }), text(`Fight the enemy. ${words(25)}`)],
+        [heading("Boss", { level: 1 }), heading("Combat", { level: 2 }), text(`Fight the boss. ${words(25)}`)],
+      ]),
+    ]);
+    await imported();
+
+    await addAndImport(rulebookPdf("Spire Errata", [[text("Boss Combat: The boss acts first.")]]));
+
+    const errata = (await imported()).rules.find((r: any) => r.kind === "errata");
+    expect(errata.corrects.label).toBe("Boss › Combat");
+  });
+
+  it("an errata document's notes: cover text is left out, headings straight after each other name a note together, and a note runs on until the next", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(
+      rulebookPdf("Spire Errata", [
+        [
+          text("These corrections apply to the first printing."),
+          heading("Errata"),
+          heading("Combat"),
+          text("Enemies act twice."),
+          text("This replaces the old count."),
+          heading("Setup"),
+          text("Deal six cards."),
+        ],
+      ]),
+    );
+
+    const errata = (await dana.get(`/api/games/${gameId}/rules`)).body.rules.filter((r: any) => r.kind === "errata");
+    expect(errata.map((r: any) => [r.label, r.text, r.corrects?.label])).toEqual([
+      ["Errata › Combat", "Enemies act twice.\n\nThis replaces the old count.", "Combat"],
+      ["Setup", "Deal six cards.", "Setup"],
+    ]);
+  });
+
+  it("an errata section nested in a FAQ chapter has a Rule per note, each note running on until the next", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(
+      rulebookPdf("Spire FAQ", [
+        [
+          heading("Spire FAQ", { level: 1 }),
+          text(`Answers about rewards. ${words(25)}`),
+          heading("Errata", { level: 2 }),
+          text("Setup: Deal six cards."),
+          text("Shuffle the deck first."),
+        ],
+      ]),
+    );
+
+    const rules = (await dana.get(`/api/games/${gameId}/rules`)).body.rules;
+    expect(rules.slice(2).map((r: any) => [r.label, r.kind, r.text])).toEqual([
+      ["Spire FAQ", "heading", `Answers about rewards. ${words(25)}`],
+      ["Spire FAQ › Errata › Setup", "errata", "Setup: Deal six cards.\n\nShuffle the deck first."],
+    ]);
+  });
+
+  it("an errata section whose notes name nothing is one errata Rule", async () => {
+    await acceptedRulebook();
+
+    await addAndImport(
+      rulebookPdf("Spire FAQ", [[heading("Rewards"), text(`Skipping a reward is allowed. ${words(25)}`), heading("Errata"), text("the boss card shows 12 health; it has 15.")]]),
+    );
+
+    const rules = (await dana.get(`/api/games/${gameId}/rules`)).body.rules;
+    expect(rules.slice(2).map((r: any) => [r.label, r.kind])).toEqual([
+      ["Rewards", "heading"],
+      ["Errata", "errata"],
+    ]);
+  });
+
   it("errata win over Rules of the same Rulebook only", async () => {
     const expansionId = (await dana.post(`/api/games/${gameId}/expansions`, { name: "Downfall" })).body.expansion.id;
     await acceptedRulebook();

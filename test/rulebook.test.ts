@@ -520,6 +520,58 @@ describe("guessing the outline's hierarchy", () => {
     expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Fleeing", "Scoring"]);
   });
 
+  it("sizes within a tenth of each other are one level, wherever the biggest heading first appears", async () => {
+    const rules = await importPages([
+      [
+        heading("Welcome", { size: 16 }),
+        long("A game of climbing."),
+        heading("Combat", { size: 20 }),
+        long("Fights happen on the board."),
+        heading("Scoring", { size: 18 }),
+        long("Count your gold."),
+        heading("Bonus Gold", { size: 14 }),
+        long("Bosses pay double."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Welcome", "Combat", "Scoring", "Scoring › Bonus Gold"]);
+  });
+
+  it("Docling's levels nest headings even when the Rulebook opens with a deeper one", async () => {
+    const rules = await importPages([
+      [
+        heading("Welcome", { level: 2 }),
+        long("A game of climbing."),
+        heading("Combat", { level: 1 }),
+        long("Fights happen on the board."),
+        heading("Boss Setup", { level: 2 }),
+        long("Place the boss."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Welcome", "Combat", "Combat › Boss Setup"]);
+  });
+
+  it("a contents page's indents a few points apart are one level", async () => {
+    const rules = await importPages([
+      [heading("Contents"), text("Combat 2", { indent: 10 }), text("Boss Setup 2", { indent: 30 }), text("Scoring 3", { indent: 14 })],
+      [heading("Combat"), long("Fights happen on the board."), heading("Boss Setup"), long("Place the boss.")],
+      [heading("Scoring"), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Scoring"]);
+  });
+
+  it("a contents table's numbering nests three levels deep and past chapter 9", async () => {
+    const rules = await importPages([
+      [heading("Contents"), table([["10 Combat", "2"], ["10.1 Bosses", "2"], ["10.1.1 Boss Setup", "2"], ["11 Scoring", "3"]])],
+      [heading("Combat"), heading("Bosses"), long("Bosses are big."), heading("Boss Setup"), long("Place the boss.")],
+      [heading("Scoring"), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat › Bosses", "Combat › Bosses › Boss Setup", "Scoring"]);
+  });
+
   it("a Rulebook whose headings all look alike keeps a flat outline", async () => {
     const rules = await importPages([[heading("Setup"), long("Shuffle."), heading("Turns"), long("Draw a card.")]]);
 
@@ -641,5 +693,99 @@ describe("splitting sections into smaller Rules", () => {
         "At the end of your turn, in order:\n\n1. Reset - Discard your hand.\n\n2. Draw - Draw five new cards.\n\n3. Enemies - Each enemy acts.\n\n4. Upkeep - Remove expired effects.",
       ],
     ]);
+  });
+});
+
+describe("details of the outline a Member would notice", () => {
+  it("a section with several reference tables numbers them", async () => {
+    const rules = await importPages([
+      [],
+      [],
+      [heading("Rewards"), text(`Rewards depend on the floor. ${words(25)}`), table([["Floor", "Gold"], ["1", "10"]]), table([["Floor", "Cards"], ["1", "3"]])],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Rewards", "Rewards › Table 1", "Rewards › Table 2"]);
+  });
+
+  it("a table of numbers later in the book is a Rule; one like a contents list in the first pages is not", async () => {
+    const rules = await importPages([
+      [heading("Welcome"), text(`Spire Climb is a game of climbing. ${words(25)}`)],
+      [table([["Setup", "3"], ["Rewards", "3"]])],
+      [heading("Rewards"), text(`Gold by floor. ${words(25)}`), table([["Floor", "Gold"], ["1", "10"], ["2", "20"], ["3", "30"]])],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Welcome", "Rewards", "Rewards › Table"]);
+  });
+
+  it("fewer than four entries, or entries out of alphabetical order, are not split as a glossary", async () => {
+    const rules = await importPages([
+      [heading("Turn"), text("Artifact - Use it once."), text("Block - Keep it a turn."), text(`Draw - Take five. ${words(25)}`)],
+      [
+        heading("Cleanup"),
+        text("Reset - Discard your hand."),
+        text("Draw - Draw five new cards."),
+        text("Upkeep - Remove expired effects."),
+        text(`Enemies - Each enemy acts. ${words(25)}`),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Turn", "Cleanup"]);
+  });
+
+  it("a section too long to search as one is split even when it has only two entries", async () => {
+    const rules = await importPages([[heading("Relics"), text(`Zeta Charm - ${words(130)}`), text(`Anchor - ${words(130)}`)]]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Relics › Zeta Charm", "Relics › Anchor"]);
+  });
+
+  it("a question answered in ordinary rules text stays in its section", async () => {
+    const rules = await importPages([[heading("Climbing"), text(`Can I climb twice in a turn? Only with a rope card. ${words(25)}`)]]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Climbing"]);
+  });
+
+  it("an index runs on under letter headings, and over entries ending in page numbers, until the Rules resume", async () => {
+    const rules = await importPages([
+      [heading("Setup"), text(`Shuffle the deck. ${words(25)}`)],
+      [heading("Index"), text("Block, 3"), heading("A"), text("Attack, see Strike"), heading("Boss and Bosses"), text("Boss, 2"), text("Bosses, 5")],
+      [heading("Earning Credits"), text(`Credits buy cards at the shop. ${words(25)}`)],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup", "Earning Credits"]);
+  });
+
+  it("an example section's heading opens its first paragraph only; designers' notes in any spelling are examples", async () => {
+    const rules = await importPages([
+      [
+        heading("Attacks"),
+        text(`Attacks deal damage to one enemy. ${words(25)}`),
+        heading("Attack Example"),
+        text("Ann plays Strike."),
+        text("The slime loses 6."),
+        heading("Designer's Note"),
+        text("We liked it."),
+        heading("Designers' Notes"),
+        text("We still like it."),
+      ],
+    ]);
+
+    expect(rules.map((r) => [r.label, r.examples])).toEqual([
+      ["Attacks", ["Attack Example\nAnn plays Strike.", "The slime loses 6.", "Designer's Note\nWe liked it.", "Designers' Notes\nWe still like it."]],
+    ]);
+  });
+
+  it("only a paragraph that opens with an example is one", async () => {
+    const rules = await importPages([[heading("Moving"), text(`Move one pawn, for example to the camp. ${words(25)}`)]]);
+
+    expect(rules[0]).toMatchObject({ text: `Move one pawn, for example to the camp. ${words(25)}`, examples: [] });
+  });
+
+  it("a heading with 20 words folds into the next one; with 21 it is a Rule of its own", async () => {
+    const rules = await importPages([
+      [heading("Twenty"), text(words(20)), heading("Next"), text(`Next words. ${words(25)}`)],
+      [heading("Twenty-one"), text(words(21)), heading("Last"), text(`Last words. ${words(25)}`)],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Twenty › Next", "Twenty-one", "Last"]);
   });
 });

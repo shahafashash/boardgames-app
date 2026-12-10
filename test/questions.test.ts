@@ -330,6 +330,21 @@ describe("declining", () => {
     expect(question.answer.cited.map((r: any) => r.id)).toEqual(question.rules.slice(0, 3).map((r: any) => r.id));
   });
 
+  it("with no Rules to answer from, the Question is declined without asking the model", async () => {
+    await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
+      rulebookPdf("Lantern Harbor Rules", [[heading("Storms"), text(`${STORM_SENTENCE} ${words(20)}`)]]),
+    ]);
+    const [storms] = (await imported(dana, `/api/games/${gameId}/rulebook`)).rules;
+    await dana.delete(`/api/rules/${storms.id}`);
+    await dana.post(`/api/games/${gameId}/rulebook/accept`);
+
+    const { question } = await ask(dana, "What happens in a storm?");
+
+    expect(question.status).toBe("answered");
+    expect(question.answer).toMatchObject({ answerable: false, answer: "The rulebook doesn't cover this.", cited: [], quoteFound: null });
+    expect(models.calls.filter((c) => c.path === "/api/chat")).toHaveLength(0);
+  });
+
   it("when the reason behind a Question is unclear, the answer asks one question back", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     models.answerWith({
