@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-light="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Player Aid design system specimen</title>
+<style>
+/* ── Fonts (self-hosted, variable) ───────────────────────────── */
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url("fonts/bricolage-grotesque-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url("fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-weight:300 900;font-display:swap;src:url("fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Figtree";font-weight:300 900;font-display:swap;src:url("fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Shantell Sans";font-weight:300 800;font-display:swap;src:url("fonts/shantell-sans-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+
+/* ── Tokens: constant across modes ───────────────────────────── */
+:root{
+  --font-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --font-body:"Figtree",ui-sans-serif,system-ui,sans-serif;
+  --font-draw:"Shantell Sans","Figtree",sans-serif;
+
+  --ink:#16203A;            /* the card back; text on bands */
+  --ask:#F2A93B; --rules:#2BA39A; --pick:#E9665A;
+  --danger:#B3261E; --on-danger:#FFFFFF;
+  /* Game monogram hues: never amber, teal or coral */
+  --g-cobalt:#4469CF; --g-plum:#8E57B0; --g-moss:#5E7F3A; --g-umber:#9A5B33; --g-sky:#2B77AB; --g-rose:#B0507D;
+
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px; --s-10:40px; --s-14:56px;
+  --r-card:18px; --r-control:12px; --r-tab:14px; --r-tile:10px; --r-pill:999px;
+  --hit:44px;
+
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-in-out:cubic-bezier(.65,0,.35,1);
+  --t-press:120ms; --t-fast:160ms; --t-base:220ms; --t-deal:340ms;
+}
+
+/* ── Tokens: dark (the table at night) ───────────────────────── */
+[data-theme="dark"]{
+  color-scheme:dark;
+  --table:#16203A; --table-raised:#1D2948; --rail:#101830; --line:#2C3A60; --field-line:#7A88AA;
+  --on-table:#E8ECF5; --on-table-muted:#A9B4CF;
+  --stock:#EEF0F4; --stock-tucked:#DEE2EA; --stock-rule:#C5CBD8; --stock-well:#FFFFFF; --stock-field-line:#6F7C9A;
+  --on-stock:#16203A; --on-stock-muted:#4A5677;
+  --ask-mark:#F2A93B; --rules-mark:#2BA39A; --pick-mark:#E9665A;     /* a section colour drawn on the table */
+  --ask-text:#8F560A; --rules-text:#17706A; --pick-text:#B4372D;     /* a section colour as text on card stock */
+  --rules-numeral:#4CC3B8;                                           /* Rule numbers set on the table */
+  --danger-text:#9A2A21; --danger-mark:#FF8F84;
+  --neutral-band:#16203A; --on-neutral-band:#EEF0F4;
+  --nav-on:#EEF0F4; --on-nav-on:#16203A;
+  --shadow-card:0 18px 34px -8px rgb(3 7 20 / .65),0 2px 4px rgb(3 7 20 / .4);
+  --shadow-tucked:0 6px 16px rgb(5 10 25 / .35);
+  --shadow-lift:0 30px 60px -12px rgb(3 7 20 / .75),0 4px 10px rgb(3 7 20 / .45);
+  --card-edge:none;
+  --scrim:rgb(6 10 24 / .66);
+  --focus:#E8ECF5;
+}
+
+/* ── Tokens: light A · Daylight table ────────────────────────── */
+[data-theme="light"]{
+  color-scheme:light;
+  --table:#DCE2EC; --table-raised:#EEF1F6; --rail:#F5F7FA; --line:#BFC8D8; --field-line:#6F7C9A;
+  --on-table:#16203A; --on-table-muted:#47536F;
+  --stock:#FBFCFD; --stock-tucked:#ECEFF4; --stock-rule:#C9D0DC; --stock-well:#FFFFFF; --stock-field-line:#6F7C9A;
+  --on-stock:#16203A; --on-stock-muted:#4A5677;
+  --ask-mark:#9F6209; --rules-mark:#1C7D75; --pick-mark:#C23B31;
+  --ask-text:#8F560A; --rules-text:#17706A; --pick-text:#B4372D;
+  --rules-numeral:#145F5A;
+  --danger-text:#9A2A21; --danger-mark:#B3261E;
+  --neutral-band:#16203A; --on-neutral-band:#EEF0F4;
+  --nav-on:#16203A; --on-nav-on:#EEF0F4;
+  --shadow-card:0 14px 28px -10px rgb(22 32 58 / .30),0 1px 3px rgb(22 32 58 / .16);
+  --shadow-tucked:0 4px 10px rgb(22 32 58 / .14);
+  --shadow-lift:0 28px 56px -14px rgb(22 32 58 / .38),0 3px 8px rgb(22 32 58 / .16);
+  --card-edge:none;
+  --scrim:rgb(22 32 58 / .44);
+  --focus:#16203A;
+}
+/* Light B · Ink rails: the table turns to daylight, the chrome stays the card back */
+html[data-light="b"] [data-theme="light"] .chrome, html[data-light="b"][data-theme="light"] .chrome{
+  color-scheme:dark;
+  --table:#16203A; --table-raised:#1D2948; --rail:#101830; --line:#2C3A60; --field-line:#7A88AA;
+  --on-table:#E8ECF5; --on-table-muted:#A9B4CF;
+  --ask-mark:#F2A93B; --rules-mark:#2BA39A; --pick-mark:#E9665A; --danger-mark:#FF8F84; --rules-numeral:#4CC3B8;
+  --nav-on:#EEF0F4; --on-nav-on:#16203A; --focus:#E8ECF5;
+}
+/* Light C · Printed sheet: one white sheet, cards printed as die-lines, no shadows */
+html[data-light="c"] [data-theme="light"], html[data-light="c"][data-theme="light"]{
+  --table:#F4F6F9; --table-raised:#FFFFFF; --rail:#FFFFFF; --line:#C9D0DC;
+  --stock:#FFFFFF; --stock-tucked:#FFFFFF;
+  --shadow-card:none; --shadow-tucked:none; --shadow-lift:0 24px 48px -16px rgb(22 32 58 / .30);
+  --card-edge:2px solid #16203A;
+}
+
+/* Section context: a section's colour owns its band, tab, primary action and marks */
+.s-ask{--sec:var(--ask);--on-sec:var(--ink);--sec-mark:var(--ask-mark);--sec-text:var(--ask-text)}
+.s-rules{--sec:var(--rules);--on-sec:var(--ink);--sec-mark:var(--rules-mark);--sec-text:var(--rules-text)}
+.s-pick{--sec:var(--pick);--on-sec:var(--ink);--sec-mark:var(--pick-mark);--sec-text:var(--pick-text)}
+.s-neutral{--sec:var(--neutral-band);--on-sec:var(--on-neutral-band);--sec-mark:var(--on-table);--sec-text:var(--on-stock)}
+.s-danger{--sec:var(--danger);--on-sec:var(--on-danger);--sec-mark:var(--danger-mark);--sec-text:var(--danger-text)}
+
+/* ── Base ─────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--table)}
+body{margin:0;background:var(--table);color:var(--on-table);font:400 16px/1.45 var(--font-body);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--ask);color:var(--ink)}
+svg.i{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1.5px}
+.num{font-variant-numeric:tabular-nums}
+
+/* ── Specimen layout (not part of the system) ─────────────────── */
+.doc{max-width:1240px;margin:0 auto;padding:var(--s-6) var(--s-4) 140px}
+.doc-head{display:flex;flex-wrap:wrap;gap:var(--s-4);align-items:end;justify-content:space-between;padding-bottom:var(--s-6);border-bottom:1px solid var(--line)}
+.doc-head h1{font:800 40px/1 var(--font-display);letter-spacing:-.03em;margin:0}
+.doc-head p{margin:var(--s-2) 0 0;color:var(--on-table-muted);max-width:60ch}
+.sec{padding:var(--s-10) 0 var(--s-4)}
+.sec>h2{font:800 26px/1.1 var(--font-display);letter-spacing:-.02em;margin:0 0 var(--s-2)}
+.sec>p.lede{margin:0 0 var(--s-6);color:var(--on-table-muted);max-width:68ch}
+.grid{display:grid;gap:var(--s-6);grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+@media (max-width:520px){.grid.two{grid-template-columns:1fr}}
+.spec-label{font:600 13px/1.3 var(--font-body);color:var(--on-table-muted);margin:0 0 var(--s-2)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:center}
+.stack{display:grid;gap:var(--s-3)}
+
+/* ── Colour swatches ─────────────────────────────────────────── */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s-3)}
+.sw{border-radius:var(--r-control);overflow:hidden;background:var(--table-raised);border:1px solid var(--line)}
+.sw .chip{height:64px;display:flex;align-items:end;padding:var(--s-2) var(--s-3);font:800 20px/1 var(--font-display)}
+.sw .meta{padding:var(--s-2) var(--s-3);font-size:13px;line-height:1.35}
+.sw .meta b{display:block;font-weight:600}
+.sw .meta span{color:var(--on-table-muted)}
+.cr-table{width:100%;border-collapse:collapse;font-size:14px}
+.cr-table th{text-align:left;font-weight:600;color:var(--on-table-muted);padding:var(--s-2) var(--s-2);border-bottom:1px solid var(--line)}
+.cr-table td{padding:var(--s-2);border-bottom:1px solid var(--line);vertical-align:middle}
+.cr-table .demo{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:30px;padding:0 var(--s-2);border-radius:8px;font-weight:700}
+.pass{color:var(--on-table);font-weight:700}
+.fail{color:var(--danger-mark);font-weight:700}
+
+/* ── Type specimen ────────────────────────────────────────────── */
+.type-row{display:grid;grid-template-columns:170px 1fr;gap:var(--s-4);padding:var(--s-3) 0;border-bottom:1px solid var(--line);align-items:baseline}
+@media (max-width:520px){.type-row{grid-template-columns:1fr;gap:var(--s-1)}}
+.type-row .k{font-size:13px;color:var(--on-table-muted);line-height:1.35}
+.type-row .k b{display:block;color:var(--on-table);font-weight:600}
+.t-display{font:800 32px/1.05 var(--font-display);letter-spacing:-.025em}
+.t-verdict{font:800 30px/1 var(--font-display);letter-spacing:-.02em}
+.t-title{font:700 22px/1.15 var(--font-display);letter-spacing:-.015em}
+.t-heading{font:700 18px/1.2 var(--font-display);letter-spacing:-.01em}
+.t-label{font:700 16px/1 var(--font-display)}
+.t-band{font:800 13px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase}
+.t-lead{font:500 17px/1.42 var(--font-body);text-wrap:pretty}
+.t-body{font:400 16px/1.45 var(--font-body)}
+.t-small{font:400 14px/1.4 var(--font-body)}
+.t-meta{font:600 13px/1.35 var(--font-body)}
+
+/* ── Tokens: space, radius, elevation, motion ─────────────────── */
+.space-bar{display:flex;align-items:center;gap:var(--s-3);font-size:13px;color:var(--on-table-muted)}
+.space-bar i{display:block;height:12px;background:var(--ask-mark);border-radius:3px}
+.radius-demo{width:88px;height:64px;background:var(--stock);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600;border:var(--card-edge)}
+.elev{width:140px;height:96px;background:var(--stock);border-radius:var(--r-card);display:grid;place-items:center;color:var(--on-stock);font-size:13px;font-weight:600;border:var(--card-edge)}
+
+/* ═══════════════ COMPONENTS ═══════════════ */
+
+/* Buttons */
+.btn{--bg:transparent;--fg:currentColor;--bd:transparent;display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:48px;padding:0 var(--s-5);border-radius:var(--r-control);border:1.5px solid var(--bd);background:var(--bg);color:var(--fg);font:700 16px/1 var(--font-body);cursor:pointer;white-space:nowrap;transition:background-color var(--t-fast) var(--ease-out),transform var(--t-press) var(--ease-out),box-shadow var(--t-fast) var(--ease-out);-webkit-tap-highlight-color:transparent}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.985)}
+.btn-primary{--bg:var(--sec);--fg:var(--on-sec)}
+.btn-primary:hover:not(:disabled),.btn-primary.is-hover{--bg:color-mix(in oklab,var(--sec) 84%,#fff)}
+.btn-primary:active:not(:disabled),.btn-primary.is-active{box-shadow:inset 0 3px 0 rgb(0 0 0 / .16)}
+.s-danger .btn-primary:hover:not(:disabled),.s-danger .btn-primary.is-hover,.s-neutral .btn-primary:hover:not(:disabled){--bg:color-mix(in oklab,var(--sec) 88%,#000)}
+.btn-secondary{--fg:var(--on-table);--bd:var(--field-line)}
+.btn-secondary:hover:not(:disabled),.btn-secondary.is-hover{--bg:var(--table-raised)}
+.btn-quiet{--fg:var(--on-table);padding:0 var(--s-3);min-height:var(--hit)}
+.btn-quiet:hover:not(:disabled),.btn-quiet.is-hover{--bg:var(--table-raised)}
+.btn:disabled{--bg:var(--table-raised);--fg:var(--on-table-muted);--bd:transparent;cursor:not-allowed}
+.btn-quiet:disabled,.btn-secondary:disabled{--bg:transparent}
+.btn-secondary:disabled{--bd:var(--line)}
+.btn.is-focus{outline:2px solid var(--focus);outline-offset:2px}
+.btn .pips{display:inline-flex;gap:4px}
+.btn .pips i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pip 1.1s var(--ease-in-out) infinite}
+.btn .pips i:nth-child(2){animation-delay:.15s}.btn .pips i:nth-child(3){animation-delay:.3s}
+@keyframes pip{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+.btn-icon{min-height:var(--hit);width:var(--hit);padding:0;border-radius:var(--r-control)}
+/* Buttons on card stock */
+.card .btn-secondary{--fg:var(--on-stock);--bd:var(--stock-field-line)}
+.card .btn-secondary:hover:not(:disabled){--bg:var(--stock-tucked)}
+.card .btn-quiet{--fg:var(--on-stock)}
+.card .btn-quiet:hover:not(:disabled){--bg:var(--stock-tucked)}
+.card .btn-quiet.danger{--fg:var(--danger-text)}
+.card .btn:disabled{--bg:var(--stock-tucked);--fg:var(--on-stock-muted)}
+
+/* Inputs */
+.field{display:grid;gap:6px}
+.field label{font:600 14px/1.3 var(--font-body)}
+.field .hint{font-size:13px;color:var(--on-table-muted);line-height:1.35}
+.input{width:100%;min-height:48px;padding:0 var(--s-4);border-radius:var(--r-control);background:var(--table-raised);border:1.5px solid var(--field-line);font-size:16px;color:var(--on-table);caret-color:var(--ask-mark);transition:border-color var(--t-fast) var(--ease-out),box-shadow var(--t-fast) var(--ease-out)}
+textarea.input{padding:var(--s-3) var(--s-4);min-height:96px;resize:vertical;line-height:1.45}
+.input::placeholder{color:var(--on-table-muted);opacity:1}
+.input:hover{border-color:var(--on-table-muted)}
+.input:focus,.input.is-focus{outline:none;border-color:var(--sec-mark,var(--on-table));box-shadow:0 0 0 3px color-mix(in oklab,var(--sec-mark,var(--on-table)) 35%,transparent)}
+.input:disabled{opacity:1;background:transparent;border-style:dashed;border-color:var(--line);color:var(--on-table-muted)}
+.field.has-error .input{border-color:var(--danger-mark)}
+.field .err{display:flex;gap:6px;align-items:flex-start;font-size:14px;font-weight:600;color:var(--danger-mark);line-height:1.35}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--on-table-muted)}
+.search .input{padding-left:44px}
+.card .field label{color:var(--on-stock)}
+.card .field .hint{color:var(--on-stock-muted)}
+.card .input{background:var(--stock-well);border-color:var(--stock-field-line);color:var(--on-stock)}
+.card .input::placeholder{color:var(--on-stock-muted)}
+.card .field.has-error .input{border-color:var(--danger-text)}
+.card .field .err{color:var(--danger-text)}
+/* Follow-up dock */
+.dock{display:flex;align-items:center;gap:var(--s-2);min-height:56px;padding:6px 6px 6px var(--s-4);background:var(--table-raised);border:1.5px solid var(--field-line);border-radius:var(--r-card)}
+.dock input{flex:1;min-width:0;height:44px;border:0;background:none;font-size:16px;outline:0;color:var(--on-table);caret-color:var(--sec-mark)}
+.dock input::placeholder{color:var(--on-table-muted)}
+.dock:focus-within{border-color:var(--sec-mark);box-shadow:0 0 0 3px color-mix(in oklab,var(--sec-mark) 30%,transparent)}
+.dock .send{width:44px;height:44px;border:0;border-radius:var(--r-control);background:var(--sec);color:var(--on-sec);display:grid;place-items:center;cursor:pointer}
+.dock .send:disabled{background:var(--line);color:var(--on-table-muted)}
+
+/* Name chip, avatar, monogram tile */
+.namechip{display:inline-flex;align-items:center;gap:var(--s-2);min-height:var(--hit);padding:4px var(--s-4) 4px 6px;border-radius:var(--r-pill);background:var(--table-raised);border:1px solid var(--line);font-weight:600;font-size:15px;color:var(--on-table);cursor:pointer}
+.namechip svg{color:var(--on-table-muted)}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 var(--font-display);color:var(--ink);background:var(--ask);flex:none}
+.av.sm{width:24px;height:24px;font-size:11px}
+.mono{--h:var(--g-cobalt);width:44px;height:44px;flex:none;border-radius:var(--r-tile);background:var(--h);color:#fff;display:grid;place-items:center;font:800 20px/1 var(--font-display);letter-spacing:-.03em;position:relative;overflow:hidden}
+.mono::after{content:"";position:absolute;inset:3px;border-radius:7px;border:1.5px solid rgb(255 255 255 / .28)}
+.mono.lg{width:64px;height:64px;font-size:28px;border-radius:14px}
+.mono.lg::after{border-radius:10px;inset:4px}
+.mono.xs{width:28px;height:28px;font-size:13px;border-radius:7px}
+.mono.xs::after{inset:2px;border-radius:5px;border-width:1px}
+.menu{background:var(--stock);color:var(--on-stock);border-radius:var(--r-control);box-shadow:var(--shadow-lift);border:var(--card-edge);padding:6px;min-width:220px}
+.menu button{display:flex;width:100%;align-items:center;gap:var(--s-3);min-height:var(--hit);padding:0 var(--s-3);border:0;background:none;border-radius:8px;font-weight:600;text-align:left;cursor:pointer;color:var(--on-stock)}
+.menu button:hover{background:var(--stock-tucked)}
+.menu button.danger{color:var(--danger-text)}
+.menu hr{border:0;border-top:1px solid var(--stock-rule);margin:6px 4px}
+
+/* Section tabs (inside a Game) */
+.tabs{display:flex;gap:6px}
+.tab{display:inline-flex;align-items:center;gap:7px;min-height:var(--hit);padding:0 var(--s-4) 0 10px;border-radius:var(--r-tab) var(--r-tab) 0 0;font:700 16px/1 var(--font-display);color:var(--on-table-muted);text-decoration:none;background:var(--table-raised);border:0;cursor:pointer;transition:background-color var(--t-base) var(--ease-out),color var(--t-base) var(--ease-out)}
+.tab i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--sec-mark)}
+.tab:hover{color:var(--on-table)}
+.tab[aria-selected="true"]{background:var(--sec);color:var(--on-sec)}
+.tab[aria-selected="true"] i{color:currentColor;background:color-mix(in oklab,var(--on-sec) 14%,transparent)}
+.tabs-edge{height:3px;border-radius:2px;background:var(--edge,var(--ask))}
+
+/* Bottom bar (phone) */
+.bottombar{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:4px;padding:6px 6px 22px;background:var(--rail);border-top:1px solid var(--line)}
+.navitem{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 12px/1.1 var(--font-body);color:var(--on-table-muted);text-decoration:none;border-radius:var(--r-tab);border:0;background:none;cursor:pointer;padding:0 4px;min-width:0}
+.navitem .lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.navitem:hover{color:var(--on-table)}
+.navitem.pick svg{color:var(--pick-mark)}
+.navitem[aria-current="page"]{background:var(--nav-on);color:var(--on-nav-on)}
+.navitem[aria-current="page"] svg{color:currentColor}
+.navitem .live{width:7px;height:7px;border-radius:50%;background:var(--ask);display:inline-block;margin-right:4px;vertical-align:1px;box-shadow:0 0 0 2px var(--rail)}
+/* Side rail (tablet / laptop) */
+.rail{width:232px;display:flex;flex-direction:column;gap:4px;padding:var(--s-4) var(--s-3);background:var(--rail);border-right:1px solid var(--line)}
+.rail .brand{font:800 18px/1.1 var(--font-display);letter-spacing:-.02em;padding:var(--s-2) var(--s-3) var(--s-4)}
+.rail .navitem{flex-direction:row;justify-content:flex-start;gap:var(--s-3);font-size:15px;min-height:48px;padding:0 var(--s-3)}
+.rail .sep{height:1px;background:var(--line);margin:var(--s-3) var(--s-2)}
+.rail .now{font:600 12px/1 var(--font-body);color:var(--on-table-muted);padding:var(--s-2) var(--s-3) 4px;display:flex;align-items:center;gap:6px}
+
+/* List rows */
+.list{list-style:none;margin:0;padding:0}
+.lrow{display:flex;align-items:center;gap:var(--s-3);min-height:64px;padding:var(--s-2) var(--s-3);border-radius:var(--r-control);text-decoration:none;color:inherit;cursor:pointer;transition:background-color var(--t-fast) var(--ease-out)}
+.list>li+li{border-top:1px solid var(--line)}
+.lrow:hover{background:var(--table-raised)}
+.lrow .main{flex:1;min-width:0}
+.lrow .t{font:700 17px/1.2 var(--font-display);letter-spacing:-.01em;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .m{font-size:14px;color:var(--on-table-muted);line-height:1.35;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lrow .chev{color:var(--on-table-muted)}
+.lrow[aria-selected="true"]{background:color-mix(in oklab,var(--sec) 14%,var(--table))}
+.tag{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:7px;font:700 12px/1 var(--font-body);background:var(--table-raised);color:var(--on-table-muted);border:1px solid var(--line)}
+.tag.sec{background:var(--sec);color:var(--on-sec);border-color:transparent}
+.ruleno{font:800 14px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--rules-numeral);min-width:48px}
+.card .list>li+li{border-top-color:var(--stock-rule)}
+.card .lrow:hover{background:var(--stock-tucked)}
+.card .lrow .m{color:var(--on-stock-muted)}
+.card .ruleno{color:var(--rules-text)}
+
+/* Card: the die-cut player aid */
+.card{position:relative;background:var(--stock);color:var(--on-stock);border-radius:var(--r-card);box-shadow:var(--shadow-card);border:var(--card-edge);overflow:hidden}
+.band{background:var(--sec);color:var(--on-sec);padding:var(--s-3) var(--s-4) var(--s-3) 18px;display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-3);min-height:52px}
+.band .kind{font:800 13px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;margin-right:var(--s-2);white-space:nowrap}
+.band .verdict{font:800 30px/1 var(--font-display);letter-spacing:-.02em}
+.band .title{font:700 20px/1.15 var(--font-display);letter-spacing:-.015em}
+.band .aside{font:600 13px/1.3 var(--font-body);text-align:right}
+.band.thin{min-height:0;padding:0;height:8px}
+.card .body{padding:var(--s-4) 18px}
+.card .q{display:flex;gap:10px;font-size:15px;color:var(--on-stock-muted);align-items:flex-start}
+.card .q b{color:var(--on-stock);font-weight:600}
+.card .why{margin:10px 0 0;font:500 17px/1.42 var(--font-body);text-wrap:pretty}
+.card .foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);padding:4px 8px 6px 18px;border-top:0}
+.card .src{font-size:13px;color:var(--on-stock-muted);display:flex;align-items:center;gap:6px}
+.card.tucked{background:var(--stock-tucked);box-shadow:var(--shadow-tucked);transform:rotate(-1.4deg);margin:0 14px -26px;padding-bottom:30px;opacity:.94}
+.card.tucked .band{background:color-mix(in oklab,var(--sec) 80%,var(--ink))}
+.card.tucked p{margin:8px 18px 0;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-stock-muted)}
+.card.tucked p b{color:var(--on-stock);font-weight:700}
+
+/* Citation: numbered reference line + page chip */
+.ref{margin:var(--s-4) -6px 0;border-top:2px dashed var(--stock-rule);padding:14px 6px 0;display:grid;grid-template-columns:28px 1fr;gap:4px 12px}
+.refno{width:28px;height:28px;border-radius:50%;background:var(--on-stock);color:var(--stock);display:grid;place-items:center;font:800 14px/1 var(--font-display)}
+.quote{margin:0;font-size:16px;line-height:1.45}
+.quote::before{content:"\201C"}.quote::after{content:"\201D"}
+.cite{grid-column:2;display:flex;align-items:center;gap:var(--s-2);margin-top:6px}
+.path{font-size:13px;color:var(--on-stock-muted);line-height:1.35;flex:1;min-width:0}
+.pagechip{min-height:var(--hit);min-width:76px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--r-control);background:var(--on-stock);color:var(--stock);border:0;font:700 15px/1 var(--font-body);font-variant-numeric:tabular-nums;padding:0 12px;cursor:pointer;transition:transform var(--t-press) var(--ease-out),background-color var(--t-fast) var(--ease-out)}
+.pagechip svg{color:var(--rules)}
+.pagechip:hover{background:color-mix(in oklab,var(--on-stock) 86%,var(--rules))}
+.pagechip:active{transform:translateY(1px)}
+.pagetag{display:inline-flex;align-items:center;height:24px;padding:0 7px;border-radius:7px;background:var(--on-stock);color:var(--stock);font:700 12px/1 var(--font-body);font-variant-numeric:tabular-nums}
+.lrow .pagetag{background:var(--on-table);color:var(--table)}
+.card .lrow .pagetag{background:var(--on-stock);color:var(--stock)}
+
+/* Banner: an inline notice on the table, never a side stripe */
+.banner{display:flex;gap:var(--s-3);align-items:flex-start;padding:var(--s-3) var(--s-4);border-radius:var(--r-control);background:color-mix(in oklab,var(--sec) 16%,var(--table));color:var(--on-table);font-size:15px;line-height:1.4}
+.banner>svg{color:var(--sec-mark);margin-top:1px}
+.banner b{font-weight:700}
+.banner .act{margin-left:auto;align-self:center}
+.banner .act .btn{min-height:40px;padding:0 var(--s-3);font-size:15px}
+.card .banner{background:color-mix(in oklab,var(--sec) 14%,var(--stock));color:var(--on-stock)}
+.card .banner>svg{color:var(--sec-text)}
+
+/* Streaming answer */
+.stream .band .verdict{font-size:20px;white-space:nowrap}
+.stream .band>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wait{display:inline-flex;gap:5px;margin-left:6px;vertical-align:3px}
+.wait i{width:7px;height:7px;border-radius:2px;background:currentColor;animation:pip 1.2s var(--ease-in-out) infinite}
+.wait i:nth-child(2){animation-delay:.16s}.wait i:nth-child(3){animation-delay:.32s}
+.streamtext .w{opacity:0;animation:wordin var(--t-base) var(--ease-out) forwards}
+@keyframes wordin{from{opacity:0;filter:blur(3px)}to{opacity:1;filter:blur(0)}}
+.caret{display:inline-block;width:9px;height:1.05em;margin-left:2px;vertical-align:-3px;border-radius:2px;background:var(--sec);animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.elapsed{font-size:13px;color:var(--on-stock-muted);font-variant-numeric:tabular-nums}
+
+/* Skeleton */
+.skel{background:var(--stock-tucked);border-radius:6px;height:14px;position:relative;overflow:hidden}
+.skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgb(255 255 255 / .55),transparent);animation:sheen 1.6s var(--ease-in-out) infinite}
+@keyframes sheen{to{transform:translateX(100%)}}
+.band.skelband{background:var(--stock-rule)}
+
+/* Empty state */
+.empty{text-align:left;padding:var(--s-6);border-radius:var(--r-card);border:2px dashed var(--line);display:grid;gap:var(--s-3);justify-items:start}
+.empty h3{font:700 22px/1.15 var(--font-display);margin:0;letter-spacing:-.015em}
+.empty p{margin:0;color:var(--on-table-muted);max-width:44ch}
+.slot{display:flex;gap:10px}
+.slot i{width:44px;height:58px;border-radius:9px;border:2px dashed var(--line)}
+
+/* Dialog */
+dialog.dlg{padding:0;border:0;background:transparent;max-width:min(440px,calc(100vw - 32px));width:100%;color:inherit;overflow:visible}
+dialog.dlg::backdrop{background:var(--scrim)}
+dialog.dlg[open]{animation:dealin var(--t-deal) var(--ease-out)}
+.dlg .card{box-shadow:var(--shadow-lift)}
+.dlg .actions,.dlg-static .actions{display:flex;gap:var(--s-2);justify-content:flex-end;flex-wrap:wrap;padding:0 18px 18px}
+.dlg-static{max-width:440px}
+
+/* Sketch frame */
+.sketch .canvas{margin:0 18px;border-radius:var(--r-control);background:var(--stock-well);border:1.5px solid var(--stock-rule);aspect-ratio:16/10;overflow:hidden;position:relative}
+.sketch .canvas svg{width:100%;height:100%;display:block}
+.sketch .cap{font-size:14px;color:var(--on-stock-muted);margin:var(--s-3) 18px 0;line-height:1.4}
+.sketch .tools{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.sketch .tools .btn-icon{background:var(--stock);border:1px solid var(--stock-rule);color:var(--on-stock);min-height:40px;width:40px}
+.tl-map{width:100%;border-collapse:collapse;font-size:13px}
+.tl-map td,.tl-map th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.tl-map th{color:var(--on-table-muted);font-weight:600}
+.tl-map i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid var(--line)}
+
+/* Signature motion: dealing a card onto the table */
+@keyframes dealin{from{opacity:0;transform:translateY(28px) rotate(2.2deg) scale(.98)}to{opacity:1;transform:none}}
+.deal-stage{position:relative;min-height:330px;padding-top:var(--s-3)}
+.deal-stage .card.is-dealt{animation:dealin var(--t-deal) var(--ease-out) both}
+.deal-stage .card.tucked{transition:transform var(--t-deal) var(--ease-out),opacity var(--t-deal) var(--ease-out)}
+
+/* Phone frames */
+.frames{display:flex;flex-wrap:wrap;gap:var(--s-8);justify-content:center}
+.frame{width:390px;max-width:100%;height:844px;border-radius:44px;overflow:hidden;position:relative;background:var(--table);color:var(--on-table);box-shadow:0 0 0 10px #0B1122,0 0 0 11px #2C3A60,0 30px 60px -20px rgb(0 0 0 / .6);display:flex;flex-direction:column}
+.frame-cap{text-align:center;font-size:13px;color:var(--on-table-muted);margin-top:var(--s-4)}
+.frame .chrome{background:var(--table);color:var(--on-table)}
+.frame .top{display:flex;align-items:center;justify-content:space-between;padding:52px 16px 0 8px}
+.frame .iconbtn{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;border-radius:12px;color:var(--on-table-muted)}
+.frame .game{padding:4px 20px 0}
+.frame .game h1{font:800 32px/1.05 var(--font-display);letter-spacing:-.025em;margin:0}
+.frame .exp{margin-top:6px;font-size:14px;color:var(--on-table-muted);display:flex;align-items:center;gap:6px}
+.frame .exp b{color:var(--on-table);font-weight:600}
+.frame .tabs{padding:12px 16px 0}
+.frame .tabs-edge{margin:0 16px}
+.frame .table{flex:1;padding:14px 16px 0;overflow:hidden}
+.frame .dockwrap{padding:10px 16px 12px}
+.frame .bottombar{margin-top:auto}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+  .streamtext .w{opacity:1}
+  .caret{animation:none}
+  .skel::after{display:none}
+}
+
+/* Prototype switcher: not part of the design */
+.proto{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:#000;color:#fff;font:600 13px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:0 10px 30px rgb(0 0 0 / .45);border:1px solid #444;max-width:calc(100vw - 16px)}
+.proto button{height:36px;min-width:36px;border-radius:999px;border:0;background:#222;color:#fff;cursor:pointer;padding:0 12px;font:inherit}
+.proto button[aria-pressed="true"]{background:#fff;color:#000}
+.proto .lab{padding:0 8px;white-space:nowrap}
+.proto .seg{display:flex;gap:2px;background:#222;border-radius:999px;padding:2px}
+.proto .seg button{height:32px;background:none}
+@media (max-width:520px){.proto .lab small{display:none}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ask" viewBox="0 0 24 24"><path d="M5 5h14v10H10l-4 4v-4H5z"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></symbol>
+  <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-tonight" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="M16 5.5l3.2-.9 2.6 14.4-3.2.9z"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a13 13 0 0 1 18 0M6.5 12.5a8 8 0 0 1 11 0M10 16a3 3 0 0 1 4 0M12 19.5h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 12h10M6 8l-4 4 4 4" transform="translate(1 0)"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="6" width="12" height="14" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<main class="doc">
+<header class="doc-head">
+  <div>
+    <h1>The Player Aid</h1>
+    <p>Design system specimen for Game Night Companion. Every answer is a die-cut reference card on the table; its colour band names the kind of card and carries the verdict. Use the black bar at the bottom to switch between light and dark and compare the three light-mode options.</p>
+  </div>
+</header>
+
+<!-- ══════════ 1 · THE TABLE (both modes, side by side) ══════════ -->
+<section class="sec" id="preview">
+  <h2>The table, both modes</h2>
+  <p class="lede">The same Ask screen built from the components below, at night and by day. Dark is the table under a lamp; light has to hold up at a sunny window. Both follow the device setting.</p>
+  <div class="frames">
+    <div><div class="frame" data-theme="dark" id="frame-dark"></div><p class="frame-cap">Dark</p></div>
+    <div><div class="frame" data-theme="light" id="frame-light"></div><p class="frame-cap" id="light-cap">Light</p></div>
+  </div>
+</section>
+
+<!-- ══════════ 2 · COLOUR ══════════ -->
+<section class="sec" id="colour">
+  <h2>Colour</h2>
+  <p class="lede">A Full-palette strategy kept on a short leash: two materials (the ink table and the card stock) and three section colours that each own one section. Everything else in the app is ink and stock. A section colour never appears outside its section.</p>
+  <p class="spec-label">Materials</p>
+  <div class="swatches" id="sw-materials"></div>
+  <p class="spec-label" style="margin-top:var(--s-6)">Sections: band fill, mark on the table, text on card stock</p>
+  <div class="swatches" id="sw-sections"></div>
+  <p class="spec-label" style="margin-top:var(--s-6)">Status and Game monograms</p>
+  <div class="swatches" id="sw-status"></div>
+  <p class="spec-label" style="margin-top:var(--s-8)">Contrast, measured on this render (WCAG 2.2 AA: 4.5:1 text, 3:1 large text and UI parts)</p>
+  <div style="overflow-x:auto"><table class="cr-table" id="cr-table"></table></div>
+</section>
+
+<!-- ══════════ 3 · TYPE ══════════ -->
+<section class="sec" id="type">
+  <h2>Type</h2>
+  <p class="lede">Bricolage Grotesque speaks for the card: bands, verdicts, titles, tabs. Figtree does the reading: explanations, quotes, labels, buttons. A fixed rem scale at a 1.2 ratio; nothing is fluid. Inputs are never below 16 px.</p>
+  <div>
+    <div class="type-row"><div class="k"><b>display</b>Bricolage 800 · 32/1.05 · −0.025em</div><div class="t-display">Slay the Spire</div></div>
+    <div class="type-row"><div class="k"><b>verdict</b>Bricolage 800 · 30/1 · −0.02em</div><div class="t-verdict"><span class="t-band" style="vertical-align:5px;margin-right:8px">Answer ·</span>No.</div></div>
+    <div class="type-row"><div class="k"><b>title</b>Bricolage 700 · 22/1.15</div><div class="t-title">Remove yourself from the group?</div></div>
+    <div class="type-row"><div class="k"><b>heading</b>Bricolage 700 · 18/1.2</div><div class="t-heading">6.5.4 Build</div></div>
+    <div class="type-row"><div class="k"><b>label</b>Bricolage 700 · 16/1</div><div class="t-label">Ask · Rules · About</div></div>
+    <div class="type-row"><div class="k"><b>band</b>Bricolage 800 · 13 · +0.08em caps</div><div class="t-band">Answer · Rule · Picked · Tonight</div></div>
+    <div class="type-row"><div class="k"><b>lead</b>Figtree 500 · 17/1.42</div><div class="t-lead">Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</div></div>
+    <div class="type-row"><div class="k"><b>body</b>Figtree 400 · 16/1.45</div><div class="t-body">“To play a card: Pay the Energy cost on the upper left of the card.”</div></div>
+    <div class="type-row"><div class="k"><b>small</b>Figtree 400 · 14/1.4</div><div class="t-small">2–4 players · 45–90 min · Rulebook accepted</div></div>
+    <div class="type-row"><div class="k"><b>meta</b>Figtree 600 · 13/1.35</div><div class="t-meta">Combat Round › Player Turn › To play a card</div></div>
+  </div>
+</section>
+
+<!-- ══════════ 4 · SPACE, SHAPE, DEPTH, MOTION ══════════ -->
+<section class="sec" id="tokens">
+  <h2>Space, shape, depth, motion</h2>
+  <p class="lede">A 4 px grid. Cards are die-cut at 18 px, controls at 12 px; pills are only for the name chip. Depth is declared once per mode: shadows on the dark table and the daylight table, a printed die-line on the printed sheet. Motion is short and says what changed; the one authored moment is a card being dealt onto the table.</p>
+  <div class="grid">
+    <div class="stack" id="space-scale"></div>
+    <div>
+      <p class="spec-label">Radius</p>
+      <div class="row">
+        <div class="radius-demo" style="border-radius:18px">card 18</div>
+        <div class="radius-demo" style="border-radius:14px">tab 14</div>
+        <div class="radius-demo" style="border-radius:12px">control 12</div>
+        <div class="radius-demo" style="border-radius:10px">tile 10</div>
+      </div>
+      <p class="spec-label" style="margin-top:var(--s-6)">Elevation</p>
+      <div class="row" style="gap:var(--s-6);padding:var(--s-2) 0 var(--s-4)">
+        <div class="elev" style="box-shadow:var(--shadow-tucked);background:var(--stock-tucked)">tucked</div>
+        <div class="elev" style="box-shadow:var(--shadow-card)">card</div>
+        <div class="elev" style="box-shadow:var(--shadow-lift)">lifted</div>
+      </div>
+    </div>
+    <div>
+      <p class="spec-label">Motion</p>
+      <table class="cr-table">
+        <tr><th>Token</th><th>Value</th><th>Used for</th></tr>
+        <tr><td>press</td><td class="num">120 ms ease-out</td><td>Button and chip press</td></tr>
+        <tr><td>fast</td><td class="num">160 ms ease-out</td><td>Hover, focus, colour</td></tr>
+        <tr><td>base</td><td class="num">220 ms ease-out</td><td>Tab switch, words streaming in</td></tr>
+        <tr><td>deal</td><td class="num">340 ms ease-out</td><td>A card dealt onto the table, a dialog opening</td></tr>
+      </table>
+      <p class="t-small" style="color:var(--on-table-muted)">ease-out is <code>cubic-bezier(.16,1,.3,1)</code>. With reduced motion, everything snaps and streaming words appear without the fade.</p>
+    </div>
+  </div>
+  <div class="grid two" style="margin-top:var(--s-6)">
+    <div>
+      <p class="spec-label">The dealt card: a new answer lands, the last one tucks behind it</p>
+      <div class="deal-stage s-ask" id="deal-stage"></div>
+      <button class="btn btn-secondary" id="deal-btn" style="margin-top:var(--s-4)"><svg class="i" width="18" height="18"><use href="#i-repeat"/></svg>Deal again</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 5 · COMPONENTS ══════════ -->
+<section class="sec" id="buttons">
+  <h2>Buttons</h2>
+  <p class="lede">The primary button takes its section's colour; outside a section it is ink-on-stock (on the table) or ink (on a card). Secondary is an outline, quiet is text with an icon. Every button is at least 44 px tall.</p>
+  <div class="grid">
+    <div class="stack s-ask"><p class="spec-label">Ask</p><div class="row">
+      <button class="btn btn-primary">Ask</button><button class="btn btn-primary is-hover">Hover</button><button class="btn btn-primary is-active">Pressed</button>
+      <button class="btn btn-primary is-focus">Focus</button><button class="btn btn-primary" disabled>Disabled</button>
+      <button class="btn btn-primary" aria-busy="true"><span class="pips"><i></i><i></i><i></i></span>Asking</button></div></div>
+    <div class="stack s-rules"><p class="spec-label">Rules</p><div class="row">
+      <button class="btn btn-primary"><svg class="i" width="18" height="18"><use href="#i-check"/></svg>Accept outline</button><button class="btn btn-primary is-hover">Hover</button><button class="btn btn-primary" disabled>Disabled</button></div></div>
+    <div class="stack s-pick"><p class="spec-label">Pick</p><div class="row">
+      <button class="btn btn-primary">Spin the Wheel</button><button class="btn btn-primary is-hover">Hover</button><button class="btn btn-primary" aria-busy="true"><span class="pips"><i></i><i></i><i></i></span>Spinning</button></div></div>
+    <div class="stack s-neutral"><p class="spec-label">Neutral (Tonight, Library, About, forms)</p><div class="row">
+      <button class="btn btn-primary" style="--sec:var(--on-table);--on-sec:var(--table)"><svg class="i" width="18" height="18"><use href="#i-plus"/></svg>Add a Game</button>
+      <button class="btn btn-secondary">Cancel</button><button class="btn btn-secondary is-hover">Hover</button><button class="btn btn-secondary" disabled>Disabled</button></div></div>
+    <div class="stack"><p class="spec-label">Quiet and icon</p><div class="row">
+      <button class="btn btn-quiet"><svg class="i" width="18" height="18"><use href="#i-pen"/></svg>Rename</button>
+      <button class="btn btn-quiet is-hover">Hover</button>
+      <button class="btn btn-secondary btn-icon" aria-label="Menu"><svg class="i" width="22" height="22"><use href="#i-menu"/></svg></button>
+      <button class="btn btn-quiet btn-icon" aria-label="Search"><svg class="i" width="22" height="22"><use href="#i-search"/></svg></button></div></div>
+    <div class="stack s-danger"><p class="spec-label">Danger (only inside a confirmation)</p><div class="row">
+      <button class="btn btn-primary">Remove me</button><button class="btn btn-primary is-hover">Hover</button><button class="btn btn-primary" aria-busy="true"><span class="pips"><i></i><i></i><i></i></span>Removing</button></div></div>
+  </div>
+</section>
+
+<section class="sec" id="inputs">
+  <h2>Inputs</h2>
+  <p class="lede">Fields carry a 3:1 outline so their edge is visible without relying on the fill. Focus takes the section's mark colour. Errors say what went wrong and how to fix it, in place.</p>
+  <div class="grid">
+    <div class="stack">
+      <div class="field"><label for="f1">Game name</label><input class="input" id="f1" value="Wingspan"></div>
+      <div class="field"><label for="f2">Players</label><input class="input is-focus" id="f2" placeholder="e.g. 1–5" style="--sec-mark:var(--on-table)"><span class="hint">Shown on the Library and used to filter Pick.</span></div>
+      <div class="field has-error"><label for="f3">Play time (minutes)</label><input class="input" id="f3" value="forty" aria-invalid="true" aria-describedby="f3e"><span class="err" id="f3e"><svg class="i" width="18" height="18"><use href="#i-alert"/></svg>Use a number, like 40 or 40–70.</span></div>
+      <div class="field"><label for="f4">Base game</label><input class="input" id="f4" value="Root" disabled></div>
+    </div>
+    <div class="stack">
+      <div class="search s-rules"><svg class="i" width="20" height="20"><use href="#i-search"/></svg><input class="input" placeholder="Search the Rulebook" aria-label="Search the Rulebook" value=""></div>
+      <div class="s-ask"><p class="spec-label">Ask a Question (the dock)</p><form class="dock" onsubmit="return false"><input placeholder="Ask about a rule…" aria-label="Ask about a rule"><button class="send" aria-label="Send" disabled><svg class="i" width="20" height="20" style="stroke-width:2.2"><use href="#i-send"/></svg></button></form></div>
+      <div class="s-ask"><form class="dock" onsubmit="return false"><input value="Can the Marquise build where they don't rule?" aria-label="Ask about a rule"><button class="send" aria-label="Send"><svg class="i" width="20" height="20" style="stroke-width:2.2"><use href="#i-send"/></svg></button></form></div>
+      <div class="field"><label for="f5">Notes</label><textarea class="input" id="f5" placeholder="Anything the group should know"></textarea></div>
+    </div>
+    <div class="card s-neutral">
+      <div class="band"><span><span class="kind">Game</span><span class="title">Edit Wingspan</span></span></div>
+      <div class="body stack">
+        <div class="field"><label for="f6">Name</label><input class="input" id="f6" value="Wingspan"></div>
+        <div class="field has-error"><label for="f7">Players</label><input class="input" id="f7" value="0" aria-invalid="true"><span class="err"><svg class="i" width="18" height="18"><use href="#i-alert"/></svg>At least 1 player.</span></div>
+        <div class="row" style="justify-content:flex-end"><button class="btn btn-secondary">Cancel</button><button class="btn btn-primary">Save</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="nav">
+  <h2>Navigation and identity</h2>
+  <p class="lede">Bottom bar on the phone, side rail on wide screens: Tonight · Library · Pick, and Now Playing carrying the Game's monogram. Inside a Game, the Ask · Rules · About tabs take their section colour; About is neutral. The name chip opens Rename / Remove me / Not me.</p>
+  <div class="grid">
+    <div>
+      <p class="spec-label">Section tabs</p>
+      <div class="tabs" role="tablist" id="demo-tabs">
+        <button class="tab s-ask" role="tab" aria-selected="true"><i><svg class="i" width="16" height="16"><use href="#i-ask"/></svg></i>Ask</button>
+        <button class="tab s-rules" role="tab" aria-selected="false"><i><svg class="i" width="16" height="16"><use href="#i-rules"/></svg></i>Rules</button>
+        <button class="tab s-neutral" role="tab" aria-selected="false"><i><svg class="i" width="16" height="16"><use href="#i-about"/></svg></i>About</button>
+      </div>
+      <div class="tabs-edge" id="demo-edge"></div>
+      <p class="spec-label" style="margin-top:var(--s-8)">Bottom bar</p>
+      <div style="border-radius:16px;overflow:hidden;border:1px solid var(--line)">
+        <nav class="bottombar" aria-label="Main">
+          <a class="navitem" href="#"><svg class="i" width="24" height="24"><use href="#i-tonight"/></svg><span class="lbl">Tonight</span></a>
+          <a class="navitem" href="#"><svg class="i" width="24" height="24"><use href="#i-library"/></svg><span class="lbl">Library</span></a>
+          <a class="navitem pick" href="#"><svg class="i" width="24" height="24"><use href="#i-pick"/></svg><span class="lbl">Pick</span></a>
+          <a class="navitem" href="#" aria-current="page"><span class="mono xs" style="--h:var(--g-plum)">Sl</span><span class="lbl"><i class="live"></i>Slay the Spire</span></a>
+        </nav>
+      </div>
+    </div>
+    <div>
+      <p class="spec-label">Side rail (tablet and laptop)</p>
+      <div style="display:flex;border-radius:16px;overflow:hidden;border:1px solid var(--line);height:420px">
+        <nav class="rail" aria-label="Main">
+          <div class="brand">Game Night</div>
+          <a class="navitem" href="#" aria-current="page"><svg class="i" width="22" height="22"><use href="#i-tonight"/></svg>Tonight</a>
+          <a class="navitem" href="#"><svg class="i" width="22" height="22"><use href="#i-library"/></svg>Library</a>
+          <a class="navitem pick" href="#"><svg class="i" width="22" height="22"><use href="#i-pick"/></svg>Pick</a>
+          <div class="sep"></div>
+          <div class="now"><i class="live" style="margin:0"></i>Now playing</div>
+          <a class="navitem" href="#"><span class="mono xs" style="--h:var(--g-plum)">Sl</span>Slay the Spire</a>
+        </nav>
+        <div style="flex:1;background:var(--table)"></div>
+      </div>
+    </div>
+    <div>
+      <p class="spec-label">Name chip and its menu</p>
+      <button class="namechip" aria-haspopup="menu" aria-expanded="true"><span class="av">S</span>Shahaf<svg class="i" width="16" height="16"><use href="#i-down"/></svg></button>
+      <div class="menu" role="menu" style="margin-top:8px;width:240px">
+        <button role="menuitem"><svg class="i" width="20" height="20"><use href="#i-pen"/></svg>Rename</button>
+        <button role="menuitem"><svg class="i" width="20" height="20"><use href="#i-user"/></svg>Not me</button>
+        <hr>
+        <button role="menuitem" class="danger"><svg class="i" width="20" height="20"><use href="#i-out"/></svg>Remove me</button>
+      </div>
+      <p class="spec-label" style="margin-top:var(--s-8)">Game monograms (hue chosen from the name, never a section colour)</p>
+      <div class="row" id="monos"></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="lists">
+  <h2>List rows</h2>
+  <p class="lede">One row shape for Games, Rules and Threads: a leading mark, a Bricolage title, a Figtree meta line. Rows sit on the table separated by hairlines, or inside a card on stock.</p>
+  <div class="grid">
+    <div>
+      <p class="spec-label">Library</p>
+      <ul class="list" id="lib-list"></ul>
+    </div>
+    <div class="s-rules">
+      <p class="spec-label">Rulebook outline (Rules)</p>
+      <ul class="list">
+        <li><a class="lrow" href="#"><span class="ruleno">6.5</span><span class="main"><span class="t">Daylight</span><span class="m">4 Rules</span></span><span class="pagetag">p. 6</span></a></li>
+        <li><a class="lrow" href="#" aria-selected="true"><span class="ruleno">6.5.4</span><span class="main"><span class="t">Build</span><span class="m">Choose a clearing you rule…</span></span><span class="pagetag">p. 6</span></a></li>
+        <li><a class="lrow" href="#"><span class="ruleno">6.5.5</span><span class="main"><span class="t">Recruit</span><span class="m">Place one warrior at each recruiter</span></span><span class="pagetag">p. 7</span></a></li>
+      </ul>
+    </div>
+    <div class="s-ask">
+      <p class="spec-label">Threads (Ask)</p>
+      <ul class="list">
+        <li><a class="lrow" href="#"><span class="av sm">D</span><span class="main"><span class="t" style="font:600 16px/1.3 var(--font-body)">Do you keep Block between turns?</span><span class="m">Dana · 8:42 pm · <span class="tag sec">No</span></span></span><svg class="i chev" width="18" height="18"><use href="#i-chev"/></svg></a></li>
+        <li><a class="lrow" href="#"><span class="av sm" style="background:var(--g-sky);color:#fff">M</span><span class="main"><span class="t" style="font:600 16px/1.3 var(--font-body)">Can I upgrade a card at a campfire twice?</span><span class="m">Maya · 8:15 pm · <span class="tag sec">No</span> · <span class="tag"><svg class="i" width="13" height="13"><use href="#i-clock"/></svg>May be out of date</span></span></span><svg class="i chev" width="18" height="18"><use href="#i-chev"/></svg></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="cards">
+  <h2>Cards</h2>
+  <p class="lede">The die-cut card is the system's one container. Its band names the kind of card and, for an answer, carries the verdict. Cards never nest; inside a card, structure comes from the dashed die-line and numbered references.</p>
+  <div class="grid">
+    <div class="s-ask">
+      <p class="spec-label">Answer (Ask)</p>
+      <article class="card" aria-label="Answer">
+        <div class="band"><span><span class="kind">Answer ·</span><span class="verdict">No.</span></span><span class="aside">Power cards</span></div>
+        <div class="body">
+          <div class="q"><span class="av sm">S</span><span><b>Can I play a Power card if I have no Energy left?</b></span></div>
+          <p class="why">Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</p>
+          <div class="ref"><span class="refno">1</span><p class="quote">To play a card: Pay the Energy cost on the upper left of the card.</p>
+            <div class="cite"><span class="path">Combat Round › Player Turn › To play a card</span><button class="pagechip" aria-label="Open the Rulebook at page 12"><svg class="i" width="18" height="18"><use href="#i-rules"/></svg>p. 12</button></div></div>
+        </div>
+        <div class="foot"><span class="src">From the Rulebook</span><button class="btn btn-quiet danger"><svg class="i" width="18" height="18"><use href="#i-flag"/></svg>Flag as wrong</button></div>
+      </article>
+    </div>
+    <div class="s-rules">
+      <p class="spec-label">Rule (Rules)</p>
+      <article class="card" aria-label="Rule">
+        <div class="band"><span><span class="kind">Rule ·</span><span class="title">6.5.4 Build</span></span><span class="aside">p. 6</span></div>
+        <div class="body">
+          <p class="t-meta" style="margin:0;color:var(--on-stock-muted)">Marquise de Cat › Daylight › Build</p>
+          <p class="t-body" style="margin:10px 0 0">Choose a clearing you rule and spend wood equal to the building's cost, shown on the track above it. The wood must come from that clearing or connected clearings you rule.</p>
+        </div>
+        <div class="foot"><span class="src">Root · Law of Root, Oct 2025</span><button class="pagechip" aria-label="Open the Rulebook at page 6"><svg class="i" width="18" height="18"><use href="#i-rules"/></svg>p. 6</button></div>
+      </article>
+    </div>
+    <div class="s-pick">
+      <p class="spec-label">Picked (Pick)</p>
+      <article class="card" aria-label="Picked">
+        <div class="band"><span><span class="kind">Picked ·</span><span class="verdict">Root</span></span><span class="aside">by the Wheel</span></div>
+        <div class="body" style="display:flex;gap:14px;align-items:center">
+          <span class="mono lg" data-game="Root">Ro</span>
+          <div><p class="t-body" style="margin:0;font-weight:600">Nominated by Dana and Maya</p><p class="t-small" style="margin:2px 0 0;color:var(--on-stock-muted)">2–4 players · 60–90 min · Rulebook accepted</p></div>
+        </div>
+        <div class="foot"><span class="src">4 Games on the Wheel</span><button class="btn btn-primary" style="min-height:44px">Play Root</button></div>
+      </article>
+    </div>
+    <div class="s-neutral">
+      <p class="spec-label">Neutral (Tonight, Library, About)</p>
+      <article class="card" aria-label="Tonight">
+        <div class="band"><span><span class="kind">Tonight ·</span><span class="title">Thu 11 Dec</span></span><span class="aside">4 here</span></div>
+        <div class="body">
+          <div class="row" style="gap:6px"><span class="av">S</span><span class="av" style="background:var(--g-sky);color:#fff">M</span><span class="av" style="background:var(--g-rose);color:#fff">D</span><span class="av" style="background:var(--g-moss);color:#fff">A</span></div>
+          <p class="t-small" style="margin:12px 0 0;color:var(--on-stock-muted)">Shahaf, Maya, Dana and Avi are at the table.</p>
+        </div>
+      </article>
+    </div>
+    <div class="s-ask">
+      <p class="spec-label">Tucked (an earlier exchange behind the current card)</p>
+      <article class="card tucked" aria-label="Earlier question"><div class="band thin"></div><p><b>Dana</b> · Do you keep Block between turns?</p><p><b>No:</b> Block is removed at the start of your turn. · p. 13</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="states">
+  <h2>States</h2>
+  <p class="lede">An answer can take around 30 seconds, so the wait is a card in its own right: the band says what is happening and the time so far, and words land as they arrive. Loading is a skeleton of the card that is coming; errors are cards with a danger band and a way out.</p>
+  <div class="grid">
+    <div class="s-ask">
+      <p class="spec-label">Streaming answer</p>
+      <article class="card stream" aria-label="Answer, still arriving" aria-busy="true">
+        <div class="band"><span><span class="kind">Answer ·</span><span class="verdict" style="font-size:22px">Reading<span class="wait"><i></i><i></i><i></i></span></span></span><span class="elapsed" style="color:inherit" id="elapsed">0:12</span></div>
+        <div class="body">
+          <div class="q"><span class="av sm">S</span><span><b>Can the Marquise build in a clearing they don't rule?</b></span></div>
+          <p class="why streamtext" id="streamtext" aria-live="polite"></p>
+        </div>
+      </article>
+    </div>
+    <div>
+      <p class="spec-label">Loading (skeleton)</p>
+      <article class="card" aria-label="Loading" aria-busy="true">
+        <div class="band skelband" style="min-height:52px"></div>
+        <div class="body stack" style="gap:10px"><div class="skel" style="width:70%"></div><div class="skel" style="width:95%;height:16px"></div><div class="skel" style="width:84%;height:16px"></div><div class="skel" style="width:40%"></div></div>
+      </article>
+    </div>
+    <div class="s-danger">
+      <p class="spec-label">Error</p>
+      <article class="card" aria-label="Couldn't answer">
+        <div class="band"><span><span class="kind">Answer ·</span><span class="title">Couldn't answer</span></span></div>
+        <div class="body"><p class="t-body" style="margin:0">The answer stopped after 30 seconds. Your Question is saved; ask again and it picks up from here.</p></div>
+        <div class="foot"><span class="src">Nothing was lost</span><span class="s-ask"><button class="btn btn-primary" style="min-height:44px"><svg class="i" width="18" height="18"><use href="#i-repeat"/></svg>Ask again</button></span></div>
+      </article>
+    </div>
+    <div>
+      <p class="spec-label">Empty</p>
+      <div class="empty">
+        <div class="slot"><i></i><i></i><i></i></div>
+        <h3>No Games yet</h3>
+        <p>Add the Games your group owns. Each one gets its Rulebook, so anyone at the table can ask about a rule mid-game.</p>
+        <button class="btn btn-primary" style="--sec:var(--on-table);--on-sec:var(--table)"><svg class="i" width="18" height="18"><use href="#i-plus"/></svg>Add a Game</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="banners">
+  <h2>Banners</h2>
+  <p class="lede">Inline notices on the table, tinted from the section they belong to, with a leading pictogram. Never a stripe down one side.</p>
+  <div class="grid">
+    <div class="stack">
+      <div class="banner s-ask"><svg class="i" width="20" height="20"><use href="#i-repeat"/></svg><span><b>Asked before.</b> Dana asked this at 8:42 pm.</span><span class="act"><button class="btn btn-secondary">See answer</button></span></div>
+      <div class="banner s-neutral"><svg class="i" width="20" height="20"><use href="#i-clock"/></svg><span><b>May be out of date.</b> The Rulebook changed after this answer.</span><span class="act"><span class="s-ask"><button class="btn btn-secondary">Ask again</button></span></span></div>
+    </div>
+    <div class="stack">
+      <div class="banner s-danger"><svg class="i" width="20" height="20"><use href="#i-flag"/></svg><span><b>Flagged as wrong</b> by Maya. Check the quoted Rule before you rely on it.</span></div>
+      <div class="banner s-neutral"><svg class="i" width="20" height="20"><use href="#i-wifi"/></svg><span><b>Reconnecting.</b> New answers will appear when you're back online.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="dialogs">
+  <h2>Dialogs</h2>
+  <p class="lede">Native <code>&lt;dialog&gt;</code>, only for confirmations that need protected focus. A dialog is a card lifted off the table: the neutral band asks the question, the danger colour appears only on the destructive button.</p>
+  <div class="grid">
+    <div class="dlg-static s-neutral">
+      <article class="card" style="box-shadow:var(--shadow-lift)">
+        <div class="band"><span class="title">Remove yourself from the group?</span></div>
+        <div class="body"><p class="t-body" style="margin:0">Your Questions stay, under your name. You can join again from Who are you?</p></div>
+        <div class="actions"><button class="btn btn-secondary">Cancel</button><span class="s-danger"><button class="btn btn-primary">Remove me</button></span></div>
+      </article>
+    </div>
+    <div class="stack" style="align-content:start"><button class="btn btn-secondary" id="open-dlg">Open the real dialog</button><p class="t-small" style="color:var(--on-table-muted);margin:0">Opens with the deal motion over a scrim; Esc and Cancel close it and return focus to this button.</p></div>
+  </div>
+  <dialog class="dlg s-neutral" id="dlg" aria-labelledby="dlg-t">
+    <article class="card">
+      <div class="band"><span class="title" id="dlg-t">Rename yourself</span></div>
+      <div class="body"><div class="field"><label for="dlg-name">Name at the table</label><input class="input" id="dlg-name" value="Shahaf"></div></div>
+      <div class="actions"><button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" data-close>Save</button></div>
+    </article>
+  </dialog>
+</section>
+
+<section class="sec" id="sketch">
+  <h2>Sketch frame</h2>
+  <p class="lede">A Sketch is a card with a Rules-teal band. Inside, tldraw keeps its hand-drawn strokes and Shantell Sans, the one handwritten thing in a crisp system, recoloured to the palette: someone drew this for you.</p>
+  <div class="grid two">
+    <div class="s-rules">
+      <article class="card sketch" aria-label="Sketch">
+        <div class="band"><span><span class="kind">Sketch ·</span><span class="title">Clearing</span></span><span class="aside">Root · 6.5.4</span></div>
+        <div style="padding-top:var(--s-4)"><div class="canvas">
+          <svg viewBox="0 0 480 300" role="img" aria-label="A clearing: ruled and unruled clearings far away, a sawmill near, and a ruled clearing on its own">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round" font-family="Shantell Sans, sans-serif">
+              <text x="22" y="40" font-size="28" font-weight="700" fill="#16203A">Clearing</text>
+              <path d="M20 60 L322 61 L321 196 L21 195 Z" stroke="#7A84A0" stroke-width="2" stroke-dasharray="7 7"/>
+              <text x="30" y="82" font-size="14" fill="#5B6684">far</text>
+              <path d="M20 208 L322 207 L321 285 L21 286 Z" stroke="#7A84A0" stroke-width="2" stroke-dasharray="7 7"/>
+              <text x="30" y="228" font-size="14" fill="#5B6684">near</text>
+              <path d="M342 60 L458 61 L457 286 L343 285 Z" stroke="#8E57B0" stroke-width="2" stroke-dasharray="7 7"/>
+              <text x="352" y="82" font-size="14" fill="#8E57B0" font-weight="600">ruled</text>
+              <path d="M188 112 c0-22 18-36 38-36 c22 0 38 16 38 37 c0 21-17 36-38 36 c-22 0-38-15-38-37z" stroke="#1C7D75" stroke-width="2.4" fill="#2BA39A" fill-opacity=".16"/>
+              <text x="226" y="170" font-size="14" text-anchor="middle" fill="#16203A">ruled</text><text x="226" y="186" font-size="14" text-anchor="middle" fill="#16203A">clearing</text>
+              <path d="M272 112 c0-21 17-36 36-36" stroke="none"/>
+              <path d="M108 112 c0-22 17-36 37-36 c22 0 38 15 38 36 c0 22-17 37-38 37 c-21 0-37-15-37-37z" stroke="#1C7D75" stroke-width="2.4" fill="none"/>
+              <text x="145" y="170" font-size="14" text-anchor="middle" fill="#16203A">unruled</text><text x="145" y="186" font-size="14" text-anchor="middle" fill="#16203A">clearing</text>
+              <path d="M362 160 c0-22 17-37 38-37 c21 0 37 16 37 37 c0 21-16 36-37 36 c-22 0-38-14-38-36z" stroke="#1C7D75" stroke-width="2.4" fill="#2BA39A" fill-opacity=".16"/>
+              <text x="400" y="222" font-size="14" text-anchor="middle" fill="#16203A">ruled</text><text x="400" y="238" font-size="14" text-anchor="middle" fill="#16203A">clearing</text>
+              <path d="M150 228 L175 227 L176 252 L151 253 Z" stroke="#B4372D" stroke-width="2.4" fill="#E9665A" fill-opacity=".28"/>
+              <text x="163" y="272" font-size="14" text-anchor="middle" fill="#16203A">sawmill</text>
+            </g>
+          </svg>
+          <div class="tools"><button class="btn btn-icon" aria-label="Expand the Sketch"><svg class="i" width="18" height="18"><use href="#i-expand"/></svg></button></div>
+        </div></div>
+        <p class="cap">A clearing showing the difference between a ruled clearing and an unruled one.</p>
+        <div class="foot"><span class="src">Drawn from Rule 6.5.4</span><button class="btn btn-quiet danger"><svg class="i" width="18" height="18"><use href="#i-flag"/></svg>Flag as wrong</button></div>
+      </article>
+    </div>
+    <div>
+      <p class="spec-label">tldraw colour → palette (the Sketch canvas is always card stock, in both modes)</p>
+      <table class="tl-map">
+        <tr><th>tldraw</th><th>Stroke</th><th>Fill (semi)</th><th>Role in a Sketch</th></tr>
+        <tr><td>black</td><td><i style="background:#16203A"></i>#16203A</td><td>—</td><td>Labels, titles, outlines</td></tr>
+        <tr><td>grey</td><td><i style="background:#7A84A0"></i>#7A84A0</td><td><i style="background:#DEE2EA"></i>#DEE2EA</td><td>Zones, dashed groups</td></tr>
+        <tr><td>green / light-green</td><td><i style="background:#1C7D75"></i>#1C7D75</td><td><i style="background:#2BA39A;opacity:.3"></i>teal 16%</td><td>The thing the Rule is about</td></tr>
+        <tr><td>red / light-red</td><td><i style="background:#B4372D"></i>#B4372D</td><td><i style="background:#E9665A;opacity:.4"></i>coral 28%</td><td>Pieces, warnings</td></tr>
+        <tr><td>orange / yellow</td><td><i style="background:#9F6209"></i>#9F6209</td><td><i style="background:#F2A93B;opacity:.35"></i>amber 25%</td><td>Highlights, resources</td></tr>
+        <tr><td>violet</td><td><i style="background:#8E57B0"></i>#8E57B0</td><td><i style="background:#8E57B0;opacity:.2"></i>plum 16%</td><td>A second group</td></tr>
+        <tr><td>blue</td><td><i style="background:#4469CF"></i>#4469CF</td><td><i style="background:#4469CF;opacity:.2"></i>cobalt 16%</td><td>A third group</td></tr>
+      </table>
+      <p class="t-small" style="color:var(--on-table-muted)">Kept from tldraw: the draw dash, the Shantell Sans hand, the shape vocabulary. Changed: colours, the canvas ground (card stock, not tldraw's grey), and the frame.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="proto" role="toolbar" aria-label="Prototype controls">
+  <div class="seg" role="group" aria-label="Theme">
+    <button data-theme-set="system">System</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button>
+  </div>
+  <button id="prev" aria-label="Previous light option">←</button>
+  <span class="lab" id="vlabel"></span>
+  <button id="next" aria-label="Next light option">→</button>
+</div>
+
+<template id="screen">
+  <div class="chrome">
+    <header class="top">
+      <button class="iconbtn" aria-label="Game menu"><svg class="i" width="24" height="24"><use href="#i-menu"/></svg></button>
+      <button class="namechip"><span class="av">S</span>Shahaf</button>
+    </header>
+    <section class="game">
+      <h1>Slay the Spire</h1>
+      <div class="exp"><svg class="i" width="16" height="16"><use href="#i-box"/></svg>with: <b>base game</b></div>
+    </section>
+    <div class="tabs" role="tablist">
+      <button class="tab s-ask" role="tab" aria-selected="true"><i><svg class="i" width="16" height="16"><use href="#i-ask"/></svg></i>Ask</button>
+      <button class="tab s-rules" role="tab" aria-selected="false"><i><svg class="i" width="16" height="16"><use href="#i-rules"/></svg></i>Rules</button>
+      <button class="tab s-neutral" role="tab" aria-selected="false"><i><svg class="i" width="16" height="16"><use href="#i-about"/></svg></i>About</button>
+    </div>
+    <div class="tabs-edge"></div>
+  </div>
+  <div class="table s-ask">
+    <article class="card tucked"><div class="band thin"></div><p><b>Dana</b> · Do you keep Block between turns?</p><p><b>No:</b> Block is removed at the start of your turn. · p. 13</p></article>
+    <article class="card" style="margin-top:0">
+      <div class="band"><span><span class="kind">Answer ·</span><span class="verdict">No.</span></span><span class="aside">Power cards</span></div>
+      <div class="body">
+        <div class="q"><span class="av sm">S</span><span><b>Can I play a Power card if I have no Energy left?</b></span></div>
+        <p class="why">Every card costs the Energy in its upper-left corner. With 0 Energy you can only play cards that cost 0.</p>
+        <div class="ref"><span class="refno">1</span><p class="quote">To play a card: Pay the Energy cost on the upper left of the card.</p>
+          <div class="cite"><span class="path">Combat Round › Player Turn › To play a card</span><button class="pagechip"><svg class="i" width="18" height="18"><use href="#i-rules"/></svg>p. 12</button></div></div>
+      </div>
+      <div class="foot"><span class="src">From the Rulebook</span><button class="btn btn-quiet danger"><svg class="i" width="18" height="18"><use href="#i-flag"/></svg>Flag as wrong</button></div>
+    </article>
+  </div>
+  <div class="dockwrap s-ask"><form class="dock" onsubmit="return false"><input placeholder="Ask a follow-up…" aria-label="Ask a follow-up"><button class="send" aria-label="Send"><svg class="i" width="20" height="20" style="stroke-width:2.2"><use href="#i-send"/></svg></button></form></div>
+  <nav class="bottombar chrome" aria-label="Main">
+    <a class="navitem" href="#"><svg class="i" width="24" height="24"><use href="#i-tonight"/></svg><span class="lbl">Tonight</span></a>
+    <a class="navitem" href="#"><svg class="i" width="24" height="24"><use href="#i-library"/></svg><span class="lbl">Library</span></a>
+    <a class="navitem pick" href="#"><svg class="i" width="24" height="24"><use href="#i-pick"/></svg><span class="lbl">Pick</span></a>
+    <a class="navitem" href="#" aria-current="page"><span class="mono xs" style="--h:var(--g-plum)">Sl</span><span class="lbl"><i class="live"></i>Slay the Spire</span></a>
+  </nav>
+</template>
+
+<script>
+/* PROTOTYPE: throwaway wiring for the specimen. */
+const html=document.documentElement;
+const VARIANTS=[["a","Daylight table"],["b","Ink rails"],["c","Printed sheet"]];
+const params=new URLSearchParams(location.search);
+let variant=params.get("variant")||"a"; let themePref=params.get("theme")||"system";
+const mq=matchMedia("(prefers-color-scheme: dark)");
+function apply(){
+  html.dataset.light=variant;
+  html.dataset.theme=themePref==="system"?(mq.matches?"dark":"light"):themePref;
+  const v=VARIANTS.find(x=>x[0]===variant);
+  document.getElementById("vlabel").innerHTML=`Light ${v[0].toUpperCase()} <small>(${v[1]})</small>`;
+  document.getElementById("light-cap").textContent=`Light ${v[0].toUpperCase()} · ${v[1]}`;
+  document.querySelectorAll("[data-theme-set]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.themeSet===themePref));
+  const p=new URLSearchParams(location.search);p.set("variant",variant);p.set("theme",themePref);history.replaceState(null,"","?"+p);
+  requestAnimationFrame(renderContrast);
+}
+mq.addEventListener("change",apply);
+document.querySelectorAll("[data-theme-set]").forEach(b=>b.onclick=()=>{themePref=b.dataset.themeSet;apply()});
+function cycle(d){const i=VARIANTS.findIndex(x=>x[0]===variant);variant=VARIANTS[(i+d+VARIANTS.length)%VARIANTS.length][0];apply()}
+document.getElementById("prev").onclick=()=>cycle(-1);document.getElementById("next").onclick=()=>cycle(1);
+addEventListener("keydown",e=>{if(e.target.closest("input,textarea,[contenteditable]"))return;if(e.key==="ArrowLeft")cycle(-1);if(e.key==="ArrowRight")cycle(1)});
+
+/* phone frames */
+for(const id of ["frame-dark","frame-light"]){document.getElementById(id).append(document.getElementById("screen").content.cloneNode(true))}
+
+/* tabs demo */
+const edgeFor={"s-ask":"var(--ask)","s-rules":"var(--rules)","s-neutral":"var(--on-table-muted)"};
+document.querySelectorAll("#demo-tabs .tab").forEach(t=>t.onclick=()=>{document.querySelectorAll("#demo-tabs .tab").forEach(x=>x.setAttribute("aria-selected",x===t));document.getElementById("demo-edge").style.setProperty("--edge",edgeFor[[...t.classList].find(c=>c.startsWith("s-"))])});
+
+/* monograms: hue from the Game's name */
+const HUES=["cobalt","plum","moss","umber","sky","rose"];
+function hue(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return HUES[h%HUES.length]}
+function initials(name){const w=name.split(/\s+/).filter(x=>!/^(the|a|an|of|and|&)$/i.test(x));return w.length>1?(w[0][0]+w[1][0]).toUpperCase():w[0].slice(0,2).replace(/^./,c=>c.toUpperCase())}
+const GAMES=[["Slay the Spire","1–4 players · 45–90 min","Rulebook accepted"],["Root","2–4 players · 60–90 min","Rulebook accepted"],["Wingspan","1–5 players · 40–70 min","Outline in review"],["Cascadia","1–4 players · 30–45 min","No Rulebook yet"],["Spirit Island","1–4 players · 90–120 min","Rulebook accepted"],["Arcs","2–4 players · 60–120 min","Rulebook accepted"]];
+document.getElementById("monos").innerHTML=GAMES.map(g=>`<span class="mono" style="--h:var(--g-${hue(g[0])})" title="${g[0]}">${initials(g[0])}</span>`).join("");
+document.getElementById("lib-list").innerHTML=GAMES.slice(0,4).map(g=>`<li><a class="lrow" href="#"><span class="mono" style="--h:var(--g-${hue(g[0])})">${initials(g[0])}</span><span class="main"><span class="t">${g[0]}</span><span class="m">${g[1]} · ${g[2]==="Rulebook accepted"?"Rulebook ready":`<span class="tag">${g[2]}</span>`}</span></span><svg class="i chev" width="18" height="18"><use href="#i-chev"/></svg></a></li>`).join("");
+document.querySelectorAll("[data-game]").forEach(m=>m.style.setProperty("--h",`var(--g-${hue(m.dataset.game)})`));
+document.querySelectorAll(".navitem .mono").forEach(m=>{m.style.setProperty("--h",`var(--g-${hue("Slay the Spire")})`);m.textContent=initials("Slay the Spire")});
+
+/* space scale */
+document.getElementById("space-scale").innerHTML='<p class="spec-label">Space (4 px grid)</p>'+[4,8,12,16,20,24,32,40,56].map(n=>`<div class="space-bar"><i style="width:${n*2}px"></i><span class="num">${n}</span></div>`).join("");
+
+/* swatches */
+const sw=(name,v,fg,note)=>`<div class="sw"><div class="chip" style="background:var(${v});color:${fg}">Aa</div><div class="meta"><b>${name}</b><span class="hex" data-var="${v}"></span>${note?`<br><span>${note}</span>`:""}</div></div>`;
+document.getElementById("sw-materials").innerHTML=[
+  sw("table","--table","var(--on-table)","the ground"),sw("table-raised","--table-raised","var(--on-table)","fields, chips"),sw("rail","--rail","var(--on-table)","nav bar, rail"),
+  sw("on-table","--on-table","var(--table)"),sw("on-table-muted","--on-table-muted","var(--table)"),
+  sw("stock","--stock","var(--on-stock)","card face"),sw("stock-tucked","--stock-tucked","var(--on-stock)","card behind"),sw("on-stock","--on-stock","var(--stock)"),sw("on-stock-muted","--on-stock-muted","var(--stock)")].join("");
+document.getElementById("sw-sections").innerHTML=[
+  sw("ask","--ask","var(--ink)","band fill"),sw("ask-mark","--ask-mark","var(--table)","icon on table"),sw("ask-text","--ask-text","var(--stock)","text on stock"),
+  sw("rules","--rules","var(--ink)","band fill"),sw("rules-mark","--rules-mark","var(--table)","icon on table"),sw("rules-text","--rules-text","var(--stock)","text on stock"),
+  sw("pick","--pick","var(--ink)","band fill"),sw("pick-mark","--pick-mark","var(--table)","icon on table"),sw("pick-text","--pick-text","var(--stock)","text on stock")].join("");
+document.getElementById("sw-status").innerHTML=[sw("danger","--danger","#fff","destructive, errors"),sw("danger-text","--danger-text","var(--stock)","on stock"),sw("danger-mark","--danger-mark","var(--table)","on table"),
+  ...HUES.map(h=>sw("g-"+h,"--g-"+h,"#fff","monogram"))].join("");
+
+/* contrast: measured from computed colours on this render */
+function rgb(s){const c=document.createElement("canvas").getContext("2d");c.fillStyle=s;c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;return[d[0],d[1],d[2]]}
+function lum([r,g,b]){const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(r)+.7152*f(g)+.0722*f(b)}
+function ratio(a,b){const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+const PAIRS=[
+  ["Body text on the table","--on-table","--table",4.5],["Muted text on the table","--on-table-muted","--table",4.5],["Muted text on a field","--on-table-muted","--table-raised",4.5],
+  ["Body text on a card","--on-stock","--stock",4.5],["Muted text on a card","--on-stock-muted","--stock",4.5],["Muted text on a tucked card","--on-stock-muted","--stock-tucked",4.5],
+  ["Ink on the Ask band","--ink","--ask",4.5],["Ink on the Rules band","--ink","--rules",4.5],["Ink on the Pick band","--ink","--pick",4.5],["Stock on a neutral band","--on-neutral-band","--neutral-band",4.5],["White on the danger band","--on-danger","--danger",4.5],
+  ["Ask text on a card","--ask-text","--stock",4.5],["Rules text on a card","--rules-text","--stock",4.5],["Pick text on a card","--pick-text","--stock",4.5],["Danger text on a card","--danger-text","--stock",4.5],
+  ["Ask mark on the table (icon)","--ask-mark","--table",3],["Rules mark on the table (icon)","--rules-mark","--table",3],["Pick mark on the table (icon)","--pick-mark","--table",3],["Danger mark on the table","--danger-mark","--table",4.5],
+  ["Field outline on the table","--field-line","--table",3],["Field outline on a field","--field-line","--table-raised",3],["Field outline on a card","--stock-field-line","--stock-well",3],["Focus ring on the table","--focus","--table",3],["Rule number on the table","--rules-numeral","--table",4.5],
+  ["Active nav item","--on-nav-on","--nav-on",4.5],
+  ...HUES.map(h=>[`Monogram on ${h} (20 px 800, large)`,"--white","--g-"+h,3])];
+function val(scope,v){if(v==="--white")return"#ffffff";return getComputedStyle(scope).getPropertyValue(v).trim()}
+function renderContrast(){
+  const dark=document.getElementById("frame-dark"),light=document.getElementById("frame-light");
+  document.querySelectorAll(".hex").forEach(e=>{e.textContent=val(e.closest("[data-theme]")||html,e.dataset.var).toUpperCase()});
+  let rows=`<tr><th>Pair</th><th>Need</th><th>Dark</th><th></th><th>Light ${variant.toUpperCase()}</th><th></th></tr>`;
+  for(const[name,fg,bg,need] of PAIRS){
+    const cell=s=>{const f=val(s,fg),b=val(s,bg),r=ratio(rgb(f),rgb(b));return`<td><span class="demo" style="background:${b};color:${f}">${r.toFixed(2)}</span></td><td class="${r>=need?"pass":"fail"}">${r>=need?"Pass":"Fail"}</td>`};
+    rows+=`<tr><td>${name}</td><td class="num">${need}:1</td>${cell(dark)}${cell(light)}</tr>`}
+  document.getElementById("cr-table").innerHTML=rows;
+}
+
+/* streaming text demo */
+const ANSWER="No. You can only build in a clearing you rule, and the wood you spend must come from clearings you rule that connect to it.".split(" ");
+const st=document.getElementById("streamtext");let si=0,secs=12;
+function streamTick(){if(si>=ANSWER.length){setTimeout(()=>{st.innerHTML="";si=0;secs=12;streamTick()},2600);return}
+  st.querySelector(".caret")?.remove();const w=document.createElement("span");w.className="w";w.textContent=ANSWER[si++]+" ";st.append(w);const c=document.createElement("span");c.className="caret";st.append(c);setTimeout(streamTick,140)}
+streamTick();setInterval(()=>{secs++;document.getElementById("elapsed").textContent=`0:${String(secs%60).padStart(2,"0")}`},1000);
+
+/* deal demo */
+const stage=document.getElementById("deal-stage");
+const Q=[["No.","Can I play a Power card with no Energy left?","With 0 Energy you can only play cards that cost 0.","p. 12"],["Yes.","Does Block carry over with Barricade?","Barricade keeps your Block from being removed at the start of your turn.","p. 14"],["No.","Can I look at the next Act's boss?","You only see the boss of the Act you are in.","p. 9"]];
+let qi=0;
+function deal(){const [v,q,w,p]=Q[qi%Q.length],[pv,pq]=Q[(qi+Q.length-1)%Q.length];qi++;
+  stage.innerHTML=`<article class="card tucked"><div class="band thin"></div><p><b>Dana</b> · ${pq}</p><p><b>${pv.replace(".",":")}</b> answered · p. 13</p></article>
+  <article class="card is-dealt"><div class="band"><span><span class="kind">Answer ·</span><span class="verdict">${v}</span></span><span class="aside">Slay the Spire</span></div><div class="body"><div class="q"><span class="av sm">S</span><span><b>${q}</b></span></div><p class="why">${w}</p></div><div class="foot"><span class="src">From the Rulebook</span><button class="pagechip"><svg class="i" width="18" height="18"><use href="#i-rules"/></svg>${p}</button></div></article>`}
+deal();document.getElementById("deal-btn").onclick=deal;
+
+/* dialog */
+const dlg=document.getElementById("dlg"),opener=document.getElementById("open-dlg");
+opener.onclick=()=>dlg.showModal();dlg.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>dlg.close());dlg.addEventListener("close",()=>opener.focus());
+
+apply();
+</script>
+</body>
+</html>
