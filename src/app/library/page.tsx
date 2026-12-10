@@ -99,6 +99,12 @@ export default function Library() {
           ))}
         </ul>
       )}
+      <p>
+        <small>
+          For the Host: <a href="/api/flagged-answers?format=markdown">download answers flagged as wrong</a> as draft rows for the
+          Question test set.
+        </small>
+      </p>
     </main>
   );
 }

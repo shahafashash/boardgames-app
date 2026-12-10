@@ -195,12 +195,25 @@ export type Question = {
     quoteFound: boolean | null;
     rejectedCitations: unknown[];
   } | null;
+  /** Set while a Member says the answer is wrong: show it with a warning. */
+  flag: { member: { id: number | null; name: string }; flaggedAt: string; note: string | null } | null;
   /** "May be out of date": cited Rules that changed or were removed since it was asked; the answer is kept as it was. */
   outOfDate: {
     rules: { id: number; label: string; citation: string; change: "changed" | "removed"; at: string }[];
     /** The Question asked again later in the Thread, once answered. */
     reasked: number | null;
   } | null;
+};
+
+/** An earlier exchange suggested while typing (`GET /api/games/:id/earlier-exchanges?q=`); opens in its Thread. */
+export type EarlierExchange = {
+  threadId: number;
+  questionId: number;
+  question: string;
+  answer: string;
+  expansions: { id: number; name: string }[];
+  member: string;
+  askedAt: string;
 };
 
 /** The model queue, pushed live as `queue`: whose Question is being answered, whose are waiting. */

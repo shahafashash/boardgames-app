@@ -150,12 +150,18 @@ function toView(row: ThreadRow): ThreadView {
   };
 }
 
-/** The Thread's last answered exchanges before Question `id` (at most `followUpExchanges`), oldest first. */
-function exchangesBefore(thread: number, id: number): Exchange[] {
+/**
+ * The Thread's Questions whose exchanges are carried with Question `id`: its
+ * last answered ones before it (at most `followUpExchanges`), oldest first.
+ */
+export function carriedBefore(thread: number, id: number): QuestionView[] {
   return questionsOfThread(thread)
     .filter((q) => q.id < id && q.status === "answered" && q.answer)
-    .slice(-DEFAULT_ANSWER.followUpExchanges)
-    .map((q) => ({ question: q.question, answer: q.answer!, outOfDate: q.outOfDate !== null }));
+    .slice(-DEFAULT_ANSWER.followUpExchanges);
+}
+
+function exchangesBefore(thread: number, id: number): Exchange[] {
+  return carriedBefore(thread, id).map((q) => ({ question: q.question, answer: q.answer!, outOfDate: q.outOfDate !== null }));
 }
 
 /** The Expansions in play with the Thread's last Question, still in the Library. */

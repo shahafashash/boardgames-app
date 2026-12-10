@@ -57,6 +57,8 @@ export type QuestionView = {
   /** The Rules the model was given, best match first (once searched). */
   rules: AnswerRule[] | null;
   answer: Answer | null;
+  /** Set while a Member says the answer is wrong: phones keep showing it, with a warning. */
+  flag: Flag | null;
   /**
    * "May be out of date": Rules the answer cites changed or were removed (by a
    * re-import, new errata or a later outline review) after it was asked. The
@@ -72,6 +74,9 @@ export type OutOfDate = {
   reasked: number | null;
 };
 
+/** A wrong-answer flag; `member.id` is null once that Member has been removed. */
+export type Flag = { member: { id: number | null; name: string }; flaggedAt: string; note: string | null };
+
 type QuestionRow = {
   id: number;
   thread_id: number;
@@ -85,7 +90,15 @@ type QuestionRow = {
   problem: string | null;
   rules: string | null;
   answer: string | null;
+  // from answer_flag
+  flag_member_id: number | null;
+  flag_member_name: string | null;
+  flag_note: string | null;
+  flagged_at: string | null;
 };
+
+const SELECT_QUESTION = `SELECT q.*, f.member_id AS flag_member_id, f.member_name AS flag_member_name, f.note AS flag_note, f.flagged_at
+  FROM question q LEFT JOIN answer_flag f ON f.question_id = q.id`;
 
 /** Stored answer: like CheckedAnswer, with Rule ids for `cited`. */
 type StoredAnswer = Omit<CheckedAnswer, "cited"> & { cited: number[] };
@@ -262,13 +275,13 @@ export function questionView(id: number): QuestionView {
 }
 
 export function findQuestion(id: number): QuestionView | undefined {
-  const row = runtime().storage.prepare("SELECT * FROM question WHERE id = ?").get(id) as QuestionRow | undefined;
+  const row = runtime().storage.prepare(`${SELECT_QUESTION} WHERE q.id = ?`).get(id) as QuestionRow | undefined;
   return row && toView(row);
 }
 
 /** A Thread's Questions, oldest first. */
 export function questionsOfThread(thread: number): QuestionView[] {
-  const rows = runtime().storage.prepare("SELECT * FROM question WHERE thread_id = ? ORDER BY id").all(thread) as QuestionRow[];
+  const rows = runtime().storage.prepare(`${SELECT_QUESTION} WHERE q.thread_id = ? ORDER BY q.id`).all(thread) as QuestionRow[];
   return rows.map(toView);
 }
 
@@ -293,6 +306,10 @@ function toView(row: QuestionRow): QuestionView {
     partial: active?.partial ?? null,
     rules,
     answer: stored && { ...stored, cited },
+    flag:
+      row.flagged_at === null
+        ? null
+        : { member: { id: row.flag_member_id, name: row.flag_member_name! }, flaggedAt: row.flagged_at, note: row.flag_note },
     outOfDate: outOfDate(row, cited),
   };
 }
