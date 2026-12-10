@@ -252,6 +252,29 @@ describe("removing", () => {
 });
 
 describe("editing an Expansion", () => {
+  it("an Expansion for exactly one player count is fine", async () => {
+    const added = await dana.post(`/api/games/${root.id}/expansions`, { name: "Solo Box", minPlayers: 1, maxPlayers: 1, modes: ["solo"] });
+
+    expect(added.status).toBe(201);
+    expect(added.body.expansion.display.players).toBe("1");
+  });
+
+  it("an Expansion's Modes can be changed, but not its name to another Expansion's of the same Game", async () => {
+    const homeland = (await dana.post(`/api/games/${root.id}/expansions`, { name: "Homeland", modes: ["co-op"] })).body.expansion;
+    await dana.post(`/api/games/${root.id}/expansions`, { name: "Clockwork" });
+
+    const edited = await dana.patch(`/api/expansions/${homeland.id}`, { modes: ["solo"] });
+    const renamed = await dana.patch(`/api/expansions/${homeland.id}`, { name: "clockwork" });
+
+    expect(edited.body.expansion.modes).toEqual(["solo"]);
+    expect((await dana.get(`/api/expansions/${homeland.id}`)).body.expansion).toMatchObject({ name: "Homeland", modes: ["solo"] });
+    expect(renamed.status).toBe(409);
+  });
+
+  it("removing an Expansion that is not in the Library finds nothing", async () => {
+    expect((await dana.delete("/api/expansions/999")).status).toBe(404);
+  });
+
   it("any Member fixes what an Expansion changes, and null clears a detail to no change", async () => {
     const homeland = (
       await dana.post(`/api/games/${root.id}/expansions`, { name: "Homeland", minPlayers: 2, maxPlayers: 5, playTime: 120 })

@@ -87,6 +87,16 @@ describe("joining a Game Night", () => {
     expect(typed.status).toBe(400);
   });
 
+  it("a name is text of at most 40 characters, its spacing tidied", async () => {
+    expect((await app.phone().post("/api/me", { name: 42 })).status).toBe(400);
+    expect((await app.phone().post("/api/me", { name: "x".repeat(41) })).status).toBe(400);
+    expect((await app.phone().post("/api/me", { name: "x".repeat(40) })).status).toBe(200);
+
+    const typed = await app.phone().post("/api/me", { name: "  Dana   Levi " });
+
+    expect(typed.body.member.name).toBe("Dana Levi");
+  });
+
   it("picking a Member who does not exist is refused", async () => {
     const picked = await app.phone().post("/api/me", { memberId: 999 });
 
@@ -117,6 +127,14 @@ describe("looking after the Members list", () => {
     expect(renamed.status).toBe(200);
     const names = (await dana.get("/api/members")).body.members.map((m: { name: string }) => m.name);
     expect(names).toEqual(["Amir B.", "Dana"]);
+  });
+
+  it("renaming or removing a Member who does not exist finds nothing", async () => {
+    const dana = app.phone();
+    await dana.post("/api/me", { name: "Dana" });
+
+    expect((await dana.patch("/api/members/999", { name: "Ghost" })).status).toBe(404);
+    expect((await dana.delete("/api/members/999")).status).toBe(404);
   });
 
   it("renaming to another Member's name is refused", async () => {

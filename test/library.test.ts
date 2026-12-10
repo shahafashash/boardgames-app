@@ -33,6 +33,23 @@ describe("never adding the same Game twice", () => {
     expect(typed.body.games.map((g: { name: string }) => g.name)).toEqual(["Marvel Champions", "Terraforming Mars"]);
   });
 
+  it("a Game whose name starts with what was typed comes first even when another sorts before it", async () => {
+    for (const name of ["Ark Nova", "Nova Luna"]) await dana.post("/api/games", { name, minPlayers: 1, maxPlayers: 4 });
+
+    const typed = await dana.get("/api/games?name=NOVA");
+
+    expect(typed.body.games.map((g: { name: string }) => g.name)).toEqual(["Nova Luna", "Ark Nova"]);
+  });
+
+  it("names are kept and matched with their spacing tidied, up to 100 characters", async () => {
+    const added = await dana.post("/api/games", { name: "  Ark   Nova ", minPlayers: 1, maxPlayers: 4 });
+
+    expect(added.body.game.name).toBe("Ark Nova");
+    expect((await dana.get(`/api/games?name=${encodeURIComponent("ark   nova")}`)).body.games.map((g: { name: string }) => g.name)).toEqual(["Ark Nova"]);
+    expect((await dana.post("/api/games", { name: "x".repeat(101), minPlayers: 1, maxPlayers: 4 })).status).toBe(400);
+    expect((await dana.post("/api/games", { name: "x".repeat(100), minPlayers: 1, maxPlayers: 4 })).status).toBe(201);
+  });
+
   it("picking a suggestion opens the existing Game", async () => {
     const root = (await dana.post("/api/games", { name: "Root", minPlayers: 2, maxPlayers: 4, complexity: 4 })).body
       .game;
@@ -244,6 +261,15 @@ describe("editing a Game", () => {
     const edited = await dana.patch(`/api/games/${root.id}`, { complexity: null, modes: [] });
 
     expect(edited.body.game.display).toMatchObject({ complexity: "not set", modes: "not set" });
+  });
+
+  it('null clears the Modes too, back to "not set"', async () => {
+    const root = (await dana.post("/api/games", { name: "Root", minPlayers: 2, maxPlayers: 4, modes: ["competitive"] })).body.game;
+
+    const edited = await dana.patch(`/api/games/${root.id}`, { modes: null });
+
+    expect(edited.status).toBe(200);
+    expect(edited.body.game).toMatchObject({ modes: [], display: { modes: "not set" } });
   });
 
   it("renaming a Game to a name already in the Library is refused", async () => {
