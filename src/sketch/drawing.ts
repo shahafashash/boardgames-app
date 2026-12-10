@@ -26,7 +26,7 @@ export type Box = {
   id: string;
   /** What it stands for, e.g. "step", "lane", "cell"; kinds name their own. */
   role: string;
-  shape: "rectangle" | "diamond" | "oval" | "ellipse";
+  shape: "rectangle" | "diamond" | "oval" | "ellipse" | "triangle";
   x: number;
   y: number;
   w: number;
@@ -40,7 +40,7 @@ export type Box = {
   verticalAlign: "start" | "middle" | "end";
 };
 
-export type Text = { id: string; role: string; x: number; y: number; w: number; text: string; color: Color; size: Size };
+export type Text = { id: string; role: string; x: number; y: number; w: number; text: string; color: Color; size: Size; align?: "start" | "middle" };
 
 export type Arrow = {
   id: string;
@@ -70,8 +70,9 @@ const LINE = 1.35;
 const CHAR = 0.62; // average glyph width of the draw font, as a share of its size
 const PADDING = 16;
 
-/** How many lines `text` wraps to in a box `w` wide. */
+/** How many lines `text` wraps to in a box `w` wide (each "\n" starts a new line). */
 export function linesOf(text: string, w: number, size: Size = "s"): number {
+  if (text.includes("\n")) return text.split("\n").reduce((sum, line) => sum + linesOf(line, w, size), 0);
   const perLine = Math.max(1, Math.floor((w - 2 * PADDING) / (FONT[size] * CHAR)));
   let lines = 1;
   let used = 0;

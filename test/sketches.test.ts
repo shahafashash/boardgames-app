@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { heading, rulebookPdf, text, words } from "./docling";
 import { createTestApp, type Phone, type TestApp } from "./harness";
 import { startModels, type ModelStub } from "./models";
+import { layoutSketch } from "@/sketch/kinds";
 
 // Sketches: when the answer says a picture would help (its `visual.kind`), or
 // a Member asks for one, a second call to the model fills that kind's schema
@@ -309,6 +310,147 @@ describe("when a Sketch can't be drawn", () => {
 
     const { question } = (await dana.get(`/api/questions/${id}`)).body;
     expect(question.sketch).toMatchObject({ status: "failed", problem: expect.stringMatching(/ask for it again/) });
+  });
+});
+
+const SETUP_SENTENCE = "Place the harbor board in the middle of the table and the storm deck beside it.";
+const CARD_SENTENCE = "Each boat card shows its launch cost in the top left corner and its hold at the bottom right.";
+
+const harborSetup = () =>
+  rulebookPdf("Lantern Harbor Rules", [
+    [heading("Setup"), text(`${SETUP_SENTENCE} Each player takes a dock mat and two boats. ${words(20)}`)],
+    [heading("Boat cards"), text(`${CARD_SENTENCE} ${words(20)}`)],
+    [heading("Storms"), text(`${STORM_SENTENCE} ${words(20)}`)],
+  ]);
+
+/** A scene as the model fills it, and as phones receive it. */
+const SCENE = {
+  plan: "Board in the middle, storm deck beside it; each player's dock mat with two boats",
+  title: "Setting up Lantern Harbor",
+  rows: [
+    { label: "Middle of the table", objects: [{ type: "board", label: "Harbor board" }, { type: "pile", label: "Storm deck", color: "red" }] },
+    { label: "Each player", objects: [{ type: "player_mat", label: "Dock mat" }, { type: "figure", label: "Boat", count: 2 }] },
+  ],
+  side: { position: "right", label: "Supply", objects: [{ type: "token", label: "Fish", count: 6 }] },
+  arrows: [{ from: "Boat", to: "Harbor board", label: "sails to" }],
+};
+const SCENE_STORED = {
+  ...SCENE,
+  rows: [
+    {
+      label: "Middle of the table",
+      objects: [
+        { type: "board", label: "Harbor board", color: null, count: 1 },
+        { type: "pile", label: "Storm deck", color: "red", count: 1 },
+      ],
+    },
+    {
+      label: "Each player",
+      objects: [
+        { type: "player_mat", label: "Dock mat", color: null, count: 1 },
+        { type: "figure", label: "Boat", color: null, count: 2 },
+      ],
+    },
+  ],
+  side: { position: "right", label: "Supply", objects: [{ type: "token", label: "Fish", color: null, count: 6 }] },
+};
+
+const ANATOMY = {
+  title: "Parts of a boat card",
+  object: "boat card",
+  parts: [
+    { label: "Launch cost", region: "top-left", note: "Fish paid to launch it" },
+    { label: "Hold", region: "bottom-right", note: "How many fish it carries" },
+  ],
+};
+
+describe("scene and anatomy Sketches", () => {
+  const KINDS = [
+    { kind: "scene", fill: SCENE, stored: SCENE_STORED, cite: "Setup", sentence: SETUP_SENTENCE, brief: "Where the board, deck and docks go", required: ["plan", "title", "rows"], shows: ["Harbor board", "Dock mat"] },
+    { kind: "anatomy", fill: ANATOMY, stored: ANATOMY, cite: "Boat cards", sentence: CARD_SENTENCE, brief: "The parts of a boat card", required: ["title", "object", "parts"], shows: ["Launch cost\nFish paid to launch it", "Hold\nHow many fish it carries"] },
+  ] as const;
+
+  for (const { kind, fill, stored, cite, sentence, brief, required, shows } of KINDS) {
+    const a = kind === "anatomy" ? "an" : "a";
+    it(`an answer whose visual is ${a} ${kind} is followed by ${a} ${kind} Sketch, filled from the cited Rules, stored, pushed to every phone and drawn after the answer`, async () => {
+      await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+      scripted([{ answer: "See the Rule.", cite, visual: { kind, brief } }], fill);
+      const watching = await app.phone().listen();
+
+      const pushes = await askAll(dana, "How does it look?");
+
+      const answered = pushes.findIndex((q) => q.status === "answered");
+      expect(pushes[answered]).toMatchObject({ answer: { answer: "See the Rule." }, sketch: { kind, content: null } });
+      expect(pushes.at(-1)).toMatchObject({ status: "answered", sketch: { kind, brief, status: "drawn", problem: null, content: stored } });
+      const [call] = sketchCalls();
+      expect(chats().indexOf(call)).toBe(1);
+      expect(call.body.format.required).toEqual(required);
+      expect(call.body.messages[0].content).toContain(sentence);
+      expect(call.body.messages[0].content).not.toContain(STORM_SENTENCE); // only the cited Rules
+      expect(call.body.messages.at(-1).content).toContain(`What to draw: ${brief}`);
+
+      let thread = (await watching.next("thread")).thread;
+      while (thread.questions[0].sketch?.status !== "drawn") thread = (await watching.next("thread")).thread;
+      const content = thread.questions[0].sketch.content;
+      expect(content).toEqual(stored);
+      const drawing = layoutSketch(kind, content);
+      for (const label of shows) expect(drawing.boxes.some((b) => b.label === label)).toBe(true);
+      expect(drawing.warnings).toEqual([]);
+      await watching.close();
+    });
+
+    it(`a Member can ask for ${a} ${kind} Sketch of any answer`, async () => {
+      await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+      scripted([{ cite }], fill);
+      const { id } = await ask(dana, "How does it look?");
+
+      expect((await dana.post(`/api/questions/${id}/sketch`, { kind })).status).toBe(202);
+
+      expect((await finishedSketch(id)).sketch).toMatchObject({ kind, status: "drawn", content: stored });
+    });
+  }
+
+  it("a scene's objects are tidied as they are stored: an unknown type is a note, a bad count is one copy, unnamed objects and empty rows are left out", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+    scripted([{ cite: "Setup", visual: { kind: "scene", brief: "The table" } }], {
+      plan: "",
+      title: "The table",
+      rows: [
+        { label: "Middle", objects: [{ type: "lighthouse", label: "Lighthouse" }, { type: "token", label: "Fish", count: 0 }, { type: "card", label: " " }] },
+        { label: "Nothing here", objects: [] },
+      ],
+    });
+
+    const { sketch } = await ask(dana, "How does the table look?");
+
+    expect(sketch.content).toEqual({
+      plan: "",
+      title: "The table",
+      rows: [
+        {
+          label: "Middle",
+          objects: [
+            { type: "note", label: "Lighthouse", color: null, count: 1 },
+            { type: "token", label: "Fish", color: null, count: 1 },
+          ],
+        },
+      ],
+      side: null,
+      arrows: [],
+    });
+  });
+
+  it("a scene with no objects or an anatomy with no parts fails with nothing to draw, and the answer stays", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborSetup());
+    scripted([{ cite: "Setup", visual: { kind: "scene", brief: "The table" } }], { plan: "", title: "Empty", rows: [{ label: "Middle", objects: [] }] });
+    const scene = await ask(dana, "How does the table look?");
+    scripted([{ cite: "Boat cards", visual: { kind: "anatomy", brief: "A boat card" } }], { title: "Empty", object: "boat card", parts: [] });
+    const anatomy = await ask(dana, "What is on a boat card?");
+
+    for (const q of [scene, anatomy]) {
+      expect(q).toMatchObject({ status: "answered", answer: { answer: "Sail, then Fish, then Storm." } });
+      expect(q.sketch).toMatchObject({ status: "failed", problem: expect.stringMatching(/nothing to draw/), content: null });
+    }
   });
 });
 

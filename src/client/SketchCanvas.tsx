@@ -57,7 +57,7 @@ function draw(editor: Editor, drawing: Drawing) {
         type: "text",
         x: t.x,
         y: t.y,
-        props: { richText: toRichText(t.text), color: t.color, size: t.size, font: "draw", w: t.w, autoSize: false, textAlign: "start" },
+        props: { richText: toRichText(t.text), color: t.color, size: t.size, font: "draw", w: t.w, autoSize: false, textAlign: t.align ?? "start" },
       });
     }
     for (const a of drawing.arrows) {
