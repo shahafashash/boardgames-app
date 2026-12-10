@@ -1,13 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { heading, listItem, rulebookPdf, text, unreadablePdf, words } from "./docling";
 import { createTestApp, type Phone, type TestApp } from "./harness";
-import { ruleChangesSince } from "@/server/rulebooks";
+import { startModels, type ModelStub } from "./models";
+
+let models: ModelStub;
+beforeAll(async () => {
+  models = await startModels();
+});
+afterAll(() => models.close());
 
 let app: TestApp;
 let dana: Phone;
 let gameId: number;
 beforeEach(async () => {
-  app = createTestApp({ now: "2026-12-10T20:00:00" });
+  models.reset();
+  app = createTestApp({ now: "2026-12-10T20:00:00", ollama: models.url, reranker: { url: models.url } });
   dana = app.phone();
   await dana.post("/api/me", { name: "Dana" });
   gameId = (await dana.post("/api/games", { name: "Spire Climb", minPlayers: 1, maxPlayers: 4 })).body.game.id;
@@ -212,8 +219,33 @@ describe("replacing a document", () => {
   });
 });
 
-// Threads (#33) mark answers "may be out of date" from this record; it has no route of its own.
+// Which Rules changed or went is what marks an answer "may be out of date"
+// (#33): each test asks a Question whose answer cites every Rule it was given,
+// then reads the marks on it.
 describe("which Rules changed or went", () => {
+  /** Ask a Question now; the stand-in model cites every Rule supplied. Resolves to its id. */
+  async function askCitingEverything() {
+    models.answerWith((body: any) => ({
+      quote: "",
+      answer: "See the Rules.",
+      cited: [...(body.messages[0].content as string).matchAll(/^\[(\d+)\] /gm)].map((m) => Number(m[1])),
+      answerable: true,
+      ask_back: "",
+      suggestion: "",
+      visual: { kind: "none", brief: "" },
+    }));
+    const feed = await dana.listen(`/api/games/${gameId}/questions`, "POST", { question: "How do Setup, Combat and the Shop work?" });
+    const { question } = (await feed.rest()).at(-1)!.data;
+    expect(question.status).toBe("answered");
+    return question.id as number;
+  }
+
+  /** The cited Rules marked as changed since the Question was asked: [rule, change, at]. */
+  async function changedSince(questionId: number) {
+    const { question } = (await dana.get(`/api/questions/${questionId}`)).body;
+    return (question.outOfDate?.rules ?? []).map((r: any) => [r.id, r.change, r.at]);
+  }
+
   it("a replaced document's changed and lost Rules are recorded with the time of the re-import", async () => {
     await dana.upload(`/api/games/${gameId}/rulebook`, "documents", [
       rulebookPdf("Spire Rules", [
@@ -222,9 +254,11 @@ describe("which Rules changed or went", () => {
         [heading("Shop"), text(`Buy cards with gold. ${words(25)}`)],
       ]),
     ]);
-    const before = await imported();
-    const ids = before.rules.map((r: any) => r.id);
-    const [setup, combat, shop] = ids;
+    await imported();
+    const before = (await dana.post(`/api/games/${gameId}/rulebook/accept`)).body.rulebook;
+    const [, combat, shop] = before.rules.map((r: any) => r.id);
+    app.setTime("2026-12-10T20:30:00");
+    const asked = await askCitingEverything();
     app.setTime("2026-12-10T21:00:00");
 
     await dana.upload(
@@ -241,32 +275,37 @@ describe("which Rules changed or went", () => {
     await imported();
 
     const at = new Date("2026-12-10T21:00:00").toISOString();
-    expect(ruleChangesSince(ids, new Date("2026-12-10T20:30:00"))).toEqual([
-      { rule: combat, change: "changed", at },
-      { rule: shop, change: "removed", at },
+    expect(await changedSince(asked)).toEqual([
+      [combat, "changed", at],
+      [shop, "removed", at],
     ]);
-    expect(ruleChangesSince([setup], new Date("2026-12-10T20:30:00"))).toEqual([]);
-    expect(ruleChangesSince(ids, new Date("2026-12-10T21:00:00"))).toEqual([]);
+    expect(await changedSince(await askCitingEverything())).toEqual([]); // asked at the time of the re-import
   });
 
   it("a Rule changes when errata come to correct it, change, or go", async () => {
     const [setup, combat] = (await acceptedRulebook()).rules.map((r: any) => r.id);
-    const since = (time: string) => ruleChangesSince([setup, combat], new Date(time)).map((c) => [c.rule, c.change]);
+    const changes = async (asked: number) => (await changedSince(asked)).map(([rule, change]: unknown[]) => [rule, change]);
 
+    app.setTime("2026-12-10T20:30:00");
+    const first = await askCitingEverything();
     app.setTime("2026-12-10T21:00:00");
     const errataDocument = (await addAndImport(rulebookPdf("Spire Errata", [[text("Setup: Deal six cards.")]]))).documents[1].id;
-    expect(since("2026-12-10T20:30:00")).toEqual([[setup, "changed"]]);
+    expect(await changes(first)).toEqual([[setup, "changed"]]);
 
+    app.setTime("2026-12-10T21:30:00");
+    const second = await askCitingEverything();
     app.setTime("2026-12-10T22:00:00");
     await dana.upload(`/api/rulebook-documents/${errataDocument}`, "documents", [rulebookPdf("Spire Errata", [[text("Setup: Deal seven cards.")]])], "PUT");
     await imported();
-    expect(since("2026-12-10T21:30:00")).toEqual([[setup, "changed"]]);
+    expect(await changes(second)).toEqual([[setup, "changed"]]);
 
+    app.setTime("2026-12-10T22:30:00");
+    const third = await askCitingEverything();
     app.setTime("2026-12-10T23:00:00");
-    const second = (await imported()).documents[1].id;
-    await dana.upload(`/api/rulebook-documents/${second}`, "documents", [rulebookPdf("Spire Errata", [[text("Combat: Fight twice.")]])], "PUT");
+    const replaced = (await imported()).documents[1].id;
+    await dana.upload(`/api/rulebook-documents/${replaced}`, "documents", [rulebookPdf("Spire Errata", [[text("Combat: Fight twice.")]])], "PUT");
     await imported();
-    expect(since("2026-12-10T22:30:00")).toEqual([
+    expect(await changes(third)).toEqual([
       [setup, "changed"],
       [combat, "changed"],
     ]);
@@ -276,11 +315,13 @@ describe("which Rules changed or went", () => {
     const before = await acceptedRulebook();
     const [setup, combat] = before.rules.map((r: any) => r.id);
     await addAndImport(rulebookPdf("Spire FAQ", [[heading("Rewards"), text(`Skipping a reward is allowed. ${words(25)}`)]]));
+    app.setTime("2026-12-10T20:30:00");
+    const asked = await askCitingEverything();
     app.setTime("2026-12-10T21:00:00");
 
     await dana.post(`/api/rules/${combat}/merge`);
 
-    expect(ruleChangesSince([setup, combat], new Date("2026-12-10T20:30:00")).map((c) => [c.rule, c.change])).toEqual([
+    expect((await changedSince(asked)).map(([rule, change]: unknown[]) => [rule, change])).toEqual([
       [setup, "changed"],
       [combat, "removed"],
     ]);
