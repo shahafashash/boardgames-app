@@ -197,7 +197,12 @@ export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: 
       {othersWaiting && (
         <p>
           <small>
-            The model is busy: {queue.running ? `answering ${queue.running.member}` : ""}
+            The model is busy
+            {queue.running
+              ? queue.running.work === "sketch"
+                ? `: drawing a Sketch for ${queue.running.member}`
+                : `: answering ${queue.running.member}`
+              : ""}
             {queue.waiting.length > 0 ? `, ${queue.waiting.length} waiting` : ""}.
           </small>
         </p>

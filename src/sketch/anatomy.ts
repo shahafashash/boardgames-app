@@ -4,7 +4,7 @@
  * short note of what it tells you.
  */
 
-import { emptyDrawing, heightFor, type Box, type Color, type Drawing } from "./drawing";
+import { emptyDrawing, heightFor, titleHeight, type Box, type Color, type Drawing } from "./drawing";
 
 export const REGIONS = ["top-left", "top", "top-right", "upper-middle", "middle", "lower-middle", "bottom-left", "bottom", "bottom-right"] as const;
 export type Region = (typeof REGIONS)[number];
@@ -27,14 +27,19 @@ export const anatomySchema = {
   type: "object",
   required: ["title", "object", "parts"],
   properties: {
-    title: { type: "string" },
-    object: { type: "string", description: 'the one thing whose parts are shown, e.g. "faction board", "item card"' },
+    title: { type: "string", maxLength: 80 },
+    object: { type: "string", maxLength: 60, description: 'the one thing whose parts are shown, e.g. "faction board", "item card"' },
     parts: {
       type: "array",
+      maxItems: 9,
       items: {
         type: "object",
         required: ["label", "region", "note"],
-        properties: { label: { type: "string" }, region: { type: "string", enum: [...REGIONS] }, note: { type: "string" } },
+        properties: {
+          label: { type: "string", maxLength: 60 },
+          region: { type: "string", enum: [...REGIONS] },
+          note: { type: "string", maxLength: 80 },
+        },
       },
     },
   },
@@ -80,7 +85,6 @@ const WIDE = { w: 400, h: 270 };
 const CALLOUT_W = 190;
 const CALLOUT_GAP = 14; // between callouts in a column
 const COLUMN_GAP = 60; // between the columns and the object
-const TITLE_H = 60;
 
 const isRegion = (r: string): r is Region => (REGIONS as readonly string[]).includes(r);
 
@@ -93,8 +97,9 @@ const isRegion = (r: string): r is Region => (REGIONS as readonly string[]).incl
  */
 export function layoutAnatomy(sketch: AnatomySketch): Drawing {
   const d = emptyDrawing();
-  const top = sketch.title ? TITLE_H : 0;
   const size = LANDSCAPE.test(sketch.object) ? WIDE : PORTRAIT;
+  const width = 2 * (CALLOUT_W + COLUMN_GAP) + size.w;
+  const top = titleHeight(sketch.title, width);
   const frame: Box = {
     id: "object",
     role: "object",
@@ -182,7 +187,7 @@ export function layoutAnatomy(sketch: AnatomySketch): Drawing {
     d.texts.push({ id: "object-name", role: "object-name", x: frame.x, y: frame.y + frame.h + 8, w: frame.w, text: sketch.object, color: "grey", size: "s" });
   }
   if (sketch.title) {
-    d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: frame.x + frame.w + COLUMN_GAP + CALLOUT_W, text: sketch.title, color: "black", size: "l" });
+    d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: width, text: sketch.title, color: "black", size: "l" });
   }
   return d;
 }

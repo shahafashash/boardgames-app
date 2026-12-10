@@ -25,8 +25,8 @@ export type ModelStub = {
    * waits until `release()` lets one of them finish (oldest first).
    */
   hold(): { release(): void };
-  /** End chat answers with this reason ("length" = cut off at num_predict). */
-  doneReason(reason?: string): void;
+  /** End chat answers with this reason ("length" = cut off at num_predict), or a function of the request body giving it. */
+  doneReason(reason?: string | ((body: any) => string)): void;
   /** Back to the defaults: no calls recorded, nothing failing or held. */
   reset(): void;
   close(): Promise<void>;
@@ -49,7 +49,7 @@ export async function startModels(): Promise<ModelStub> {
   let score = overlap;
   let failing = 0;
   let answer: unknown = DECLINE;
-  let reason = "stop";
+  let reason: string | ((body: any) => string) = "stop";
   let holding = false;
   const held: (() => void)[] = [];
   let released = 0; // releases given before the answer they let through arrived
@@ -80,7 +80,7 @@ export async function startModels(): Promise<ModelStub> {
         else await new Promise<void>((resolve) => held.push(resolve));
       }
       for (const p of pieces) piece(p);
-      line({ model: body.model, message: { role: "assistant", content: "" }, done: true, done_reason: reason, eval_count: pieces.length + 1 });
+      line({ model: body.model, message: { role: "assistant", content: "" }, done: true, done_reason: typeof reason === "function" ? reason(body) : reason, eval_count: pieces.length + 1 });
       return res.end();
     }
     if (req.url === "/health") return json(res, { ok: true });

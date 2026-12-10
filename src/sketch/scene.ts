@@ -4,7 +4,7 @@
  * column beside every row and arrows between objects.
  */
 
-import { emptyDrawing, heightFor, textHeight, type Box, type Color, type Drawing } from "./drawing";
+import { emptyDrawing, heightFor, textHeight, titleHeight, type Box, type Color, type Drawing } from "./drawing";
 
 export const SCENE_OBJECT_TYPES = [
   "card",
@@ -51,37 +51,54 @@ const sceneObjectSchema = {
   required: ["type", "label"],
   properties: {
     type: { type: "string", enum: [...SCENE_OBJECT_TYPES] },
-    label: { type: "string" },
+    label: { type: "string", maxLength: 60 },
     color: { type: "string", enum: [...SCENE_COLORS] },
-    count: { type: "integer", description: "how many identical copies to draw, default 1" },
+    count: { type: "integer", minimum: 1, maximum: 20, description: "how many identical copies to draw, default 1" },
   },
 };
 
-/** The JSON Schema forced on the model (the spec's scene schema). */
+/**
+ * The JSON Schema forced on the model (the spec's scene schema). Every list
+ * and text is capped: left open, Gemma sometimes lists one object again and
+ * again until it runs out of tokens, and the whole Sketch fails.
+ */
 export const sceneSchema = {
   type: "object",
   required: ["plan", "title", "rows"],
   properties: {
-    plan: { type: "string", description: "each placement the Rules state, briefly, before drawing" },
-    title: { type: "string" },
+    plan: { type: "string", maxLength: 400, description: "each placement the Rules state, briefly, before drawing" },
+    title: { type: "string", maxLength: 80 },
     rows: {
       type: "array",
+      maxItems: 5,
       description: "horizontal bands from top (far side of the table) to bottom (near side)",
       items: {
         type: "object",
         required: ["label", "objects"],
-        properties: { label: { type: "string" }, objects: { type: "array", items: sceneObjectSchema } },
+        properties: {
+          label: { type: "string", maxLength: 60 },
+          objects: { type: "array", maxItems: 6, description: "each object once; count draws copies", items: sceneObjectSchema },
+        },
       },
     },
     side: {
       type: "object",
       description: "things that sit beside all rows",
       required: ["position", "label", "objects"],
-      properties: { position: { type: "string", enum: ["left", "right"] }, label: { type: "string" }, objects: { type: "array", items: sceneObjectSchema } },
+      properties: {
+        position: { type: "string", enum: ["left", "right"] },
+        label: { type: "string", maxLength: 60 },
+        objects: { type: "array", maxItems: 6, items: sceneObjectSchema },
+      },
     },
     arrows: {
       type: "array",
-      items: { type: "object", required: ["from", "to"], properties: { from: { type: "string" }, to: { type: "string" }, label: { type: "string" } } },
+      maxItems: 6,
+      items: {
+        type: "object",
+        required: ["from", "to"],
+        properties: { from: { type: "string", maxLength: 60 }, to: { type: "string", maxLength: 60 }, label: { type: "string", maxLength: 40 } },
+      },
     },
   },
 };
@@ -90,7 +107,7 @@ export const sceneSchema = {
 export const sceneGuide = `First write "plan": each placement the Rules state that matters for the brief (e.g. "Draw pile: left of the board"). Then draw exactly that plan.
 Draw the scene as it looks on the table, with game objects: card, pile (a deck or draw/discard pile), player_mat (a player's board), enemy, boss, token, die, figure (a mini or pawn), board, warrior, building, clearing, note (short text).
 Put objects in "rows" from the far side of the table (top) to the near side (bottom), left to right in each row, as the Rules place them.
-Use "side" only for things beside every row. Use "count" for identical copies instead of listing them. Use the exact numbers the Rules or the brief give.
+Use "side" only for things beside every row. Name each object once: use "count" for identical copies instead of listing them again. Use the exact numbers the Rules or the brief give.
 Only draw what the brief is about. "arrows" join object labels when something moves.`;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
@@ -107,12 +124,23 @@ function readObject(v: unknown): SceneObject | null {
   return { type, label, color, count };
 }
 
-const readObjects = (v: unknown) => list(v).flatMap((o) => readObject(o) ?? []);
+/** The objects of a row or the side; the same object listed again (a model repeating itself) is kept once. */
+function readObjects(v: unknown): SceneObject[] {
+  const seen = new Set<string>();
+  return list(v).flatMap((o) => {
+    const object = readObject(o);
+    const key = object && `${object.type} ${object.label.toLowerCase()}`;
+    if (!object || !key || seen.has(key)) return [];
+    seen.add(key);
+    return [object];
+  });
+}
 
 /**
  * The model's fill, tidied: objects without a label dropped, an unknown type
  * read as a note, an unknown colour as the type's own, a missing or bad count
- * as 1, empty rows dropped. Null when there is no object to draw.
+ * as 1, an object listed again in its row kept once, empty rows dropped. Null
+ * when there is no object to draw.
  */
 export function readScene(raw: unknown): SceneSketch | null {
   const a = obj(raw);
@@ -156,7 +184,6 @@ const PAD = 20; // inside a row
 const NAME_W = 120; // row names, left of the objects
 const ROW_GAP = 12;
 const SIDE_GAP = 30;
-const TITLE_H = 60;
 
 /** One object (one copy of it) placed in a slot: its box size and caption. */
 type Slot = { object: SceneObject; label: string; look: Look; w: number; h: number; captionH: number };
@@ -183,7 +210,6 @@ function slotsOf(objects: SceneObject[], warnings: string[]): Slot[] {
  */
 export function layoutScene(sketch: SceneSketch): Drawing {
   const d = emptyDrawing();
-  const top = sketch.title ? TITLE_H : 0;
   const placed: Box[] = [];
   // Objects by label (ignoring case): each copy's own, and a counted object's plain label for its first copy.
   const byLabel = new Map<string, string>();
@@ -238,6 +264,8 @@ export function layoutScene(sketch: SceneSketch): Drawing {
   const side = sketch.side && { ...sketch.side, slots: slotsOf(sketch.side.objects, d.warnings) };
   const sideW = side ? Math.max(...side.slots.map((s) => s.w)) + 2 * PAD : 0;
   const rowsX = side?.position === "left" && rows.length > 0 ? sideW + SIDE_GAP : 0;
+  const width = Math.max(rowsW + (side ? sideW + (rows.length > 0 ? SIDE_GAP : 0) : 0), 300);
+  const top = titleHeight(sketch.title, width);
 
   let y = top;
   rows.forEach(({ row, slots, objectsH, h }, i) => {
@@ -275,7 +303,6 @@ export function layoutScene(sketch: SceneSketch): Drawing {
     }
     d.arrows.push({ id: `arrow-${d.arrows.length}`, from, to, label: arrow.label, bend: 0, color: "orange", dash: "draw" });
   }
-  const width = rowsW + (side ? sideW + (rows.length > 0 ? SIDE_GAP : 0) : 0);
-  if (sketch.title) d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: Math.max(width, 300), text: sketch.title, color: "black", size: "l" });
+  if (sketch.title) d.texts.push({ id: "title", role: "title", x: 0, y: 0, w: width, text: sketch.title, color: "black", size: "l" });
   return d;
 }

@@ -17,7 +17,7 @@ const ROUND: FlowchartSketch = {
   phases: [
     { name: "Sail", steps: [step("Move a boat"), step("Light the lantern")] },
     { name: "Fish", steps: [step("Take one fish token")] },
-    { name: "Storm", steps: [step("Storm card drawn?", { decision: true, ifYesGoTo: "Boats return to port" }), step("Next player")] },
+    { name: "Storm", steps: [step("Storm card drawn?", { decision: true, ifYesGoTo: "Boats return to port" }), step("Next player"), step("Boats return to port")] },
   ],
   repeats: "Sail",
   endsWhen: "",
@@ -31,74 +31,138 @@ const box = (d: Drawing, label: string): Box => {
 const arrowsBetween = (d: Drawing, from: string, to: string) => d.arrows.filter((a) => a.from === box(d, from).id && a.to === box(d, to).id);
 const inside = (inner: Box, outer: { x: number; y: number; w: number; h: number }) =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+const labelOf = (d: Drawing, id: string) => d.boxes.find((b) => b.id === id)!.label;
+/** Every arrow as "from → to (label)", by box label. */
+const edges = (d: Drawing) => d.arrows.map((a) => `${labelOf(d, a.from)} → ${labelOf(d, a.to)}${a.label ? ` (${a.label})` : ""}`);
 
 describe("flowchart layout", () => {
-  it("each phase is a column, left to right in order, its steps stacked top to bottom without overlapping, inside a lane named after it", () => {
+  it("phases run top to bottom, each a lane named on its left, its steps stacked in one column without overlapping", () => {
     const d = layoutSketch("flowchart", ROUND);
 
-    const [move, light, fish] = [box(d, "Move a boat"), box(d, "Light the lantern"), box(d, "Take one fish token")];
-    expect(light.x).toBe(move.x);
-    expect(light.y).toBeGreaterThanOrEqual(move.y + move.h + 20);
-    expect(fish.x).toBeGreaterThanOrEqual(move.x + move.w + 20);
-    expect(box(d, "Storm card drawn?").x).toBeGreaterThan(fish.x + fish.w);
+    const steps = ["Move a boat", "Light the lantern", "Take one fish token", "Storm card drawn?", "Next player", "Boats return to port"].map((l) => box(d, l));
+    for (const s of steps) expect(s.x + s.w / 2).toBe(steps[0].x + steps[0].w / 2); // one column
+    for (const [i, s] of steps.slice(1).entries()) expect(s.y).toBeGreaterThanOrEqual(steps[i].y + steps[i].h + 20);
 
     const lanes = d.boxes.filter((b) => b.role === "lane");
     expect(lanes).toHaveLength(3);
-    expect(inside(move, lanes[0]) && inside(light, lanes[0]) && inside(fish, lanes[1])).toBe(true);
-    expect(d.texts.filter((t) => t.role === "lane-name").map((t) => t.text)).toEqual(["Sail", "Fish", "Storm"]);
-    for (const [i, name] of d.texts.filter((t) => t.role === "lane-name").entries()) {
+    for (const [i, lane] of lanes.slice(1).entries()) expect(lane.y).toBeGreaterThan(lanes[i].y + lanes[i].h);
+    expect(inside(steps[0], lanes[0]) && inside(steps[1], lanes[0]) && inside(steps[2], lanes[1]) && inside(steps[5], lanes[2])).toBe(true);
+    const names = d.texts.filter((t) => t.role === "lane-name");
+    expect(names.map((t) => t.text)).toEqual(["Sail", "Fish", "Storm"]);
+    for (const [i, name] of names.entries()) {
       expect(name.x).toBeGreaterThanOrEqual(lanes[i].x);
       expect(name.y).toBeGreaterThanOrEqual(lanes[i].y);
-      expect(name.y).toBeLessThan(move.y);
+      expect(name.x + name.w).toBeLessThanOrEqual(steps[0].x); // left of the steps, so no arrow crosses it
     }
-    expect(new Set(lanes.map((l) => l.h)).size).toBe(1); // lanes run to the same depth
   });
 
-  it("steps follow one another by arrows, across phases too; a decision is a diamond whose 'no' continues and whose 'yes' goes to its step", () => {
-    const sketch: FlowchartSketch = {
-      ...ROUND,
-      phases: [
-        ...ROUND.phases.slice(0, 2),
-        { name: "Storm", steps: [step("Storm card drawn?", { decision: true, ifYesGoTo: "boats return to port" }), step("Next player"), step("Boats return to port")] },
-      ],
-    };
-    const d = layoutSketch("flowchart", sketch);
+  it("every arrow joins the steps the Sketch names: each step to the next, across phases too; a decision's 'no' to the next step and its 'yes' to the step it names; the loop to the phase repeated", () => {
+    const d = layoutSketch("flowchart", { ...ROUND, phases: [...ROUND.phases.slice(0, 2), { ...ROUND.phases[2], steps: [step("Storm card drawn?", { decision: true, ifYesGoTo: "boats RETURN to port" }), ...ROUND.phases[2].steps.slice(1)] }] });
 
-    expect(arrowsBetween(d, "Move a boat", "Light the lantern")).toMatchObject([{ label: "" }]);
-    expect(arrowsBetween(d, "Light the lantern", "Take one fish token")).toMatchObject([{ label: "" }]);
-    expect(arrowsBetween(d, "Take one fish token", "Storm card drawn?")).toHaveLength(1);
+    expect(edges(d)).toEqual([
+      "Move a boat → Light the lantern",
+      "Light the lantern → Take one fish token",
+      "Take one fish token → Storm card drawn?",
+      "Storm card drawn? → Next player (no)",
+      "Next player → Boats return to port",
+      "Storm card drawn? → Boats return to port (yes)", // matched ignoring case
+      "Boats return to port → Move a boat (next round)",
+    ]);
     expect(box(d, "Storm card drawn?").shape).toBe("diamond");
     expect(box(d, "Move a boat").shape).toBe("rectangle");
-    expect(arrowsBetween(d, "Storm card drawn?", "Next player")).toMatchObject([{ label: "no" }]);
-    expect(arrowsBetween(d, "Storm card drawn?", "Boats return to port")).toMatchObject([{ label: "yes" }]); // matched ignoring case
     expect(d.warnings).toEqual([]);
   });
 
-  it("the last step loops back to the first step of the phase it repeats, as a dashed 'next round' arrow", () => {
-    const d = layoutSketch("flowchart", { ...ROUND, repeats: "fish" });
+  it("arrows between neighbouring steps run straight down the column; 'yes' and the loop curve round its right, clear of every step", () => {
+    const d = layoutSketch("flowchart", ROUND);
 
-    expect(arrowsBetween(d, "Next player", "Take one fish token")).toMatchObject([{ label: "next round", dash: "dashed" }]);
-    expect(layoutSketch("flowchart", { ...ROUND, repeats: "" }).arrows.filter((a) => a.label === "next round")).toEqual([]);
+    for (const label of ["Move a boat → Light the lantern", "Light the lantern → Take one fish token", "Storm card drawn? → Next player (no)"]) {
+      expect(d.arrows[edges(d).indexOf(label)]).toMatchObject({ bend: 0 });
+      expect(d.arrows[edges(d).indexOf(label)].side).toBeUndefined();
+    }
+    const yes = d.arrows[edges(d).indexOf("Storm card drawn? → Boats return to port (yes)")];
+    const loop = d.arrows[edges(d).indexOf("Boats return to port → Move a boat (next round)")];
+    expect(yes).toMatchObject({ side: "right" });
+    expect(loop).toMatchObject({ side: "right", dash: "dashed", color: "grey" });
+    // Joined at their right sides, a downward arc bulges right with a negative bend, an upward one with a positive bend.
+    expect(yes.bend).toBeLessThan(0);
+    expect(loop.bend).toBeGreaterThan(0);
+    expect(loop.bend).toBeGreaterThan(Math.abs(yes.bend)); // the loop runs outside every 'yes'
   });
 
-  it("a repeat naming no phase loops to the first phase, and a decision to a missing step draws no 'yes', each with a warning", () => {
-    const d = layoutSketch("flowchart", { ...ROUND, repeats: "Harbor" });
+  it("a decision that is no yes/no question, or whose 'yes' goes nowhere, back to itself or where 'no' goes, is drawn as a plain step, with a warning", () => {
+    const storm = (decision: ReturnType<typeof step>) =>
+      layoutSketch("flowchart", { ...ROUND, phases: [...ROUND.phases.slice(0, 2), { name: "Storm", steps: [decision, step("Next player"), step("Boats return to port")] }] });
+    const cases = [
+      [step("Discard pile becomes draw pile", { decision: true, ifYesGoTo: "Boats return to port" }), 'The decision "Discard pile becomes draw pile" is no yes/no question: drawn as a step'],
+      [step("Storm card drawn?", { decision: true, ifYesGoTo: "Harbor" }), 'The decision "Storm card drawn?" goes to "Harbor" on yes, which is not a step: drawn as a step'],
+      [step("Storm card drawn?", { decision: true }), 'The decision "Storm card drawn?" goes nowhere on yes: drawn as a step'],
+      [step("Storm card drawn?", { decision: true, ifYesGoTo: "Storm card drawn?" }), 'The decision "Storm card drawn?" goes back to itself on yes: drawn as a step'],
+      [step("Storm card drawn?", { decision: true, ifYesGoTo: "Next player" }), 'The decision "Storm card drawn?" goes to "Next player" on yes and on no: drawn as a step'],
+    ] as const;
 
-    expect(arrowsBetween(d, "Next player", "Move a boat")).toMatchObject([{ label: "next round" }]);
-    expect(d.arrows.filter((a) => a.label === "yes")).toEqual([]);
-    expect(d.warnings).toEqual([
-      'The decision "Storm card drawn?" goes to "Boats return to port", which is not a step',
-      'It repeats "Harbor", which is not a phase: looped to the first phase',
+    for (const [decision, warning] of cases) {
+      const d = storm(decision);
+      expect(box(d, decision.label).shape).toBe("rectangle");
+      expect(edges(d).filter((e) => e.startsWith(decision.label))).toEqual([`${decision.label} → Next player`]);
+      expect(d.warnings).toEqual([warning]);
+    }
+  });
+
+  it("a decision whose 'no' skips ahead goes straight down on 'yes' and round the right of the column on 'no'", () => {
+    const d = layoutSketch("flowchart", {
+      ...ROUND,
+      phases: [
+        { name: "Storm", steps: [step("Draw the storm card"), step("Boat at sea?", { decision: true, ifYesGoTo: "Return it to port", ifNoGoTo: "Pass the lantern" }), step("Return it to port")] },
+        { name: "Next", steps: [step("Pass the lantern")] },
+      ],
+      repeats: "",
+    });
+
+    expect(edges(d)).toEqual([
+      "Draw the storm card → Boat at sea?",
+      "Boat at sea? → Return it to port (yes)",
+      "Return it to port → Pass the lantern",
+      "Boat at sea? → Pass the lantern (no)",
     ]);
+    expect(box(d, "Boat at sea?").shape).toBe("diamond");
+    expect(d.arrows[1]).toMatchObject({ bend: 0 });
+    expect(d.arrows[1].side).toBeUndefined();
+    expect(d.arrows[3]).toMatchObject({ side: "right" });
+    expect(d.arrows[3].bend).toBeLessThan(0);
+    expect(d.warnings).toEqual([]);
   });
 
-  it("a one-step process that repeats has no loop onto itself; a decision with nowhere to go draws nothing and warns of nothing; no title or end, none drawn", () => {
-    const d = layoutSketch("flowchart", { title: "", phases: [{ name: "Sail", steps: [step("Wind up?", { decision: true })] }], repeats: "Sail", endsWhen: "" });
+  it("a decision at the very end says 'no' by the loop to the next round, or by the arrow to the end; with neither it is a plain step", () => {
+    const last = step("Anyone has ten fish?", { decision: true, ifYesGoTo: "Count the fish" });
+    const sketch = (more: Partial<FlowchartSketch>): FlowchartSketch => ({
+      ...ROUND,
+      phases: [{ name: "Fish", steps: [step("Take one fish token"), step("Count the fish"), last] }],
+      ...more,
+    });
 
-    expect(d.arrows).toEqual([]);
-    expect(d.warnings).toEqual([]);
-    expect(d.texts.filter((t) => t.role === "title")).toEqual([]);
-    expect(d.boxes.filter((b) => b.label.startsWith("Ends"))).toEqual([]);
+    expect(edges(layoutSketch("flowchart", sketch({ repeats: "Fish" })))).toEqual([
+      "Take one fish token → Count the fish",
+      "Count the fish → Anyone has ten fish?",
+      "Anyone has ten fish? → Count the fish (yes)",
+      "Anyone has ten fish? → Take one fish token (no: next round)",
+    ]);
+    expect(edges(layoutSketch("flowchart", sketch({ repeats: "", endsWhen: "Someone wins" })))).toContain("Anyone has ten fish? → Ends: Someone wins (no)");
+    const neither = layoutSketch("flowchart", sketch({ repeats: "", endsWhen: "" }));
+    expect(box(neither, "Anyone has ten fish?").shape).toBe("rectangle");
+    expect(neither.warnings).toEqual(['The decision "Anyone has ten fish?" goes nowhere on no: drawn as a step']);
+  });
+
+  it("a repeat naming no phase loops to the first phase, with a warning; a one-step process that repeats has no loop onto itself", () => {
+    const d = layoutSketch("flowchart", { ...ROUND, repeats: "Harbor" });
+    expect(arrowsBetween(d, "Boats return to port", "Move a boat")).toMatchObject([{ label: "next round" }]);
+    expect(d.warnings).toEqual(['It repeats "Harbor", which is not a phase: looped to the first phase']);
+
+    const one = layoutSketch("flowchart", { title: "", phases: [{ name: "Sail", steps: [step("Wind up")] }], repeats: "Sail", endsWhen: "" });
+    expect(one.arrows).toEqual([]);
+    expect(one.warnings).toEqual([]);
+    expect(one.texts.filter((t) => t.role === "title")).toEqual([]);
+    expect(layoutSketch("flowchart", { ...ROUND, repeats: "" }).arrows.filter((a) => a.label.includes("next round"))).toEqual([]);
   });
 
   it("what ends the process is an oval below the lanes, after the last step", () => {
@@ -108,7 +172,7 @@ describe("flowchart layout", () => {
     expect(end.shape).toBe("oval");
     const lanes = d.boxes.filter((b) => b.role === "lane");
     expect(end.y).toBeGreaterThan(Math.max(...lanes.map((l) => l.y + l.h)));
-    expect(arrowsBetween(d, "Next player", "Ends: Someone has ten fish")).toHaveLength(1);
+    expect(arrowsBetween(d, "Boats return to port", "Ends: Someone has ten fish")).toHaveLength(1);
   });
 
   it("a long step label makes its box taller and moves the steps under it down", () => {
@@ -120,24 +184,28 @@ describe("flowchart layout", () => {
     expect(box(tall, "Light the lantern").y).toBeGreaterThanOrEqual(box(tall, long).y + box(tall, long).h + 20);
   });
 
-  it("a phase name too long for one line moves every lane's steps down, so it never covers a step", () => {
-    const named = (name: string) => layoutSketch("flowchart", { ...ROUND, phases: [...ROUND.phases.slice(0, 2), { ...ROUND.phases[2], name }] });
+  it("a phase name too long for its column makes its lane taller, so the name stays inside it", () => {
+    const d = layoutSketch("flowchart", { ...ROUND, phases: [{ name: "The storm and the next player's long turn", steps: [step("Wind up")] }, ...ROUND.phases.slice(1)] });
 
-    const short = named("Storm");
-    const long = named("The storm and the next player's turn");
-
-    expect(box(long, "Move a boat").y).toBeGreaterThan(box(short, "Move a boat").y);
-    expect(box(long, "Storm card drawn?").y).toBe(box(long, "Move a boat").y);
+    const [lane] = d.boxes.filter((b) => b.role === "lane");
+    const [name] = d.texts.filter((t) => t.role === "lane-name");
+    expect(name.y + textHeight(name.text, name.w, name.size)).toBeLessThanOrEqual(lane.y + lane.h);
+    expect(box(d, "Take one fish token").y).toBeGreaterThan(lane.y + lane.h);
   });
 
-  it("the 'next round' loop arcs above the lanes, which leave room for it under the title", () => {
-    const looped = layoutSketch("flowchart", ROUND);
-    const once = layoutSketch("flowchart", { ...ROUND, repeats: "" });
+  it("however many phases, the drawing stays narrow enough for its step text to show at 14 px or more on a 390 px wide phone", () => {
+    const phases = Array.from({ length: 6 }, (_, i) => ({
+      name: `Phase number ${i + 1} with a long name`,
+      steps: [step(`Do the ${i + 1}th thing the Rules say to do now`), step(`Anything else?`, { decision: true, ifYesGoTo: `Do the ${i + 1}th thing the Rules say to do now` })],
+    }));
+    const d = layoutSketch("flowchart", { title: "A long title for a long process with many phases", phases, repeats: phases[0].name, endsWhen: "Someone wins" });
 
-    const lane = (d: Drawing) => d.boxes.find((b) => b.role === "lane")!;
-    expect(lane(looped).y).toBeGreaterThan(lane(once).y);
-    const [loop] = looped.arrows.filter((a) => a.label === "next round");
-    expect(loop.bend).toBeGreaterThan(0); // the last step is right of the first: a positive bend curves upwards
+    const right = Math.max(...d.boxes.map((b) => b.x + b.w), ...d.texts.map((t) => t.x + t.w));
+    const left = Math.min(...d.boxes.map((b) => b.x), ...d.texts.map((t) => t.x));
+    const bulge = Math.max(...d.arrows.map((a) => Math.abs(a.bend)));
+    const width = right - left + bulge;
+    // Fitted to the phone's width (390 px less a margin), the label size of a step (18) must show at 14 px or more.
+    expect((18 * (390 - 16)) / width).toBeGreaterThanOrEqual(14);
   });
 
   it("the title sits above everything, and the drawing is the same every time", () => {
@@ -435,4 +503,26 @@ describe("anatomy layout", () => {
     expect(Math.min(...d.boxes.map((b) => b.y))).toBeGreaterThan(title.y);
     expect(layoutSketch("anatomy", ANATOMY)).toEqual(layoutSketch("anatomy", ANATOMY));
   });
+});
+
+describe("titles", () => {
+  const TITLE = "Slay the Spire: what happens when your draw pile runs out in the middle of a turn";
+  const sketches = {
+    flowchart: { title: TITLE, phases: [{ name: "Draw", steps: [step("Draw 5 cards")] }], repeats: "", endsWhen: "" },
+    grid: { title: TITLE, columns: ["Pile", "When"], rows: [["Draw", "start"]] },
+    scene: { plan: "", title: TITLE, rows: [{ label: "Yours", objects: [{ type: "pile", label: "Draw pile", color: null, count: 1 }] }], side: null, arrows: [] },
+    anatomy: { title: TITLE, object: "card", parts: [{ label: "Cost", region: "top-left", note: "" }] },
+  } as const;
+
+  for (const [kind, sketch] of Object.entries(sketches)) {
+    it(`${kind === "anatomy" ? "an" : "a"} ${kind}'s long title wraps above the drawing, never over it`, () => {
+      const d = layoutSketch(kind as keyof typeof sketches, sketch as never);
+
+      const [title] = d.texts.filter((t) => t.role === "title");
+      // tldraw draws large free text at 36 px, about 22 px a letter, 1.35 lines high.
+      const lines = Math.ceil((TITLE.length * 36 * 0.62) / (title.w - 32));
+      const below = Math.min(...d.boxes.map((b) => b.y), ...d.texts.filter((t) => t !== title).map((t) => t.y));
+      expect(below).toBeGreaterThanOrEqual(title.y + lines * 36 * 1.35);
+    });
+  }
 });
