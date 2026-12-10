@@ -158,4 +158,22 @@ export const migrations: string[] = [
     vector  BLOB NOT NULL  -- float32, L2-normalized
   );
   `,
+  // 10: Questions asked about a Game and their answers (Threads, #31, build on them).
+  `
+  CREATE TABLE question (
+    id          INTEGER PRIMARY KEY,
+    game_id     INTEGER NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    expansions  TEXT NOT NULL, -- JSON [{ id, name }]: the Expansions in play when it was asked
+    member_id   INTEGER REFERENCES member(id) ON DELETE SET NULL,
+    member_name TEXT NOT NULL, -- who asked, kept if the Member is removed
+    text        TEXT NOT NULL,
+    asked_at    TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('waiting', 'searching', 'answering', 'answered', 'failed')),
+    problem     TEXT,          -- why it failed
+    rules       TEXT,          -- JSON: the Rules supplied to the model, in prompt order (snapshots: id, label, citation, pages, from, errata)
+    answer      TEXT,          -- JSON: the checked answer (cited = Rule ids, visual kept for the Sketch)
+    timing      TEXT           -- JSON: milliseconds waited, searching, to first words, in all
+  );
+  CREATE INDEX question_by_game ON question (game_id, id);
+  `,
 ];

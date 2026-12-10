@@ -35,7 +35,7 @@ about 1–2 minutes and about 3–4 GB of memory, and imports run one at a time.
 a text layer are read by OCR automatically. If an import fails, the Game's Rulebook shows the
 reason and the PDFs can be attached again.
 
-### Rule search (and, later, Questions)
+### Rule search
 
 Rule search uses two local models, both on the laptop:
 
@@ -52,6 +52,14 @@ Rule search uses two local models, both on the laptop:
 
 If either is missing, searching shows what to start. A Game's Rules can be searched once its
 Rulebook is accepted: open the Game in the Library and choose **Search the Rules**.
+
+### Questions
+
+Questions are answered by **Gemma 4 12B** through the same Ollama: pull it once with
+`ollama pull gemma4:12b` (about 8 GB). Open a Game and choose **Ask a Question**. Answers stream
+in; a full answer takes about 30 seconds on the laptop, and the first Question after the model
+was unloaded (30 minutes idle) waits a few seconds more while it loads. The laptop answers one
+Question at a time: the others show "waiting…" until their turn.
 
 ## Development
 

@@ -156,6 +156,90 @@ export type Rulebook = {
   rules: Rule[];
 };
 
+/** A Rule as an answer shows it: label + pages (each opens its page image), with errata that win over it. */
+export type AnswerRule = {
+  id: number;
+  label: string;
+  citation: string;
+  pages: { page: number; image: string }[];
+  from: { gameId: number | null; expansionId: number | null; name: string };
+  errata: (RuleRef & { text: string })[];
+};
+
+export type Question = {
+  id: number;
+  gameId: number;
+  expansions: { id: number; name: string }[];
+  member: { id: number | null; name: string };
+  question: string;
+  askedAt: string;
+  status: "waiting" | "searching" | "answering" | "answered" | "failed";
+  /** While waiting: how many Questions are answered first. */
+  waitingBehind: number | null;
+  problem: string | null;
+  /** The quote and answer so far, while it streams in. */
+  partial: { quote: string; answer: string } | null;
+  rules: AnswerRule[] | null;
+  answer: {
+    quote: string;
+    answer: string;
+    /** The Rules it rests on; for a decline, the closest Rules. */
+    cited: AnswerRule[];
+    answerable: boolean;
+    askBack: string;
+    /** Shown as "Not from the Rulebook". */
+    suggestion: string;
+    visual: { kind: "none" | "flowchart" | "scene" | "anatomy" | "grid"; brief: string };
+    quoteFound: boolean | null;
+    rejectedCitations: unknown[];
+  } | null;
+};
+
+/** The model queue, pushed live as `queue`: whose Question is being answered, whose are waiting. */
+export type ModelQueue = { running: QueueItem | null; waiting: QueueItem[] };
+export type QueueItem = { question: number; gameId: number; game: string; member: string; text: string };
+
+/**
+ * Ask a Question about a Game: `onChange` gets the whole Question each time it
+ * changes (waiting, searching, the answer streaming in), until it is answered
+ * or failed. Resolves to the finished Question.
+ */
+export async function ask(
+  gameId: number | string,
+  question: string,
+  expansions: number[],
+  onChange: (q: Question) => void,
+): Promise<Question> {
+  const response = await fetch(`/api/games/${gameId}/questions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question, expansions }),
+  });
+  if (!response.ok || !response.body) {
+    const data = await response.json().catch(() => ({}));
+    throw new CallError(data.error ?? `Request failed (${response.status})`, response.status, data);
+  }
+  let last: Question | null = null;
+  let buffer = "";
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (data === undefined || !/^event: question$/m.test(block)) continue;
+      last = (JSON.parse(data) as { question: Question }).question;
+      onChange(last);
+    }
+  }
+  if (!last) throw new CallError("The answer stopped before it started", 502, {});
+  return last;
+}
+
 /** Upload files as a browser form (multipart), e.g. Rulebook PDFs. */
 export async function upload<T>(path: string, field: string, files: File[], method = "POST"): Promise<T> {
   const form = new FormData();

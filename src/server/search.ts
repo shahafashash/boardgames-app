@@ -108,13 +108,24 @@ function rankOf(scores: number[]): number[] {
     .map(([, i]) => i);
 }
 
-/** The searchable Rules of the Game and of each Expansion in play with an accepted Rulebook. */
-function rulesInScope(scope: SearchScope): Entry[] {
+/**
+ * The Game and its Expansions in play, checked: 404 for no such Game, 400 for
+ * another Game's Expansion. With `accepted`, also 404/409 while the Game has no
+ * accepted Rulebook (rule search and Questions need one).
+ */
+export function checkScope(scope: SearchScope, { accepted = false } = {}) {
   const game = requireGame(scope.game);
   const inPlay = game.expansions.filter((e) => scope.expansions.includes(e.id));
   if (inPlay.length !== new Set(scope.expansions).size) {
     throw new ApiError(400, `Only ${game.name}'s own Expansions can be in play with it`);
   }
+  if (accepted) acceptedRules({ game: game.id });
+  return { game, inPlay };
+}
+
+/** The searchable Rules of the Game and of each Expansion in play with an accepted Rulebook. */
+function rulesInScope(scope: SearchScope): Entry[] {
+  const { game, inPlay } = checkScope(scope);
   // Errata linked to the Rule they correct come along with it (in `errata`), not as Rules of their own.
   const entries = (rules: RuleView[], from: Entry["from"]) =>
     rules.filter((rule) => !rule.corrects).map((rule) => ({ rule, from, text: searchedText(rule) }));
