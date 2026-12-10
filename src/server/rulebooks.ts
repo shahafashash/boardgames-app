@@ -9,7 +9,7 @@ import { linkRules } from "./rulebook/links";
 import { buildOutline, type Paragraph } from "./rulebook/rules";
 import { isRunning, runtime, stopwatch, type Runtime } from "./runtime";
 import { inTransaction } from "./transaction";
-import { rulesChanged } from "./threads";
+import { rulesChanged } from "./rule-events";
 import { warmUp } from "./search/embeddings";
 import { DEFAULT_SEARCH } from "./search/settings";
 

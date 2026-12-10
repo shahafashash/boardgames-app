@@ -1,5 +1,5 @@
 import { handle, idParam } from "@/server/http";
-import { removalOf } from "@/server/library";
+import { removalOf } from "@/server/removal";
 
 type Context = { params: Promise<{ id: string }> };
 

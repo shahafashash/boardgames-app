@@ -1,9 +1,7 @@
 import "server-only";
 import { ApiError } from "./http";
-import { removeLeftoverRulebookFiles, rulebooksGoingWith } from "./rulebooks";
 import { runtime } from "./runtime";
 import { inTransaction } from "./transaction";
-import { threadsGoingWith } from "./threads";
 import {
   MODES,
   combine,
@@ -252,26 +250,13 @@ export function editGame(id: number, changes: Record<string, unknown>): Game {
  * sees first. Rulebooks (#26) and Threads fill in their lists as they
  * arrive; storage removes them all by cascading from `game`.
  */
-export type Removal = {
-  game: Game;
-  goesWith: {
-    expansions: { id: number; name: string }[];
-    rulebooks: { id: number; name: string }[];
-    threads: { id: number; question: string }[];
-  };
-};
-
-export function removalOf(id: number): Removal {
-  const game = requireGame(id);
-  const expansions = game.expansions.map(({ id, name }) => ({ id, name }));
-  return { game, goesWith: { expansions, rulebooks: rulebooksGoingWith(id), threads: threadsGoingWith(id) } };
-}
-
-/** Remove a Game and everything its Removal lists. Any Member may. */
-export function removeGame(id: number): void {
+/**
+ * Delete a Game from storage; its Expansions, Rulebooks and Threads cascade.
+ * Removing a Game goes through removal.ts, which also deletes Rulebook files.
+ */
+export function deleteGame(id: number): void {
   requireGame(id);
   runtime().storage.prepare("DELETE FROM game WHERE id = ?").run(id);
-  removeLeftoverRulebookFiles();
 }
 
 // ---- Expansions ----
@@ -370,11 +355,10 @@ export function editExpansion(id: number, changes: Record<string, unknown>): Exp
   return requireExpansion(id);
 }
 
-/** Remove an Expansion from its base Game. Any Member may. */
-export function removeExpansion(id: number): void {
+/** Delete an Expansion from storage (its Rulebook cascades); removing one goes through removal.ts. */
+export function deleteExpansion(id: number): void {
   requireExpansion(id);
   runtime().storage.prepare("DELETE FROM expansion WHERE id = ?").run(id);
-  removeLeftoverRulebookFiles();
 }
 
 /** A base Game as played with some of its Expansions in play, combined by the fixed rules. */
