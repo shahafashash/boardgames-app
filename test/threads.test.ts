@@ -183,6 +183,29 @@ describe("follow-ups", () => {
     expect(kept.expansions).toEqual([{ id: krakenId, name: "Kraken" }]);
     expect(without.expansions).toEqual([]);
   });
+
+  it("a follow-up keeps the one Expansion in play when the Game has others", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const krakenId = (await dana.post(`/api/games/${gameId}/expansions`, { name: "Kraken" })).body.expansion.id;
+    await dana.post(`/api/games/${gameId}/expansions`, { name: "Lighthouse" });
+
+    const { threadId } = await ask(dana, "Does the kraken sink boats?", { expansions: [krakenId] });
+    const kept = await ask(dana, "Even in port?", { thread: threadId });
+
+    expect(kept.expansions).toEqual([{ id: krakenId, name: "Kraken" }]);
+  });
+
+  it("an earlier answer that is not out of date is carried without an out-of-date note", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    answering({ quote: STORM_SENTENCE, answer: "Yes: every boat at sea goes back to port.", cite: "Storms" });
+    const { threadId } = await ask(dana, "Storm: boats at sea?");
+    models.calls.length = 0;
+
+    await ask(dana, "What about boats in port?", { thread: threadId });
+
+    expect(chats()[0].body.messages[2].role).toBe("assistant");
+    expect(chats()[0].body.messages[2].content).not.toMatch(/out of date/i);
+  });
 });
 
 describe("sharing Threads", () => {
@@ -208,6 +231,19 @@ describe("sharing Threads", () => {
     let latest = (await watching.next("thread")).thread;
     while (latest.questions[0].status !== "answered") latest = (await watching.next("thread")).thread;
     expect(latest).toMatchObject({ id: thread.id, questions: [{ answer: { answer: "Yes: every boat at sea goes back to port." } }] });
+    await watching.close();
+  });
+
+  it("every phone sees each step of a Question once: waiting, searching, answering, answered", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    answering({ answer: "Answer one." });
+    const watching = await app.phone().listen();
+
+    await ask(dana, "Question one?");
+
+    const statuses: string[] = [];
+    while (statuses.at(-1) !== "answered") statuses.push((await watching.next("thread")).thread.questions[0].status);
+    expect(statuses).toEqual(["waiting", "searching", "answering", "answered"]);
     await watching.close();
   });
 
@@ -254,6 +290,25 @@ describe("sharing Threads", () => {
     expect(body.threads[1].id).toBe(fishing.threadId);
     expect((await dana.get(`/api/games/${otherId}/threads`)).body.threads).toEqual([]);
     expect((await dana.get(`/api/games/999/threads`)).status).toBe(404);
+  });
+
+  it("the Thread started last comes first until another gets a later Question; its last Question's time is its latest activity", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const storms = await ask(dana, "Storm: boats at sea?");
+    app.setTime("2026-12-10T20:05:00");
+    const fishing = await ask(dana, "How many fish per berth?");
+    const listed = async () => (await app.phone().get(`/api/games/${gameId}/threads`)).body.threads;
+
+    expect((await listed()).map((t: any) => t.id)).toEqual([fishing.threadId, storms.threadId]);
+
+    app.setTime("2026-12-10T20:10:00");
+    await ask(dana, "And boats in port?", { thread: storms.threadId });
+    app.setTime("2026-12-10T20:15:00");
+    await ask(dana, "And boats being built?", { thread: storms.threadId });
+
+    const threads = await listed();
+    expect(threads.map((t: any) => t.id)).toEqual([storms.threadId, fishing.threadId]);
+    expect(threads[0].lastAskedAt).toBe(new Date("2026-12-10T20:15:00").toISOString());
   });
 
   it("a Thread can be opened by any phone", async () => {

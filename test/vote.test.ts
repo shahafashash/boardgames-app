@@ -117,6 +117,15 @@ describe("voting outside a Vote", () => {
     expect((await amir.put("/api/pick/vote", { games: ids(brass, azul, dune) })).status).toBe(409);
   });
 
+  it("with no Pick open, a phone has no ranking to show", async () => {
+    await dana.delete("/api/pick");
+
+    const mine = await amir.get("/api/pick/vote");
+
+    expect(mine.status).toBe(200);
+    expect(mine.body.ranking).toBeNull();
+  });
+
   it("with fewer than 3 candidates, a Member ranks them all", async () => {
     await dana.delete(`/api/pick/nominations/${cascadia.id}`);
     await dana.delete(`/api/pick/nominations/${dune.id}`);
@@ -220,6 +229,14 @@ describe("closing the Vote", () => {
     expect((await dana.get("/api/pick")).body.pick.phase).toBe("running");
     app.setTime("2026-12-11T00:00:00");
     expect((await dana.get("/api/pick")).body.pick.phase).toBe("winner");
+  });
+
+  it("the timer can last a whole day, no longer", async () => {
+    expect((await dana.post("/api/pick/start", { way: "vote", timer: 24 * 60 * 60 + 1 })).status).toBe(400);
+
+    const started = await dana.post("/api/pick/start", { way: "vote", timer: 24 * 60 * 60 });
+
+    expect(started.body.pick.vote.timer).toEqual({ endsAt: new Date("2026-12-11T20:00:00").toISOString() });
   });
 
   it.each([[0], [-5], [1.5], ["soon"]])("a timer of %s is rejected", async (timer) => {

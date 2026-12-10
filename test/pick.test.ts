@@ -120,6 +120,20 @@ describe("filtering", () => {
     expect(pick.candidates[0].expansions).toEqual([]);
   });
 
+  it("a Game names the fewest Expansions that make it fit", async () => {
+    await addGame({ name: "Oath", minPlayers: 1, maxPlayers: 4, modes: ["competitive"] }, [
+      { name: "Allies", minPlayers: 1, maxPlayers: 6 },
+      { name: "Banners", modes: ["co-op"] },
+      { name: "Crowns", minPlayers: 1, maxPlayers: 6, modes: ["co-op"] },
+    ]);
+    await dana.post("/api/pick");
+
+    const pick = (await dana.put("/api/pick/filters", { players: 6, modes: ["co-op"] })).body.pick;
+
+    expect(candidateNames(pick)).toEqual(["Oath"]);
+    expect(pick.candidates[0].expansions.map((e: { name: string }) => e.name)).toEqual(["Crowns"]);
+  });
+
   it("a Game that fits without its Expansions needs none", async () => {
     await dana.post("/api/pick");
 
@@ -147,6 +161,43 @@ describe("filtering", () => {
     expect(pick.candidates).toEqual([
       expect.objectContaining({ game: expect.objectContaining({ name: "Mystery Box" }), notSet: ["playTime", "complexity"] }),
     ]);
+  });
+
+  it("a Member who isn't here tonight doesn't count toward the player default", async () => {
+    app.setTime("2026-12-03T20:00:00");
+    await joinAs("Yael");
+    app.setTime("2026-12-10T20:00:00");
+
+    const pick = (await dana.post("/api/pick")).body.pick;
+
+    expect(pick.filters.players).toBe(2);
+  });
+
+  it("a Game whose play time is exactly the time available fits", async () => {
+    await dana.post("/api/pick");
+
+    const pick = (await dana.put("/api/pick/filters", { players: 2, time: 90 })).body.pick;
+
+    expect(candidateNames(pick)).toEqual(["Root"]);
+  });
+
+  it("the complexity range includes both its ends and nothing outside them", async () => {
+    await dana.post("/api/pick");
+
+    const pick = (await dana.put("/api/pick/filters", { players: 4, complexity: { min: 3, max: 3 } })).body.pick;
+
+    expect(pick.filters.complexity).toEqual({ min: 3, max: 3 });
+    expect(pick.candidates).toEqual([expect.objectContaining({ game: expect.objectContaining({ name: "Root" }), notSet: [] })]);
+  });
+
+  it("a Game with no Modes set still shows for a Modes filter, marked", async () => {
+    await addGame({ name: "Mystery Box", minPlayers: 2, maxPlayers: 5 });
+    await dana.post("/api/pick");
+
+    const pick = (await dana.put("/api/pick/filters", { players: 2, modes: ["co-op"] })).body.pick;
+
+    expect(candidateNames(pick)).toEqual(["Mystery Box", "Spirit Island"]);
+    expect(pick.candidates.map((c: { notSet: string[] }) => c.notSet)).toEqual([["modes"], []]);
   });
 
   it("when nothing passes, the app offers to loosen the filter that removed the most Games", async () => {
@@ -178,6 +229,9 @@ describe("filtering", () => {
     ["a time that is not a number", { time: "long" }],
     ["a complexity range upside down", { complexity: { min: 4, max: 2 } }],
     ["an unknown Mode", { modes: ["party"] }],
+    ["more than 99 players", { players: 100 }],
+    ["more time than a day", { time: 24 * 60 + 1 }],
+    ["a complexity above 5", { complexity: { min: 1, max: 6 } }],
   ])("filters with %s are refused", async (_, filters) => {
     await dana.post("/api/pick");
 
@@ -283,6 +337,46 @@ describe("nominating", () => {
     expect(nominatedNames(pick)).toEqual(["Codenames"]);
   });
 
+  it("a nomination the filters dropped stays dropped when they are loosened again", async () => {
+    const [azul] = await addGames("Azul");
+    const codenames = await addGame({ name: "Codenames", minPlayers: 4, maxPlayers: 8 });
+    await dana.post("/api/pick");
+    await dana.put("/api/pick/filters", { players: 4 });
+    await amir.post("/api/pick/nominations", { gameId: azul.id });
+    await amir.post("/api/pick/nominations", { gameId: codenames.id });
+    await dana.put("/api/pick/filters", { players: 8 });
+
+    const pick = (await dana.put("/api/pick/filters", { players: 4 })).body.pick;
+
+    expect(nominatedNames(pick)).toEqual(["Codenames"]);
+  });
+
+  it("a Game that doesn't fit can't be nominated while others do", async () => {
+    const [azul] = await addGames("Azul");
+    const codenames = await addGame({ name: "Codenames", minPlayers: 4, maxPlayers: 8 });
+    await dana.post("/api/pick");
+    await dana.put("/api/pick/filters", { players: 2 });
+
+    expect((await amir.post("/api/pick/nominations", { gameId: codenames.id })).status).toBe(409);
+    await amir.post("/api/pick/nominations", { gameId: azul.id });
+    const pick = (await dana.put("/api/pick/filters", { players: 4 })).body.pick;
+    expect(nominatedNames(pick)).toEqual(["Azul"]);
+  });
+
+  it("a removed Member's Pick and nominations carry on without their name", async () => {
+    const [azul] = await addGames("Azul");
+    await dana.post("/api/pick");
+    await dana.put("/api/pick/filters", {});
+    await dana.post("/api/pick/nominations", { gameId: azul.id });
+    const danaId = (await dana.get("/api/me")).body.member.id;
+
+    await amir.delete(`/api/members/${danaId}`);
+
+    const pick = (await amir.get("/api/pick")).body.pick;
+    expect(pick.starter).toBeNull();
+    expect(pick.nominations.map((n: { by: unknown }) => n.by)).toEqual([null]);
+  });
+
   it("nominations wait until the starter has set the filters", async () => {
     const [azul] = await addGames("Azul");
     await dana.post("/api/pick");
@@ -354,6 +448,17 @@ describe("spinning the Wheel", () => {
     expect(pick.running.suggested).toBe(true);
     expect(runningNames(pick)).toEqual(["H", "A", "B", "C", "D", "E"]);
     expect(pick.winner.game.name).toBe("C");
+  });
+
+  it("nothing runs before Start; with nominations, the Wheel spins over them and none is suggested", async () => {
+    const [azul, brass] = await addGames("Azul", "Brass", "Cascadia");
+    await nominated(azul, brass);
+    expect((await dana.get("/api/pick")).body.pick).toMatchObject({ way: null, running: null, wheel: null, winner: null, vote: null });
+
+    const pick = (await dana.post("/api/pick/start", { way: "wheel" })).body.pick;
+
+    expect(pick.running.suggested).toBe(false);
+    expect(runningNames(pick)).toEqual(["Azul", "Brass"]);
   });
 
   it("with fewer than 6 Games that fit, the app suggests all of them", async () => {

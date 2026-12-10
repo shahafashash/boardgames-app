@@ -143,6 +143,8 @@ describe("what the model is given", () => {
     const [alone, withKraken] = models.calls.filter((c) => c.path === "/api/chat").map((c) => numberedRules(c.body).map(([, l]) => l));
     expect(alone.some((label) => label.startsWith("The Kraken"))).toBe(false);
     expect(withKraken).toContain("The Kraken (Kraken expansion)");
+    const withKrakenPrompt = models.calls.filter((c) => c.path === "/api/chat")[1].body.messages[0].content;
+    expect(withKrakenPrompt).toContain("Lantern Harbor with the Kraken expansion");
     expect(question.expansions).toEqual([{ id: krakenId, name: "Kraken" }]);
   });
 
@@ -220,6 +222,30 @@ describe("checking the answer", () => {
     expect(invented.answer.cited.map((r: any) => r.label)).toEqual(["Storms"]);
   });
 
+  it.each([
+    ["sentences joined from different Rules", "Sail a boat to an open berth and take one fish token. When the storm card is drawn every boat at sea returns to port.", true],
+    ["a quote cut short with …", "When the storm card is drawn…", true],
+    ["a true sentence followed by an invented one", `${STORM_SENTENCE} Then every boat sinks.`, false],
+    ["the Rule's words out of order", "port to returns sea at boat every drawn is card storm the when", false],
+    ["a word cut from a longer one", "ail a boat to an open berth", false],
+    ["no words at all", "…", false],
+  ])("a quote of %s is recorded as found: %s", async (_, quote, found) => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    models.answerWith((body: any) => ({
+      quote,
+      answer: "They go back to port.",
+      cited: [numberOf(body, "Storms")],
+      answerable: true,
+      ask_back: "",
+      suggestion: "",
+      visual: { kind: "none", brief: "" },
+    }));
+
+    const { question } = await ask(dana, "Storm: boats at sea?");
+
+    expect(question.answer.quoteFound).toBe(found);
+  });
+
   it("the answer keeps which Sketch would help, for drawing it later", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     const sketch = { title: "A storm", phases: [{ name: "Storm", steps: [{ label: "Draw the storm card" }] }], repeats: "" };
@@ -239,6 +265,16 @@ describe("checking the answer", () => {
     expect((await dana.get(`/api/questions/${question.id}`)).body.question.answer.visual.kind).toBe("flowchart");
   });
 });
+
+const DECLINE_CITING_NOTHING = {
+  quote: "",
+  answer: "Agree as a table.",
+  cited: [],
+  answerable: false,
+  ask_back: "",
+  suggestion: "Agree as a table on a ruling.",
+  visual: { kind: "none", brief: "" },
+};
 
 describe("declining", () => {
   it("not answerable: the answer says the rulebook doesn't cover it and points to the closest Rules, with a Not-from-the-Rulebook suggestion", async () => {
@@ -267,20 +303,31 @@ describe("declining", () => {
 
   it("a decline that cites nothing still says so first and points to the best-matching Rules", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
-    models.answerWith({
-      quote: "",
-      answer: "Agree as a table.",
-      cited: [],
-      answerable: false,
-      ask_back: "",
-      suggestion: "Agree as a table on a ruling.",
-      visual: { kind: "none", brief: "" },
-    });
+    models.answerWith(DECLINE_CITING_NOTHING);
 
     const { question } = await ask(dana, "Can I take back a storm card after drawing it?");
 
     expect(question.answer.answer).toBe("The rulebook doesn't cover this. Agree as a table.");
     expect(question.answer.cited[0].label).toBe("Storms");
+  });
+
+  it("a decline that cites nothing points to the 3 best-matching Rules, not every Rule supplied", async () => {
+    await acceptedRulebook(
+      `/api/games/${gameId}`,
+      rulebookPdf("Lantern Harbor Rules", [
+        [heading("Setup"), text(`Each player takes three boats and a lantern. ${words(20)}`)],
+        [heading("Fishing"), text(`Sail a boat to an open berth and take one fish token. ${words(20)}`)],
+        [heading("Storms"), text(`${STORM_SENTENCE} ${words(20)}`)],
+        [heading("Markets"), text(`Sell fish tokens at the market for coins. ${words(20)}`)],
+        [heading("Lanterns"), text(`Light your lantern to guide a boat home at night. ${words(20)}`)],
+      ]),
+    );
+    models.answerWith(DECLINE_CITING_NOTHING);
+
+    const { question } = await ask(dana, "Can I take back a storm card after drawing it?");
+
+    expect(question.rules).toHaveLength(5);
+    expect(question.answer.cited.map((r: any) => r.id)).toEqual(question.rules.slice(0, 3).map((r: any) => r.id));
   });
 
   it("when the reason behind a Question is unclear, the answer asks one question back", async () => {
@@ -392,6 +439,25 @@ describe("when a Question can't be answered", () => {
     expect((await dana.post(`/api/games/${gameId}/questions`, { question: "Storm?", expansions: [otherId] })).status).toBe(400);
     expect((await dana.post(`/api/games/999/questions`, { question: "Storm?" })).status).toBe(404);
     expect(models.calls.filter((c) => c.path === "/api/chat")).toHaveLength(0);
+  });
+
+  it("a Question is text of at most 1000 characters, and Expansions in play are a list", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const ask = (body: unknown) => dana.post(`/api/games/${gameId}/questions`, body);
+
+    expect((await ask({ question: 42 })).status).toBe(400);
+    expect((await ask({ question: "x".repeat(1001) })).status).toBe(400);
+    expect((await ask({ question: "Storm?", expansions: "Kraken" })).status).toBe(400);
+    expect(models.calls.filter((c) => c.path === "/api/chat")).toHaveLength(0);
+    expect((await ask({ question: "x".repeat(1000) })).status).toBe(200);
+  });
+
+  it("a Question is kept with its spacing tidied", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+
+    const { question } = await ask(dana, "  What happens   to boats\n at sea?  ");
+
+    expect(question.question).toBe("What happens to boats at sea?");
   });
 
   it("when Ollama isn't running, the Question fails with a reason the Host can act on", async () => {

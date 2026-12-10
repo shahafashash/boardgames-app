@@ -152,6 +152,27 @@ describe("a Game's page with its Expansions", () => {
   });
 });
 
+describe("an Expansion's own page", () => {
+  it("reads each detail it changes as the value it plays with, and 'no change' for the rest", async () => {
+    const added = await dana.post(`/api/games/${root.id}/expansions`, {
+      name: "Homeland",
+      minPlayers: 2,
+      maxPlayers: 6,
+      bestPlayers: 5,
+      playTime: 120,
+      complexity: 4,
+    });
+
+    expect(added.body.expansion.display).toEqual({
+      players: "2–6",
+      bestPlayers: "5",
+      playTime: "120 min",
+      complexity: "4 / 5",
+      modes: "no change",
+    });
+  });
+});
+
 describe("playing a Game with several Expansions in play", () => {
   async function expansion(details: Record<string, unknown>) {
     return (await dana.post(`/api/games/${root.id}/expansions`, details)).body.expansion as { id: number };

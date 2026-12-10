@@ -111,6 +111,21 @@ describe("marking answers out of date", () => {
     });
   });
 
+  it("one marked answer marks its whole Thread, even when the Thread's other answers still hold", async () => {
+    const rulebook = await importing(dana.upload(rulebookPath(), "documents", [harborRules()]));
+    answering(STORMS_ANSWER, { quote: FISH_SENTENCE, answer: "One fish token.", cite: "Fishing" });
+    const asked = await ask(dana, "Do my boats at sea go back to port in a storm?");
+    await ask(dana, "And how many fish do I take?", { thread: asked.threadId });
+
+    app.setTime("2026-12-10T20:30:00");
+    const newPrinting = harborRules("When the storm card is drawn every boat at sea sinks.");
+    await importing(dana.upload(`/api/rulebook-documents/${rulebook.documents[0].id}`, "documents", [newPrinting], "PUT"));
+
+    const { thread } = (await dana.get(`/api/threads/${asked.threadId}`)).body;
+    expect(thread.questions.map((q: any) => q.outOfDate !== null)).toEqual([true, false]);
+    expect(thread.outOfDate).toBe(true);
+  });
+
   it("new errata correcting a cited Rule marks the answer", async () => {
     await importing(dana.upload(rulebookPath(), "documents", [harborRules()]));
     answering(STORMS_ANSWER);

@@ -249,6 +249,19 @@ describe("a Member asks for a Sketch", () => {
     await watching.close();
   });
 
+  it("every phone sees a Sketch someone asked for waiting its turn before it is drawn", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    scripted([{ cite: "Rounds" }]);
+    const { id } = await ask(dana, "What happens in a round?");
+    const watching = await app.phone().listen();
+
+    await dana.post(`/api/questions/${id}/sketch`, { kind: "flowchart" });
+
+    expect((await watching.next("thread")).thread.questions[0].sketch.status).toBe("waiting");
+    await finishedSketch(id);
+    await watching.close();
+  });
+
   it("asking for a Sketch needs a Member, an answered Question and a kind the app draws", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
     scripted([{ cite: "Rounds" }]);

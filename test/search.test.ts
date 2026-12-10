@@ -110,6 +110,13 @@ describe("searching Rules", () => {
     expect(found.body.rules[0].label).toBe("Storms");
   });
 
+  it("a search needs words to look for", async () => {
+    await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+
+    expect((await search("")).status).toBe(400);
+    expect((await search("   ")).status).toBe(400);
+  });
+
   it("about 20 candidates are reranked and the top 6 Rules come back", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, manyRules(30));
 
@@ -217,6 +224,19 @@ describe("linked and exception Rules", () => {
 
     expect(pool()).toEqual(["5.2.2", "1.1.2"]);
     expect(clausesOf(rules)).toEqual(["5.2.2", "1.1.2"]);
+  });
+
+  it("a linked Rule scoring exactly 0.5 fills an extra slot", async () => {
+    scores({ "1.1.2": 0.9, "1.2.1": 0.5 });
+
+    expect(clausesOf(await lawSearch("how is picked fruit scored"))).toEqual(["1.1.2", "1.2.1"]);
+  });
+
+  it("naming a faction brings all its faction Rules into the pool, however few of its Rules match the words", async () => {
+    await lawSearch("what can the hedgehogs do?", { factionMatches: 0 });
+
+    expect(pool()).toEqual(expect.arrayContaining(["6.2.1", "6.2.2"]));
+    expect(pool()).not.toContain("5.2.1");
   });
 
   it("naming a faction adds that faction's Rules to the pool", async () => {
