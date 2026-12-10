@@ -2,13 +2,15 @@
  * The kinds of Sketch the app can draw, each one entry: the schema the second
  * model call fills (game objects, never coordinates), what the model is told
  * about it, how its fill is read, and how it is laid out. Pure: the server
- * uses the first three, phones the last. Adding a kind (scene, anatomy) means
- * adding its module and one entry here.
+ * uses the first three, phones the last. Adding a kind means adding its
+ * module and one entry here.
  */
 
+import { anatomyGuide, anatomySchema, layoutAnatomy, readAnatomy, type AnatomySketch } from "./anatomy";
 import type { Drawing } from "./drawing";
 import { flowchartGuide, flowchartSchema, layoutFlowchart, readFlowchart, type FlowchartSketch } from "./flowchart";
 import { gridGuide, gridSchema, layoutGrid, readGrid, type GridSketch } from "./grid";
+import { layoutScene, readScene, sceneGuide, sceneSchema, type SceneSketch } from "./scene";
 
 export type SketchKind<Content> = {
   /** JSON Schema forced on the model. */
@@ -24,6 +26,8 @@ export type SketchKind<Content> = {
 export const SKETCH_KINDS = {
   flowchart: { schema: flowchartSchema, guide: flowchartGuide, read: readFlowchart, layout: layoutFlowchart } satisfies SketchKind<FlowchartSketch>,
   grid: { schema: gridSchema, guide: gridGuide, read: readGrid, layout: layoutGrid } satisfies SketchKind<GridSketch>,
+  scene: { schema: sceneSchema, guide: sceneGuide, read: readScene, layout: layoutScene } satisfies SketchKind<SceneSketch>,
+  anatomy: { schema: anatomySchema, guide: anatomyGuide, read: readAnatomy, layout: layoutAnatomy } satisfies SketchKind<AnatomySketch>,
 };
 
 export type SketchKindName = keyof typeof SKETCH_KINDS;

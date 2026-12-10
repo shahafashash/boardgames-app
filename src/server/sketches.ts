@@ -153,7 +153,7 @@ async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: 
   const { schema, guide, read } = SKETCH_KINDS[kind];
   const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${title}.
 ${guide}
-Name game things only (phases, steps, cells); the app does all the layout, so never give positions or sizes.
+Name game things only; the app does all the layout, so never give positions or sizes.
 Be faithful to the Rules below; never add things they don't say.
 
 Rules:
