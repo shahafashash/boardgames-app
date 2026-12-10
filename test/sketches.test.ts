@@ -37,10 +37,10 @@ async function imported(phone: Phone, path: string) {
   throw new Error("import never finished");
 }
 
-async function acceptedRulebook(owner: string, pdf: ReturnType<typeof rulebookPdf>) {
-  await dana.upload(`${owner}/rulebook`, "documents", [pdf]);
-  const rulebook = await imported(dana, `${owner}/rulebook`);
-  if (rulebook.status === "review") await dana.post(`${owner}/rulebook/accept`);
+async function acceptedRulebook(whose: string, pdf: ReturnType<typeof rulebookPdf>) {
+  await dana.upload(`${whose}/rulebook`, "documents", [pdf]);
+  const rulebook = await imported(dana, `${whose}/rulebook`);
+  if (rulebook.status === "review") await dana.post(`${whose}/rulebook/accept`);
 }
 
 const ROUND_SENTENCE = "Each round has three phases in order: Sail, Fish and Storm.";

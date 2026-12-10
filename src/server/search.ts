@@ -3,7 +3,7 @@ import { ApiError } from "./http";
 import { requireGame } from "./library";
 import { acceptedRules, type RuleView } from "./rulebooks";
 import { runtime } from "./runtime";
-import { dot, queryEmbedding, ruleEmbeddings, searchedText } from "./search/embeddings";
+import { dot, questionEmbedding, ruleEmbeddings, searchedText } from "./search/embeddings";
 import { isException } from "./rulebook/links";
 import { bm25, keywords } from "./search/keywords";
 import { rerank } from "./search/models";
@@ -37,18 +37,19 @@ export type SearchOptions = {
 type Entry = { rule: RuleView; from: FoundRule["from"]; text: string };
 
 /** The Rules to answer `question` from (6–8 of them, fewer only if the Rulebooks hold fewer), best first. */
-export async function searchRules(scope: SearchScope, question: string, options: SearchOptions = {}): Promise<FoundRule[]> {
+export async function searchRules(scope: SearchScope, asked: string, options: SearchOptions = {}): Promise<FoundRule[]> {
   const rt = runtime();
   const settings = { ...DEFAULT_SEARCH, ...rt.search, ...options.settings };
-  const query = [options.previous, question].filter((q) => q && q.trim()).join(" ").trim();
-  if (!query) throw new ApiError(400, "Type what to search for");
+  // A follow-up is searched together with the Question before it.
+  const question = [options.previous, asked].filter((q) => q && q.trim()).join(" ").trim();
+  if (!question) throw new ApiError(400, "Type what to search for");
   const pool = rulesInScope(scope);
   if (pool.length === 0) return [];
 
-  const keywordScores = bm25(pool.map((e) => keywords(e.text)), keywords(query), settings.bm25);
+  const keywordScores = bm25(pool.map((e) => keywords(e.text)), keywords(question), settings.bm25);
   const vectors = await ruleEmbeddings(rt, pool.map((e) => ({ id: e.rule.id, text: e.text })), settings);
-  const queryVector = await queryEmbedding(rt, query, settings);
-  const embeddingScores = vectors.map((v) => dot(v, queryVector));
+  const questionVector = await questionEmbedding(rt, question, settings);
+  const embeddingScores = vectors.map((v) => dot(v, questionVector));
 
   const fused = new Array<number>(pool.length).fill(0);
   for (const scores of [keywordScores.map((s) => (s > 0 ? s : -Infinity)), embeddingScores]) {
@@ -66,14 +67,14 @@ export async function searchRules(scope: SearchScope, question: string, options:
   const index = new Map(pool.map((e, i) => [e.rule.id, i]));
   const linked = ({ links }: RuleView) => [...links.referencedBy, ...links.changedBy, ...links.changes];
   const extras = candidates.flatMap((i) => linked(pool[i].rule).flatMap((id) => index.get(id) ?? []));
-  for (const chapter of factionsNamed(pool, query)) {
+  for (const chapter of factionsNamed(pool, question)) {
     const inChapter = (i: number) => pool[i].from === chapter.from && pool[i].rule.path[0] === chapter.title;
     extras.push(...pool.flatMap((e, i) => (inChapter(i) && isExceptionRule(e.rule) ? [i] : [])));
     extras.push(...ranked.filter(inChapter).slice(0, settings.factionMatches));
   }
   const reranking = [...new Set([...candidates, ...extras])];
 
-  const scores = await rerank(rt, query, reranking.map((i) => pool[i].text.slice(0, settings.rerankChars)));
+  const scores = await rerank(rt, question, reranking.map((i) => pool[i].text.slice(0, settings.rerankChars)));
   const order = rankOf(scores);
   const top = order.slice(0, settings.topK);
   // Up to `extraSlots` more for linked or exception Rules the reranker scored well but cut.
@@ -90,11 +91,11 @@ function isExceptionRule(rule: RuleView): boolean {
 }
 
 /**
- * The factions the query names: chapters holding faction Rules ("5 Badgers"
+ * The factions the Question names: chapters holding faction Rules ("5 Badgers"
  * over "5.2 Faction Rules and Abilities"), named by a word of their title.
  */
-function factionsNamed(pool: Entry[], query: string): { from: Entry["from"]; title: string }[] {
-  const words = new Set(keywords(query));
+function factionsNamed(pool: Entry[], question: string): { from: Entry["from"]; title: string }[] {
+  const words = new Set(keywords(question));
   const chapters = new Map<string, { from: Entry["from"]; title: string }>();
   for (const { rule, from } of pool) {
     if (rule.clause && isExceptionRule(rule)) chapters.set(`${from.gameId}/${from.expansionId}/${rule.path[0]}`, { from, title: rule.path[0] });

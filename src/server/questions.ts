@@ -8,7 +8,7 @@ import { ruleChangesSince } from "./rulebooks";
 import { checkScope, searchRules, type FoundRule, type SearchScope } from "./search";
 import { chat, type ChatMessage } from "./questions/chat";
 import { checkAnswer, type CheckedAnswer } from "./questions/check";
-import { answerSchema, exchangeText, gameTitle, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
+import { answerSchema, exchangeText, gameName, ruleText, systemPrompt, type PromptRule } from "./questions/prompt";
 import { DEFAULT_ANSWER } from "./questions/settings";
 import { sketchKindOf, sketchView, startSketch, type SketchView } from "./sketches";
 
@@ -175,10 +175,10 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
     ) as { id: number };
   activeOf(rt).set(id, { partial: null, watchers: new Set() });
 
-  const title = gameTitle(game.name, inPlay.map((e) => e.name));
+  const playing = gameName(game.name, inPlay.map((e) => e.name));
   const item: QueueItem = { work: "answer", question: id, gameId: game.id, game: game.name, member: member.name, text: question };
   const queued = rt.elapsed();
-  inModelQueue(item, () => answer(rt, id, question, asking, title, queued))
+  inModelQueue(item, () => answer(rt, id, question, asking, playing, queued))
     .catch((error) => {
       if (!isRunning(rt)) return;
       const problem = error instanceof ApiError ? error.message : `Something went wrong: ${(error as Error).message}`;
@@ -198,7 +198,7 @@ export function askQuestion(member: Member, question: string, asking: Asking): n
 }
 
 /** Search, then answer from the Rules found; runs when the model is free. */
-async function answer(rt: Runtime, id: number, question: string, asking: Asking, title: string, queued: number) {
+async function answer(rt: Runtime, id: number, question: string, asking: Asking, playing: string, queued: number) {
   const started = rt.elapsed();
   const update = (status: QuestionStatus, more: Partial<Record<"rules" | "answer" | "timing", string>> = {}) => {
     if (!isRunning(rt)) throw new Error("The server stopped");
@@ -237,7 +237,7 @@ async function answer(rt: Runtime, id: number, question: string, asking: Asking,
           rt.ollama,
           DEFAULT_ANSWER,
           [
-            { role: "system", content: systemPrompt(title, prompt) },
+            { role: "system", content: systemPrompt(playing, prompt) },
             // The Thread so far: each earlier exchange as the Member's Question and the app's answer.
             ...exchanges.flatMap((e): ChatMessage[] => [
               { role: "user", content: e.question },

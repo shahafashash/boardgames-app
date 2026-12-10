@@ -72,7 +72,7 @@ export function errataNotes(items: Item[]): Draft[] {
  */
 export function markErrataSections(drafts: RuleDraft[]): Draft[] {
   return drafts.flatMap((draft): Draft[] => {
-    if (!draft.path.some((h) => ERRATA.test(h)) || (draft.kind !== "section" && draft.kind !== "entry")) return [draft];
+    if (!draft.path.some((h) => ERRATA.test(h)) || (draft.kind !== "heading" && draft.kind !== "entry")) return [draft];
     if (draft.kind === "entry") return [{ ...draft, kind: "errata" }];
     const intro: Paragraph[] = [];
     const notes: Draft[] = [];

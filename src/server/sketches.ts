@@ -2,10 +2,10 @@ import "server-only";
 import { ApiError } from "./http";
 import { requireGame } from "./library";
 import { inModelQueue } from "./model-queue";
-import { acceptedRules, type Owner, type RuleView } from "./rulebooks";
+import { acceptedRules, type GameOrExpansion, type RuleView } from "./rulebooks";
 import { isRunning, type Runtime } from "./runtime";
 import { chat } from "./questions/chat";
-import { gameTitle, ruleText, type PromptRule } from "./questions/prompt";
+import { gameName, ruleText, type PromptRule } from "./questions/prompt";
 import { DEFAULT_SKETCH } from "./questions/settings";
 import { isSketchKind, SKETCH_KINDS, type SketchContent, type SketchKindName } from "@/sketch/kinds";
 
@@ -157,13 +157,13 @@ async function fill(rt: Runtime, row: QuestionRow, kind: SketchKindName, brief: 
   // Only the cited Rules: the Sketch shows what they say, nothing more.
   const rules = currentRules(row.game_id, expansions, answer.cited ?? []);
   if (rules.length === 0) throw new ApiError(409, "The Rules this answer cites are gone: nothing to draw from");
-  const title = gameTitle(requireGame(row.game_id).name, expansions.map((e) => e.name));
+  const playing = gameName(requireGame(row.game_id).name, expansions.map((e) => e.name));
   const earlier = rt.storage
     .prepare("SELECT text FROM question WHERE thread_id = ? AND id < ? AND status = 'answered' ORDER BY id DESC LIMIT 1")
     .get(row.thread_id, row.id) as { text: string } | undefined;
 
   const { schema, guide, read } = SKETCH_KINDS[kind];
-  const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${title}.
+  const system = `You draw a Sketch for a board game group's chat: a picture that goes under an answer about ${playing}.
 ${guide}
 Name game things only; the app does all the layout, so never give positions or sizes.
 Be faithful to the Rules below; never add things they don't say.
@@ -186,12 +186,15 @@ ${rules.map((r) => `${r.label}${r.expansion ? ` (${r.expansion} expansion)` : ""
 
 /** The Rules with these ids, as they read now (a Rule removed since is left out), in the order given. */
 function currentRules(gameId: number, expansions: { id: number; name: string }[], ids: number[]): PromptRule[] {
-  const owners: [Owner, string | null][] = [[{ game: gameId }, null], ...expansions.map((e): [Owner, string] => [{ expansion: e.id }, e.name])];
+  const inPlay: [GameOrExpansion, string | null][] = [
+    [{ game: gameId }, null],
+    ...expansions.map((e): [GameOrExpansion, string] => [{ expansion: e.id }, e.name]),
+  ];
   const found = new Map<number, PromptRule>();
-  for (const [owner, expansion] of owners) {
+  for (const [whose, expansion] of inPlay) {
     let rules: RuleView[];
     try {
-      rules = acceptedRules(owner);
+      rules = acceptedRules(whose);
     } catch {
       continue; // no accepted Rulebook (any more)
     }

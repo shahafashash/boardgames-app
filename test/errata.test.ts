@@ -120,8 +120,8 @@ describe("errata", () => {
 
     const rules = (await dana.get(`/api/games/${gameId}/rules`)).body.rules;
     expect(rules.slice(2).map((r: any) => [r.label, r.kind, r.corrects?.label ?? null])).toEqual([
-      ["Rewards", "section", null],
-      ["Errata", "section", null],
+      ["Rewards", "heading", null],
+      ["Errata", "heading", null],
       ["Errata › Setup", "errata", "Setup"],
       ["Errata › Page 2", "errata", "Combat"],
     ]);

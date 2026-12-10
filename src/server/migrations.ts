@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Storage schema, as an append-only list of SQL migrations.
  * Migration N runs once, when the file's `user_version` is N; never edit or
@@ -207,5 +209,9 @@ export const migrations: string[] = [
   // 14: how long a Rulebook's last import took (JSON: milliseconds to extract, build, link, embed).
   `
   ALTER TABLE rulebook ADD COLUMN timing TEXT;
+  `,
+  // 15: the Rule kind for the text under a heading is "heading" (it was "section", a word the glossary avoids).
+  `
+  UPDATE rule SET kind = 'heading' WHERE kind = 'section';
   `,
 ];

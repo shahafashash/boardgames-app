@@ -125,7 +125,7 @@ export type Rule = {
   document: number;
   label: string;
   path: string[];
-  kind: "section" | "clause" | "table" | "entry" | "faq" | "errata";
+  kind: "heading" | "clause" | "table" | "entry" | "faq" | "errata";
   clause: string | null;
   citation: string;
   text: string;

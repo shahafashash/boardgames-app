@@ -29,15 +29,15 @@ beforeEach(async () => {
 });
 afterEach(() => app.close());
 
-async function acceptedRulebook(owner: string) {
+async function acceptedRulebook(whose: string) {
   const pdf = rulebookPdf("Lantern Harbor Rules", [
     [heading("Setup"), text(`Each player takes three boats and a lantern. ${words(20)}`)],
     [heading("Storms"), text(`When the storm card is drawn every boat at sea returns to port. ${words(20)}`)],
   ]);
-  await dana.upload(`${owner}/rulebook`, "documents", [pdf]);
+  await dana.upload(`${whose}/rulebook`, "documents", [pdf]);
   for (let i = 0; i < 200; i++) {
-    const { body } = await dana.get(`${owner}/rulebook`);
-    if (body.rulebook.status === "review") await dana.post(`${owner}/rulebook/accept`);
+    const { body } = await dana.get(`${whose}/rulebook`);
+    if (body.rulebook.status === "review") await dana.post(`${whose}/rulebook/accept`);
     if (body.rulebook.status !== "importing") return;
     await new Promise((r) => setTimeout(r, 10));
   }

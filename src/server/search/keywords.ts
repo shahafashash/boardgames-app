@@ -20,8 +20,8 @@ function stem(word: string): string {
   return word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
 }
 
-/** A BM25 score for each document (higher is better; 0 shares no word with the query). */
-export function bm25(documents: string[][], query: string[], { k1, b }: { k1: number; b: number }): number[] {
+/** A BM25 score for each document (higher is better; 0 shares no word with the Question). */
+export function bm25(documents: string[][], question: string[], { k1, b }: { k1: number; b: number }): number[] {
   const n = documents.length;
   if (n === 0) return [];
   const average = documents.reduce((sum, d) => sum + d.length, 0) / n || 1;
@@ -29,7 +29,7 @@ export function bm25(documents: string[][], query: string[], { k1, b }: { k1: nu
   for (const d of documents) for (const term of new Set(d)) df.set(term, (df.get(term) ?? 0) + 1);
   return documents.map((d) => {
     let score = 0;
-    for (const term of query) {
+    for (const term of question) {
       const f = d.filter((t) => t === term).length;
       if (f === 0) continue;
       const idf = Math.log(1 + (n - df.get(term)! + 0.5) / (df.get(term)! + 0.5));

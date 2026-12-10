@@ -544,7 +544,7 @@ describe("splitting sections into smaller Rules", () => {
     ]);
 
     expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
-      ["Ascension Levels", "section", `Harder games add these changes. ${words(25)}\n\nLevels stack.`],
+      ["Ascension Levels", "heading", `Harder games add these changes. ${words(25)}\n\nLevels stack.`],
       ["Ascension Levels › Table", "table", "Level | Change\n1 | Elites hit harder\n2 | Less gold"],
     ]);
   });
@@ -563,7 +563,7 @@ describe("splitting sections into smaller Rules", () => {
     ]);
 
     expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
-      ["Frequently Asked Questions", "section", "Answers to common questions."],
+      ["Frequently Asked Questions", "heading", "Answers to common questions."],
       [
         "Frequently Asked Questions › Can I play a card with no target?",
         "faq",
@@ -591,7 +591,7 @@ describe("splitting sections into smaller Rules", () => {
     ]);
 
     expect(rules.map((r) => [r.label, r.kind, r.text])).toEqual([
-      ["Keywords", "section", `These words appear on cards. ${words(20)}`],
+      ["Keywords", "heading", `These words appear on cards. ${words(20)}`],
       ["Keywords › Vulnerable", "entry", "Vulnerable - Takes 50% more damage from attacks."],
       [
         "Keywords › Exhaust",

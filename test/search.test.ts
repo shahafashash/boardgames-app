@@ -45,11 +45,11 @@ async function imported(path: string) {
 }
 
 /** Import and accept a Rulebook for the Game (or an Expansion); returns its Rules. */
-async function acceptedRulebook(owner: string, pdf: ReturnType<typeof rulebookPdf>) {
-  await dana.upload(`${owner}/rulebook`, "documents", [pdf]);
-  const rulebook = await imported(`${owner}/rulebook`);
-  if (rulebook.status === "review") await dana.post(`${owner}/rulebook/accept`);
-  return (await dana.get(`${owner}/rules`)).body.rules;
+async function acceptedRulebook(whose: string, pdf: ReturnType<typeof rulebookPdf>) {
+  await dana.upload(`${whose}/rulebook`, "documents", [pdf]);
+  const rulebook = await imported(`${whose}/rulebook`);
+  if (rulebook.status === "review") await dana.post(`${whose}/rulebook/accept`);
+  return (await dana.get(`${whose}/rules`)).body.rules;
 }
 
 const harborRules = () =>

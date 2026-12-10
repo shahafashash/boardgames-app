@@ -40,14 +40,14 @@ function normalized(v: Float32Array): Float32Array {
 // Reranks run one at a time: the model is small, but memory on the Host's laptop is not.
 const queue = globalThis as { rerankQueue?: Promise<unknown> };
 
-/** How well each document answers the query, from 0 to 1. */
-export function rerank(rt: Runtime, query: string, documents: string[]): Promise<number[]> {
-  const run = (queue.rerankQueue ?? Promise.resolve()).catch(() => undefined).then(() => rerankNow(rt, query, documents));
+/** How well each document answers the Question, from 0 to 1. */
+export function rerank(rt: Runtime, question: string, documents: string[]): Promise<number[]> {
+  const run = (queue.rerankQueue ?? Promise.resolve()).catch(() => undefined).then(() => rerankNow(rt, question, documents));
   queue.rerankQueue = run;
   return run;
 }
 
-async function rerankNow(rt: Runtime, query: string, documents: string[]): Promise<number[]> {
+async function rerankNow(rt: Runtime, question: string, documents: string[]): Promise<number[]> {
   if (documents.length === 0) return [];
   const url = await rerankerUrl(rt);
   let response: Response;
@@ -55,7 +55,7 @@ async function rerankNow(rt: Runtime, query: string, documents: string[]): Promi
     response = await fetch(new URL("/rerank", url), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query, documents }),
+      body: JSON.stringify({ query: question, documents }),
     });
   } catch {
     throw new ApiError(503, `Rule search needs the reranker: it isn't running at ${url}`);

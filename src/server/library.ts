@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError } from "./http";
 import { removeLeftoverRulebookFiles, rulebooksGoingWith } from "./rulebooks";
 import { runtime } from "./runtime";
+import { inTransaction } from "./transaction";
 import { threadsGoingWith } from "./threads";
 import {
   MODES,
@@ -202,19 +203,6 @@ function cleanDetails(input: Record<string, unknown>): GameDetails {
 
 // ---- Changing the Library ----
 
-function inTransaction<T>(work: () => T): T {
-  const storage = runtime().storage;
-  storage.exec("BEGIN");
-  try {
-    const result = work();
-    storage.exec("COMMIT");
-    return result;
-  } catch (error) {
-    storage.exec("ROLLBACK");
-    throw error;
-  }
-}
-
 function saveModes(gameId: number, modes: Mode[]) {
   const storage = runtime().storage;
   storage.prepare("DELETE FROM game_mode WHERE game_id = ?").run(gameId);
@@ -226,7 +214,7 @@ function saveModes(gameId: number, modes: Mode[]) {
 export function addGame(input: Record<string, unknown>): Game {
   const d = cleanDetails(input);
   refuseDuplicate(d.name);
-  const id = inTransaction(() => {
+  const id = inTransaction(runtime(), () => {
     const { lastInsertRowid } = runtime()
       .storage.prepare(
         `INSERT INTO game (name, min_players, max_players, best_players, play_time, complexity)
@@ -247,7 +235,7 @@ export function editGame(id: number, changes: Record<string, unknown>): Game {
   const { id: _, display: __, expansions: ___, ...current } = requireGame(id);
   const d = cleanDetails({ ...current, ...changes });
   refuseDuplicate(d.name, id);
-  inTransaction(() => {
+  inTransaction(runtime(), () => {
     runtime()
       .storage.prepare(
         `UPDATE game SET name = ?, min_players = ?, max_players = ?, best_players = ?, play_time = ?, complexity = ?
@@ -351,7 +339,7 @@ export function addExpansion(gameId: number, input: Record<string, unknown>): Ex
   const game = requireGame(gameId);
   const c = cleanChanges(input, game);
   refuseDuplicateExpansion(game, c.name);
-  const id = inTransaction(() => {
+  const id = inTransaction(runtime(), () => {
     const { lastInsertRowid } = runtime()
       .storage.prepare(
         `INSERT INTO expansion (game_id, name, min_players, max_players, best_players, play_time, complexity)
@@ -370,7 +358,7 @@ export function editExpansion(id: number, changes: Record<string, unknown>): Exp
   const game = requireGame(gameId);
   const c = cleanChanges({ ...current, ...changes }, game);
   refuseDuplicateExpansion(game, c.name, id);
-  inTransaction(() => {
+  inTransaction(runtime(), () => {
     runtime()
       .storage.prepare(
         `UPDATE expansion SET name = ?, min_players = ?, max_players = ?, best_players = ?, play_time = ?, complexity = ?

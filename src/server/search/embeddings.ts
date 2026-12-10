@@ -79,9 +79,9 @@ function embeddedText(rule: Searchable, settings: SearchSettings) {
   return rule.text.slice(0, settings.embedChars);
 }
 
-/** The query's embedding, with the search instruction the embedding model expects. */
-export async function queryEmbedding(rt: Runtime, query: string, settings: SearchSettings): Promise<Float32Array> {
-  const [vector] = await embed(rt, [`Instruct: ${settings.queryInstruction}\nQuery: ${query}`], settings);
+/** The Question's embedding, with the search instruction (and "Query:" format) the embedding model expects. */
+export async function questionEmbedding(rt: Runtime, question: string, settings: SearchSettings): Promise<Float32Array> {
+  const [vector] = await embed(rt, [`Instruct: ${settings.questionInstruction}\nQuery: ${question}`], settings);
   return vector;
 }
 

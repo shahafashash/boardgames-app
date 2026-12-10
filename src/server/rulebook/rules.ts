@@ -13,7 +13,7 @@ import type { Item } from "./docling";
  */
 
 export type Paragraph = { text: string; page: number; example?: boolean };
-export type RuleKind = "section" | "clause" | "table" | "entry" | "faq";
+export type RuleKind = "heading" | "clause" | "table" | "entry" | "faq";
 /** `clause`: the clause or numbered heading number ("9.2.9", "9.2") in a numbered Rulebook. */
 export type RuleDraft = { path: string[]; kind: RuleKind; paragraphs: Paragraph[]; clause?: string };
 
@@ -108,7 +108,7 @@ function sectionRules(section: Section): RuleDraft[] {
       split.push({ path: [...section.path, tables > 1 ? `Table ${tableNo}` : "Table"], kind: "table", paragraphs: paragraphs(unit.items) });
     } else split.push({ path: [...section.path, unit.name!], kind: unit.kind, paragraphs: paragraphs(unit.items) });
   }
-  return [{ path: section.path, kind: "section", paragraphs: paragraphs(own) }, ...split];
+  return [{ path: section.path, kind: "heading", paragraphs: paragraphs(own) }, ...split];
 }
 
 const GLOSSARY_HEADING = /glossary|keywords?|abilities|terms/i;
