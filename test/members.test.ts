@@ -95,16 +95,16 @@ describe("joining a Game Night", () => {
 });
 
 describe("looking after the Members list", () => {
-  it("a Member marks a friend without a phone present", async () => {
+  it("a Member cannot mark someone else present: only picking your own name on your own phone does", async () => {
     const amir = await joinAs("Amir");
     app.setTime("2026-12-17T19:00:00");
     const dana = app.phone();
     await dana.post("/api/me", { name: "Dana" });
 
-    const marked = await dana.post(`/api/members/${amir.id}/presence`);
+    const marked = await dana.send("POST", `/api/members/${amir.id}/presence`);
 
-    expect(marked.status).toBe(200);
-    expect(await presentNames()).toEqual(["Amir", "Dana"]);
+    expect([404, 405]).toContain(marked.status);
+    expect(await presentNames()).toEqual(["Dana"]);
   });
 
   it("a Member renames another Member", async () => {
@@ -146,7 +146,6 @@ describe("looking after the Members list", () => {
     const amir = await joinAs("Amir");
     const stranger = app.phone();
 
-    expect((await stranger.post(`/api/members/${amir.id}/presence`)).status).toBe(401);
     expect((await stranger.patch(`/api/members/${amir.id}`, { name: "X" })).status).toBe(401);
     expect((await stranger.delete(`/api/members/${amir.id}`)).status).toBe(401);
   });

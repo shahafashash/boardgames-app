@@ -92,9 +92,6 @@ function Tonight({ me, members, act }: { me: Member; members: Member[]; act: Act
         {members.map((m) => (
           <li key={m.id}>
             {m.name} {m.present ? "(present)" : ""}{" "}
-            {!m.present && (
-              <button onClick={act(() => call("POST", `/api/members/${m.id}/presence`))}>Mark present</button>
-            )}{" "}
             <button
               onClick={act(async () => {
                 const name = window.prompt(`Rename ${m.name} to:`, m.name);

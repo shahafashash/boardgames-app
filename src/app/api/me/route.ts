@@ -1,5 +1,5 @@
 import { handle, readJson } from "@/server/http";
-import { addMember, markPresent } from "@/server/members";
+import { addMember, pickedTheirName } from "@/server/members";
 import { forgetPhone, memberOnPhone, rememberPhone } from "@/server/phone";
 
 /** Which Member this phone is tonight, or null if it has not picked a name. */
@@ -15,7 +15,7 @@ export function POST(request: Request) {
   return handle(async () => {
     const body = await readJson(request);
     const id = body.memberId !== undefined ? Number(body.memberId) : addMember(body.name).id;
-    const member = markPresent(id);
+    const member = pickedTheirName(id);
     return rememberPhone(Response.json({ member }), member);
   });
 }
