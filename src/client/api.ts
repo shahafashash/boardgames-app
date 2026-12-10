@@ -197,6 +197,12 @@ export type Question = {
   } | null;
   /** Set while a Member says the answer is wrong: show it with a warning. */
   flag: { member: { id: number | null; name: string }; flaggedAt: string; note: string | null } | null;
+  /** "May be out of date": cited Rules that changed or were removed since it was asked; the answer is kept as it was. */
+  outOfDate: {
+    rules: { id: number; label: string; citation: string; change: "changed" | "removed"; at: string }[];
+    /** The Question asked again later in the Thread, once answered. */
+    reasked: number | null;
+  } | null;
 };
 
 /** An earlier exchange suggested while typing (`GET /api/games/:id/earlier-exchanges?q=`); opens in its Thread. */
@@ -223,26 +229,34 @@ export type Thread = {
   gameId: number;
   startedAt: string;
   lastAskedAt: string;
+  /** An answer in it may be out of date and hasn't been asked again since. */
+  outOfDate: boolean;
   questions: Question[];
 };
 
 /**
  * Ask a Question about a Game: a new Thread, or with `to.thread` a follow-up
- * in that Thread. `onChange` gets the whole Question each time it changes
- * (waiting, searching, the answer streaming in), until it is answered or
- * failed. Resolves to the finished Question.
+ * in that Thread, or with `to.reask` that Question again in its Thread (the
+ * text and Expansions are its own). `onChange` gets the whole Question each
+ * time it changes (waiting, searching, the answer streaming in), until it is
+ * answered or failed. Resolves to the finished Question.
  */
 export async function ask(
-  to: { game: number | string } | { thread: number },
+  to: { game: number | string } | { thread: number } | { reask: number },
   question: string,
   expansions: number[],
   onChange: (q: Question) => void,
 ): Promise<Question> {
-  const path = "thread" in to ? `/api/threads/${to.thread}/questions` : `/api/games/${to.game}/questions`;
+  const path =
+    "reask" in to
+      ? `/api/questions/${to.reask}/reask`
+      : "thread" in to
+        ? `/api/threads/${to.thread}/questions`
+        : `/api/games/${to.game}/questions`;
   const response = await fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ question, expansions }),
+    body: "reask" in to ? undefined : JSON.stringify({ question, expansions }),
   });
   if (!response.ok || !response.body) {
     const data = await response.json().catch(() => ({}));
