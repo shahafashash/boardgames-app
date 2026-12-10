@@ -176,4 +176,18 @@ export const migrations: string[] = [
   );
   CREATE INDEX question_by_game ON question (game_id, id);
   `,
+  // 11: Threads: every Question opens a Thread or follows up in one.
+  `
+  CREATE TABLE thread (
+    id         INTEGER PRIMARY KEY,
+    game_id    INTEGER NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL
+  );
+  CREATE INDEX thread_by_game ON thread (game_id, id);
+  ALTER TABLE question ADD COLUMN thread_id INTEGER REFERENCES thread(id) ON DELETE CASCADE;
+  -- Questions asked before Threads each open their own.
+  INSERT INTO thread (id, game_id, started_at) SELECT id, game_id, asked_at FROM question;
+  UPDATE question SET thread_id = id;
+  CREATE INDEX question_by_thread ON question (thread_id, id);
+  `,
 ];

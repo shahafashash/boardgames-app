@@ -1,0 +1,217 @@
+"use client";
+
+// A Thread: a Question and its follow-ups. A Member types a Question, ticks
+// the Expansions in play, and watches the answer stream in: the quote and
+// answer first, then each cited Rule (label + page; a page opens its image),
+// then any "Not from the Rulebook" block. Each further Question is a
+// follow-up in the same Thread, until "New question" starts a fresh one.
+// Others' follow-ups in this Thread appear live. While another Question is
+// being answered, it waits. Plain and functional: the phone design is open.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { ask, call, CallError, onLive, type AnswerRule, type Game, type ModelQueue, type Question, type Thread } from "@/client/api";
+
+export function ThreadScreen({ gameId, threadId }: { gameId: string; threadId?: number }) {
+  const router = useRouter();
+  const [game, setGame] = useState<Game | null>(null);
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [inPlay, setInPlay] = useState<number[]>([]);
+  const [text, setText] = useState("");
+  /** This phone's Question while its answer streams in (newer than the Thread's live pushes). */
+  const [streaming, setStreaming] = useState<Question | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [queue, setQueue] = useState<ModelQueue | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    call<{ game: Game }>("GET", `/api/games/${gameId}`).then(({ game }) => setGame(game), (e) => setProblem(message(e)));
+    if (threadId !== undefined) {
+      call<{ thread: Thread }>("GET", `/api/threads/${threadId}`).then(
+        ({ thread }) => {
+          setThread(thread);
+          setInPlay(thread.questions.at(-1)?.expansions.map((e) => e.id) ?? []);
+        },
+        (e) => setProblem(message(e)),
+      );
+    }
+    const stopQueue = onLive<{ queue: ModelQueue }>("queue", ({ queue }) => setQueue(queue));
+    const stopThreads = onLive<{ thread: Thread }>("thread", ({ thread: pushed }) =>
+      setThread((shown) => (shown && shown.id === pushed.id ? pushed : shown)),
+    );
+    return () => {
+      stopQueue();
+      stopThreads();
+    };
+  }, [gameId, threadId]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setAsking(true);
+    setProblem(null);
+    const to = thread ? { thread: thread.id } : { game: gameId };
+    try {
+      await ask(to, text, inPlay, (q) => {
+        setStreaming(q);
+        setThread((shown) => shown ?? { id: q.threadId, gameId: q.gameId, startedAt: q.askedAt, lastAskedAt: q.askedAt, questions: [q] });
+        if (!thread) window.history.replaceState(null, "", `/library/${gameId}/threads/${q.threadId}`);
+      });
+      setText("");
+    } catch (e) {
+      setProblem(message(e));
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  function newQuestion() {
+    setThread(null);
+    setStreaming(null);
+    setText("");
+    setProblem(null);
+    router.push(`/library/${gameId}/ask`);
+  }
+
+  const toggle = (expansionId: number) =>
+    setInPlay((ids) => (ids.includes(expansionId) ? ids.filter((i) => i !== expansionId) : [...ids, expansionId]));
+  const othersWaiting = queue && !asking && (queue.running || queue.waiting.length > 0);
+  const questions = shownQuestions(thread, streaming);
+
+  return (
+    <main>
+      <p>
+        <Link href={`/library/${gameId}`}>← {game?.name ?? "Game"}</Link>
+      </p>
+      <h1>{questions.length > 0 ? "Thread" : "Ask a Question"}</h1>
+      {questions.map((q) => (
+        <Exchange key={q.id} question={q} />
+      ))}
+      <form onSubmit={submit}>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={thread ? "Ask a follow-up" : "What do you want to know?"}
+          rows={3}
+          cols={40}
+          autoFocus
+        />
+        <br />
+        <button type="submit" disabled={asking}>
+          {asking ? "Asking…" : thread ? "Ask a follow-up" : "Ask"}
+        </button>{" "}
+        {thread && (
+          <button type="button" onClick={newQuestion} disabled={asking}>
+            New question
+          </button>
+        )}
+        {game && game.expansions.length > 0 && (
+          <fieldset>
+            <legend>Expansions in play</legend>
+            {game.expansions.map((e) => (
+              <label key={e.id}>
+                <input type="checkbox" checked={inPlay.includes(e.id)} onChange={() => toggle(e.id)} /> {e.name}{" "}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </form>
+      {othersWaiting && (
+        <p>
+          <small>
+            The model is busy: {queue.running ? `answering ${queue.running.member}` : ""}
+            {queue.waiting.length > 0 ? `, ${queue.waiting.length} waiting` : ""}.
+          </small>
+        </p>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+    </main>
+  );
+}
+
+/** The Thread's Questions, with this phone's streaming Question in place of its (older) pushed copy. */
+function shownQuestions(thread: Thread | null, streaming: Question | null): Question[] {
+  const questions = thread?.questions ?? [];
+  if (!streaming || streaming.threadId !== thread?.id) return questions;
+  const finished = (q: Question) => q.status === "answered" || q.status === "failed";
+  const pushed = questions.find((q) => q.id === streaming.id);
+  if (!pushed) return [...questions, streaming];
+  return questions.map((q) => (q.id === streaming.id && !finished(q) ? streaming : q));
+}
+
+function Exchange({ question }: { question: Question }) {
+  const answer = question.answer;
+  return (
+    <section>
+      <p>
+        <strong>{question.member.name}:</strong> <em>{question.question}</em>
+        {question.expansions.length > 0 && <small> (with {question.expansions.map((e) => e.name).join(", ")})</small>}
+      </p>
+      {question.status === "waiting" && <p>Waiting… {question.waitingBehind ? `(${question.waitingBehind} ahead)` : ""}</p>}
+      {question.status === "searching" && <p>Searching the Rules…</p>}
+      {question.status === "answering" && !question.partial?.answer && !question.partial?.quote && <p>Thinking…</p>}
+      {question.status === "failed" && <p role="alert">{question.problem}</p>}
+      {question.partial && <Words quote={question.partial.quote} answer={question.partial.answer} />}
+      {answer && (
+        <>
+          <Words quote={answer.quote} answer={answer.answer} />
+          {answer.askBack && (
+            <p>
+              <strong>Question back:</strong> {answer.askBack}
+            </p>
+          )}
+          {answer.cited.length > 0 && (
+            <>
+              <h2>{answer.answerable ? "Rules" : "Closest Rules"}</h2>
+              <ul>
+                {answer.cited.map((rule) => (
+                  <Cited key={rule.id} rule={rule} />
+                ))}
+              </ul>
+            </>
+          )}
+          {answer.suggestion && (
+            <aside>
+              <h2>Not from the Rulebook</h2>
+              <p>{answer.suggestion}</p>
+            </aside>
+          )}
+        </>
+      )}
+      <hr />
+    </section>
+  );
+}
+
+function Words({ quote, answer }: { quote: string; answer: string }) {
+  return (
+    <>
+      {quote && <blockquote>“{quote}”</blockquote>}
+      {answer && <p>{answer}</p>}
+    </>
+  );
+}
+
+function Cited({ rule }: { rule: AnswerRule }) {
+  return (
+    <li>
+      {rule.label}
+      {rule.from.expansionId !== null && ` (${rule.from.name})`} ·{" "}
+      {rule.pages.map((p) => (
+        <a key={p.page} href={p.image} target="_blank" rel="noreferrer">
+          p. {p.page}{" "}
+        </a>
+      ))}
+      {rule.errata.map((e) => (
+        <p key={e.id}>
+          <strong>Errata:</strong> {e.text}
+        </p>
+      ))}
+    </li>
+  );
+}
+
+function message(error: unknown): string {
+  return error instanceof CallError || error instanceof Error ? error.message : "Something went wrong";
+}

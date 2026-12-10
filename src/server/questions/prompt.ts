@@ -47,6 +47,32 @@ export function ruleText(rule: PromptRule): string {
   return [rule.text.trim(), ...rule.errata.map((e) => `Errata (wins over the text above): ${e.trim()}`)].join("\n");
 }
 
+/** What an earlier answer in a Thread said, as it is carried to the model with a follow-up. */
+export type EarlierAnswer = {
+  quote: string;
+  answer: string;
+  askBack: string;
+  suggestion: string;
+  cited: { label: string }[];
+};
+
+/**
+ * An earlier answer as the assistant's turn of the conversation: plain lines,
+ * not the JSON shape, because its Rule numbers belonged to that answer's
+ * prompt; the cited Rules are named by label instead.
+ */
+export function exchangeText(answer: EarlierAnswer): string {
+  return [
+    answer.quote && `Quote: "${answer.quote}"`,
+    answer.answer,
+    answer.askBack && `Question back: ${answer.askBack}`,
+    answer.suggestion && `Not from the Rulebook: ${answer.suggestion}`,
+    answer.cited.length > 0 && `Cited: ${answer.cited.map((r) => r.label).join("; ")}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** "Lantern Harbor", or "Lantern Harbor with the Kraken expansion". */
 export function gameTitle(game: string, expansions: string[]): string {
   if (expansions.length === 0) return game;

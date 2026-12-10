@@ -13,6 +13,8 @@ export type AnswerSettings = {
   numPredict: number;
   /** How long Ollama keeps the model loaded after a call (loading takes seconds). */
   keepAlive: string;
+  /** How many of a Thread's earlier exchanges a follow-up carries (the spec says 2–3). */
+  followUpExchanges: number;
 };
 
 export const DEFAULT_ANSWER: AnswerSettings = {
@@ -21,4 +23,5 @@ export const DEFAULT_ANSWER: AnswerSettings = {
   numCtx: 8192,
   numPredict: 700,
   keepAlive: "30m",
+  followUpExchanges: 3,
 };
