@@ -13,22 +13,30 @@
  * Where Docling's JSON hints at a heading's place in the outline: `level` (a
  * section header's level, when Docling gives one), `size` (the height of its
  * box, a stand-in for font size; default 16) and `indent` (how far right of the
- * margin its box starts, e.g. an entry on a contents page).
+ * margin its box starts, e.g. an entry on a contents page). `top` places the
+ * box that far below the top of the page instead of under the block before.
  */
-export type Layout = { level?: number; size?: number; indent?: number };
+export type Layout = { level?: number; size?: number; indent?: number; top?: number };
 
 export type Block =
   | ({ kind: "heading" | "title" | "text" | "page_header" | "page_footer" | "caption"; text: string; offPage?: boolean } & Layout)
   | { kind: "list_item"; text: string; marker: string }
-  | { kind: "table"; rows: string[][] }
-  | { kind: "picture"; children: Block[] };
+  | { kind: "table"; rows: string[][]; contents?: boolean }
+  | { kind: "picture"; children: Block[]; page?: boolean };
 
 export const heading = (text: string, layout: Layout = {}): Block => ({ kind: "heading", text, ...layout });
 export const title = (text: string, layout: Layout = {}): Block => ({ kind: "title", text, ...layout });
 export const text = (text: string, layout: Layout = {}): Block => ({ kind: "text", text, ...layout });
 export const listItem = (text: string, marker = "•"): Block => ({ kind: "list_item", text, marker });
 export const table = (rows: string[][]): Block => ({ kind: "table", rows });
+/** A table Docling recognised as the document's contents (label "document_index"): heading, page. */
+export const contentsTable = (rows: string[][]): Block => ({ kind: "table", rows, contents: true });
 export const picture = (...children: Block[]): Block => ({ kind: "picture", children });
+/**
+ * A picture covering the whole page, as Docling reads a page laid out over
+ * artwork: the page's text comes as its children, in Docling's own order.
+ */
+export const backdrop = (...children: Block[]): Block => ({ kind: "picture", children, page: true });
 export const pageHeader = (text: string): Block => ({ kind: "page_header", text });
 export const pageFooter = (text: string): Block => ({ kind: "page_footer", text });
 /** Text outside the visible page, as in a PDF whose layout clips part of a text box. */
@@ -53,9 +61,9 @@ export function doclingJson(name: string, pages: Block[][]) {
     const pageNo = index + 1;
     let y = HEIGHT - 40;
     const prov = (block: { offPage?: boolean } & Layout, length: number) => {
-      const top = y;
       const size = block.size ?? 16;
-      y -= size + 4;
+      const top = block.top === undefined ? y : HEIGHT - block.top;
+      if (block.top === undefined) y -= size + 4;
       const l = block.offPage ? WIDTH + 30 : 50 + (block.indent ?? 0);
       return [{ page_no: pageNo, bbox: { l, t: top, r: l + 400, b: top - size, coord_origin: "BOTTOMLEFT" }, charspan: [0, length] }];
     };
@@ -79,7 +87,7 @@ export function doclingJson(name: string, pages: Block[][]) {
           parent: { $ref: parent.self_ref },
           children: [],
           content_layer: layer,
-          label: "table",
+          label: block.contents ? "document_index" : "table",
           prov: prov({}, 0),
           captions: [],
           references: [],
@@ -91,7 +99,10 @@ export function doclingJson(name: string, pages: Block[][]) {
       }
       if (block.kind === "picture") {
         const ref = `#/pictures/${pictures.length}`;
-        const node = { self_ref: ref, parent: { $ref: parent.self_ref }, children: [] as { $ref: string }[], content_layer: layer, label: "picture", prov: prov({}, 0), captions: [], references: [], footnotes: [], annotations: [] };
+        const box = block.page
+          ? [{ page_no: pageNo, bbox: { l: 0, t: HEIGHT, r: WIDTH, b: 0, coord_origin: "BOTTOMLEFT" }, charspan: [0, 0] }]
+          : prov({}, 0);
+        const node = { self_ref: ref, parent: { $ref: parent.self_ref }, children: [] as { $ref: string }[], content_layer: layer, label: "picture", prov: box, captions: [], references: [], footnotes: [], annotations: [] };
         pictures.push(node);
         parent.children.push({ $ref: ref });
         for (const child of block.children) add(child, node, layer);

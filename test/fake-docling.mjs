@@ -21,5 +21,5 @@ for (let i = 0; i < args.length; i += 2) {
     writeFileSync(join(outDir, `page-${pageNo}.png`), `PNG ${doc.name} page ${pageNo}`);
   }
   writeFileSync(join(outDir, "doc.json"), JSON.stringify(doc));
-  process.stdout.write(JSON.stringify({ pdf, status: "success", pages: Object.keys(doc.pages).length, ocr: false }) + "\n");
+  process.stdout.write(JSON.stringify({ pdf, status: "success", pages: Object.keys(doc.pages).length, ocr: [] }) + "\n");
 }
