@@ -3,7 +3,7 @@ import { heading, listItem, rulebookPdf, text, words } from "./docling";
 import { createTestApp, type Phone, type TestApp } from "./harness";
 import { startModels, type ModelStub } from "./models";
 import { fileURLToPath } from "node:url";
-import { searchRules } from "@/server/search";
+import type { SearchSettings } from "@/server/search/settings";
 
 // Rule search: keyword + embedding candidates, reranked, over the Rules of a
 // Game and the Expansions in play. The embedding model (Ollama) and the
@@ -19,14 +19,19 @@ afterAll(() => models.close());
 let app: TestApp;
 let dana: Phone;
 let gameId: number;
-beforeEach(async () => {
-  models.calls.length = 0;
-  models.scoreWith();
-  models.failWith(0);
-  app = createTestApp({ ollama: models.url, reranker: { url: models.url } });
+
+/** A fresh app (with these search numbers, if given) where Dana has added Lantern Harbor. */
+async function startApp(search?: Partial<SearchSettings>) {
+  app?.close();
+  app = createTestApp({ ollama: models.url, reranker: { url: models.url }, search });
   dana = app.phone();
   await dana.post("/api/me", { name: "Dana" });
   gameId = (await dana.post("/api/games", { name: "Lantern Harbor", minPlayers: 2, maxPlayers: 5 })).body.game.id;
+}
+
+beforeEach(async () => {
+  models.reset();
+  await startApp();
 });
 afterEach(() => app.close());
 
@@ -116,12 +121,13 @@ describe("searching Rules", () => {
     expect(found.body.rules.map((r: any) => r.score)).toEqual([...found.body.rules.map((r: any) => r.score)].sort((a, b) => b - a));
   });
 
-  it("the numbers are settings: Questions can ask for other ones without restructuring", async () => {
+  it("the numbers are settings: the app can run with other ones without restructuring", async () => {
+    await startApp({ candidates: 10, topK: 3 });
     await acceptedRulebook(`/api/games/${gameId}`, manyRules(30));
 
-    const rules = await searchRules({ game: gameId, expansions: [] }, "tide harbor lantern", { settings: { candidates: 10, topK: 3 } });
+    const found = await search("tide harbor lantern");
 
-    expect(rules).toHaveLength(3);
+    expect(found.body.rules).toHaveLength(3);
     expect(reranked()[0].documents).toHaveLength(10);
   });
 
@@ -180,12 +186,12 @@ describe("linked and exception Rules", () => {
 
   const clausesOf = (rules: { clause: string | null }[]) => rules.map((r) => r.clause);
   const pool = () => reranked().at(-1)!.documents.map((d) => /\b(\d\.\d\.\d) /.exec(d)?.[1]);
-  const lawSearch = (q: string, settings: object = {}) =>
-    searchRules({ game: gameId, expansions: [] }, q, { settings: { candidates: 1, topK: 1, ...settings } });
-
-  beforeEach(async () => {
+  /** Search Orchard Law with one candidate and one top Rule, so linked Rules show in the pool and the extra slots. */
+  const lawSearch = async (q: string, settings: Partial<SearchSettings> = {}) => {
+    await startApp({ candidates: 1, topK: 1, ...settings });
     await acceptedRulebook(`/api/games/${gameId}`, orchardLaw());
-  });
+    return (await search(q)).body.rules;
+  };
 
   it("clauses referencing a candidate and faction Rules changing it join the pool, and fill the extra slots when they score 0.5 or more", async () => {
     scores({ "1.1.2": 0.9, "1.2.1": 0.8, "5.2.2": 0.7 });
@@ -202,6 +208,15 @@ describe("linked and exception Rules", () => {
 
     scores({ "1.1.2": 0.9, "1.2.1": 0.8, "5.2.2": 0.7 });
     expect(clausesOf(await lawSearch("how is picked fruit scored", { extraSlots: 1 }))).toEqual(["1.1.2", "1.2.1"]);
+  });
+
+  it("a faction Rule among the candidates brings the general Rule it changes, so an answer can cite both", async () => {
+    scores({ "5.2.2": 0.9, "1.1.2": 0.8 });
+
+    const rules = await lawSearch("is hoarded fruit kept hidden?");
+
+    expect(pool()).toEqual(["5.2.2", "1.1.2"]);
+    expect(clausesOf(rules)).toEqual(["5.2.2", "1.1.2"]);
   });
 
   it("naming a faction adds that faction's Rules to the pool", async () => {
@@ -275,10 +290,12 @@ describe("the reranker sidecar", () => {
 describe("follow-up Questions", () => {
   it("a follow-up is searched together with the Question before it", async () => {
     await acceptedRulebook(`/api/games/${gameId}`, harborRules());
+    const asked = await dana.listen(`/api/games/${gameId}/questions`, "POST", { question: "What does a storm do to boats?" });
+    const [{ data }] = await asked.rest();
 
-    await searchRules({ game: gameId, expansions: [] }, "and the ones in port?", { previous: "What does a storm do to boats?" });
+    await (await dana.listen(`/api/threads/${data.question.threadId}/questions`, "POST", { question: "and the ones in port?" })).rest();
 
-    expect(reranked()[0].query).toBe("What does a storm do to boats? and the ones in port?");
+    expect(reranked().map((r) => r.query)).toEqual(["What does a storm do to boats?", "What does a storm do to boats? and the ones in port?"]);
   });
 });
 

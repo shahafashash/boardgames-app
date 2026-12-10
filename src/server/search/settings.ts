@@ -3,7 +3,9 @@ import "server-only";
 /**
  * Rule search's numbers and model names, in one place: the spec keeps them open
  * (#19 may change how citations and search work), so change them here, or per
- * call with `searchRules(..., { settings })`, without restructuring anything.
+ * call with `searchRules(..., { settings })`, or for the whole app with the
+ * runtime's `search` (the test harness: `createTestApp({ search })`), without
+ * restructuring anything.
  * Defaults are the values validated in the model-comparison prototype (#17, #18).
  */
 export type SearchSettings = {

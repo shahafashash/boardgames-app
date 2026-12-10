@@ -1,6 +1,7 @@
 import "server-only";
 import { join } from "node:path";
 import { createLive, type Live } from "./live";
+import type { SearchSettings } from "./search/settings";
 import { openStorage, type Storage } from "./storage";
 
 /**
@@ -33,6 +34,8 @@ export type Runtime = {
    * a URL, or started by the app on first use with `[...command, "--port", "0"]`.
    */
   reranker: { url: string } | { command: string[] };
+  /** Rule search's numbers where they differ from DEFAULT_SEARCH (the real app keeps the defaults). */
+  search?: Partial<SearchSettings>;
 };
 
 // Kept on globalThis: Next bundles each route separately, and they must all

@@ -38,12 +38,12 @@ type Entry = { rule: RuleView; from: FoundRule["from"]; text: string };
 
 /** The Rules to answer `question` from (6–8 of them, fewer only if the Rulebooks hold fewer), best first. */
 export async function searchRules(scope: SearchScope, question: string, options: SearchOptions = {}): Promise<FoundRule[]> {
-  const settings = { ...DEFAULT_SEARCH, ...options.settings };
+  const rt = runtime();
+  const settings = { ...DEFAULT_SEARCH, ...rt.search, ...options.settings };
   const query = [options.previous, question].filter((q) => q && q.trim()).join(" ").trim();
   if (!query) throw new ApiError(400, "Type what to search for");
   const pool = rulesInScope(scope);
   if (pool.length === 0) return [];
-  const rt = runtime();
 
   const keywordScores = bm25(pool.map((e) => keywords(e.text)), keywords(query), settings.bm25);
   const vectors = await ruleEmbeddings(rt, pool.map((e) => ({ id: e.rule.id, text: e.text })), settings);
@@ -59,10 +59,13 @@ export async function searchRules(scope: SearchScope, question: string, options:
   const ranked = rankOf(fused).filter((i) => fused[i] > 0);
   const candidates = ranked.slice(0, settings.candidates);
 
-  // Extras join the pool: clauses citing a candidate, faction Rules changing it,
-  // and when the Question names a faction, that faction's Rules.
+  // Extras join the pool: clauses citing a candidate, exceptions both ways (faction
+  // Rules changing a candidate, and the general Rules a candidate faction Rule
+  // changes, so an answer can cite both), and when the Question names a faction,
+  // that faction's Rules.
   const index = new Map(pool.map((e, i) => [e.rule.id, i]));
-  const extras = candidates.flatMap((i) => [...pool[i].rule.links.referencedBy, ...pool[i].rule.links.changedBy].flatMap((id) => index.get(id) ?? []));
+  const linked = ({ links }: RuleView) => [...links.referencedBy, ...links.changedBy, ...links.changes];
+  const extras = candidates.flatMap((i) => linked(pool[i].rule).flatMap((id) => index.get(id) ?? []));
   for (const chapter of factionsNamed(pool, query)) {
     const inChapter = (i: number) => pool[i].from === chapter.from && pool[i].rule.path[0] === chapter.title;
     extras.push(...pool.flatMap((e, i) => (inChapter(i) && isExceptionRule(e.rule) ? [i] : [])));
