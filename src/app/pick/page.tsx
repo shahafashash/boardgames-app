@@ -61,14 +61,38 @@ type Act = (work: () => Promise<{ pick: Pick | null }>) => () => Promise<void>;
 const withExpansions = (c: Candidate) =>
   c.expansions.length === 0 ? "" : ` with ${c.expansions.map((e) => e.name).join(" and ")}`;
 
-const notSetNote = (c: Candidate) => (c.notSet.length === 0 ? "" : ` (not set: ${c.notSet.join(", ")})`);
+/** A detail as a Member would say it. */
+const DETAIL_WORDS: Record<Candidate["notSet"][number], string> = {
+  players: "player count",
+  playTime: "play time",
+  complexity: "complexity",
+  modes: "Modes",
+};
+
+/** "2–5 players · play time not set", naming any detail a filter couldn't check because it's not set. */
+function candidateDetails(c: Candidate): string {
+  const playTime = c.display.playTime === "not set" ? "play time not set" : c.display.playTime;
+  const others = c.notSet.filter((d) => d !== "playTime" && d !== "players").map((d) => `${DETAIL_WORDS[d]} not set`);
+  return [`${c.display.players} players`, playTime, ...others].join(" · ");
+}
+
+/** The one-tap loosening offered when nothing fits. */
+function loosenLabel(loosen: NonNullable<Pick["loosen"]>): string {
+  return loosen.filter === "players" ? `Try ${loosen.to.players} players` : `Drop the ${FILTER_WORDS[loosen.filter]} filter`;
+}
+
+const FILTER_WORDS: Record<keyof Filters, string> = { players: "players", time: "time", complexity: "complexity", modes: "Modes" };
 
 function Choosing({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; act: Act }) {
   const nominated = new Set(pick.nominations.map((n) => n.game.id));
   return (
     <>
       <p>Started by {pick.starter?.name ?? "a former Member"}.</p>
-      {isStarter ? <FilterForm filters={pick.filters} act={act} /> : <FilterSummary filters={pick.filters} />}
+      {isStarter ? (
+        <FilterForm key={JSON.stringify(pick.filters)} filters={pick.filters} act={act} />
+      ) : (
+        <FilterSummary filters={pick.filters} />
+      )}
 
       <h2>Nominated ({pick.nominations.length} / 6)</h2>
       {pick.nominations.length === 0 && <p>Nothing yet. If nobody nominates, the app suggests up to 6.</p>}
@@ -86,20 +110,18 @@ function Choosing({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; ac
       {pick.candidates.length === 0 && (
         <p>
           No Game passes the filters.
-          {pick.loosen && ` The ${pick.loosen.filter} filter removed the most (${pick.loosen.removed}).`}{" "}
-          {pick.loosen && isStarter && pick.loosen.filter !== "players" && (
-            <button onClick={act(() => call("PUT", "/api/pick/filters", { ...pick.filters, [pick.loosen!.filter]: null }))}>
-              Drop the {pick.loosen.filter} filter
-            </button>
+          {pick.loosen && ` The ${FILTER_WORDS[pick.loosen.filter]} filter ruled out the most Games (${pick.loosen.removed}).`}{" "}
+          {pick.loosen && isStarter && (
+            <button onClick={act(() => call("PUT", "/api/pick/filters", pick.loosen!.to))}>{loosenLabel(pick.loosen)}</button>
           )}
+          {pick.loosen && !isStarter && `${pick.starter?.name ?? "The starter"} can loosen it.`}
         </p>
       )}
       <ul>
         {pick.candidates.map((c) => (
           <li key={c.game.id}>
             {c.game.name}
-            {withExpansions(c)} · {c.display.players} players · {c.display.playTime}
-            {notSetNote(c)}{" "}
+            {withExpansions(c)} · {candidateDetails(c)}{" "}
             {pick.phase === "nominating" && !nominated.has(c.game.id) && pick.nominations.length < 6 && (
               <button onClick={act(() => call("POST", "/api/pick/nominations", { gameId: c.game.id }))}>Nominate</button>
             )}
@@ -109,8 +131,10 @@ function Choosing({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; ac
 
       {isStarter && pick.phase === "nominating" && (
         <p>
-          <button onClick={act(() => call("POST", "/api/pick/start", { way: "wheel" }))}>Start: spin the Wheel</button>{" "}
-          <StartVote act={act} />
+          <button disabled={pick.candidates.length === 0} onClick={act(() => call("POST", "/api/pick/start", { way: "wheel" }))}>
+            Start: spin the Wheel
+          </button>{" "}
+          <StartVote act={act} disabled={pick.candidates.length === 0} />
         </p>
       )}
       {!isStarter && pick.phase === "filtering" && <p>Waiting for {pick.starter?.name} to set the filters…</p>}
@@ -118,16 +142,19 @@ function Choosing({ pick, isStarter, act }: { pick: Pick; isStarter: boolean; ac
   );
 }
 
-function StartVote({ act }: { act: Act }) {
+function StartVote({ act, disabled }: { act: Act; disabled: boolean }) {
   const [minutes, setMinutes] = useState("");
   return (
     <>
-      <button onClick={act(() => call("POST", "/api/pick/start", { way: "vote", timer: minutes ? Math.round(Number(minutes) * 60) : null }))}>
+      <button
+        disabled={disabled}
+        onClick={act(() => call("POST", "/api/pick/start", { way: "vote", timer: minutes ? Math.round(Number(minutes) * 60) : null }))}
+      >
         Start a Vote
       </button>{" "}
       <label>
         timer (min, optional){" "}
-        <input type="number" min={0.1} step="any" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <input type="number" min={0.1} step="any" value={minutes} onChange={(e) => setMinutes(e.target.value)} style={{ width: 80 }} />
       </label>
     </>
   );
@@ -227,27 +254,41 @@ function FilterForm({ filters, act }: { filters: Filters; act: Act }) {
 
   return (
     <form onSubmit={submit}>
-      <label>
-        Players <input type="number" min={1} value={players} onChange={(e) => setPlayers(e.target.value)} />
-      </label>{" "}
-      <label>
-        Time (min) <input type="number" min={1} value={time} onChange={(e) => setTime(e.target.value)} />
-      </label>{" "}
-      <label>
-        Complexity <input type="number" min={1} max={5} value={minC} onChange={(e) => setMinC(e.target.value)} />
-      </label>
-      –<input type="number" min={1} max={5} value={maxC} onChange={(e) => setMaxC(e.target.value)} aria-label="highest complexity" />{" "}
-      {MODES.map((m) => (
-        <label key={m}>
-          <input
-            type="checkbox"
-            checked={modes.includes(m)}
-            onChange={(e) => setModes(e.target.checked ? [...modes, m] : modes.filter((x) => x !== m))}
-          />
-          {m}
+      <p>
+        <label>
+          Players <input type="number" min={1} value={players} onChange={(e) => setPlayers(e.target.value)} style={{ width: 80 }} />
         </label>
-      ))}{" "}
-      <button type="submit">Set filters</button>
+      </p>
+      <p>
+        <label>
+          Time available (min) <input type="number" min={1} value={time} onChange={(e) => setTime(e.target.value)} style={{ width: 80 }} />
+        </label>
+      </p>
+      <p>
+        Complexity{" "}
+        <label>
+          from <input type="number" min={1} max={5} value={minC} onChange={(e) => setMinC(e.target.value)} style={{ width: 64 }} />
+        </label>{" "}
+        <label>
+          to <input type="number" min={1} max={5} value={maxC} onChange={(e) => setMaxC(e.target.value)} style={{ width: 64 }} />
+        </label>
+      </p>
+      <fieldset>
+        <legend>Modes</legend>
+        {MODES.map((m) => (
+          <label key={m}>
+            <input
+              type="checkbox"
+              checked={modes.includes(m)}
+              onChange={(e) => setModes(e.target.checked ? [...modes, m] : modes.filter((x) => x !== m))}
+            />
+            {m}
+          </label>
+        ))}
+      </fieldset>
+      <p>
+        <button type="submit">Set filters</button>
+      </p>
     </form>
   );
 }

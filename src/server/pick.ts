@@ -41,8 +41,12 @@ export type Pick = {
   filters: Filters;
   /** Every base Game that fits the filters, by name. */
   candidates: Candidate[];
-  /** When nothing fits: the filter that removed the most Games, to offer loosening it. */
-  loosen: { filter: FilterName; removed: number } | null;
+  /**
+   * When nothing fits: the filter that removed the most Games, and the filters
+   * with it loosened (`to`, ready to set in one tap): cleared, or for players
+   * the nearest count some Game fits.
+   */
+  loosen: { filter: FilterName; removed: number; to: Filters } | null;
   /** The shortlist, in the order nominated (at most 6). */
   nominations: (Candidate & { by: { id: number; name: string } | null })[];
   /** How the Pick runs, fixed at Start. */
@@ -113,6 +117,9 @@ const runners: Record<Way, (candidates: Candidate[], input: Record<string, unkno
 /** The Vote's timer can be any length up to a whole evening. */
 const MAX_TIMER_SECONDS = 24 * 60 * 60;
 
+/** The most players a filter can ask for. */
+const MAX_PLAYERS = 99;
+
 // ---- Filters ----
 
 const ref = (x: { id: number; name: string }) => ({ id: x.id, name: x.name });
@@ -160,15 +167,37 @@ function candidatesFor(filters: Filters, games = listGames()): Candidate[] {
   return games.map((g) => candidateFor(g, filters)).filter((c) => c !== undefined);
 }
 
-/** When no Game fits: the filter that, on its own, rules out the most Games. */
+/** When no Game fits: the filter that, on its own, rules out the most Games, and the filters with it loosened. */
 function loosenFor(filters: Filters, games: Game[]): Pick["loosen"] {
-  let best: Pick["loosen"] = null;
+  let best: { filter: FilterName; removed: number } | null = null;
   for (const check of checks(filters)) {
     const removed = games.filter((g) => !fittingCombination(g, g.expansions, (p) => check.fits(p) !== false)).length;
     if (removed > 0 && (best === null || removed > best.removed)) best = { filter: check.filter, removed };
   }
-  return best;
+  if (best === null) return null;
+  const to = best.filter === "players" ? { ...filters, players: nearestPlayers(filters, games) } : { ...filters, [best.filter]: CLEARED[best.filter] };
+  return { ...best, to };
 }
+
+const CLEARED = { time: null, complexity: null, modes: [] } as const;
+
+/**
+ * The player count closest to the filter's (fewer first on a tie) at which some
+ * Game passes every filter, or else at which some Game passes the players filter.
+ */
+function nearestPlayers(filters: Filters, games: Game[]): number {
+  const counts = Array.from({ length: MAX_PLAYERS }, (_, i) => i + 1).sort(
+    (a, b) => Math.abs(a - filters.players) - Math.abs(b - filters.players) || a - b,
+  );
+  const passesAll = counts.find((players) => candidatesFor({ ...filters, players }, games).length > 0);
+  if (passesAll !== undefined) return passesAll;
+  const fits = (players: number) => {
+    const check = checks({ ...filters, players }).find((c) => c.filter === "players")!;
+    return games.some((g) => fittingCombination(g, g.expansions, (p) => check.fits(p) !== false));
+  };
+  return counts.find(fits) ?? filters.players;
+}
+
 
 function wholeNumber(value: unknown, what: string, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
@@ -178,7 +207,7 @@ function wholeNumber(value: unknown, what: string, min: number, max: number): nu
 }
 
 function cleanFilters(input: Record<string, unknown>, defaults: Filters): Filters {
-  const players = input.players === undefined ? defaults.players : wholeNumber(input.players, "Players", 1, 99);
+  const players = input.players === undefined ? defaults.players : wholeNumber(input.players, "Players", 1, MAX_PLAYERS);
   const time = input.time == null ? null : wholeNumber(input.time, "Time available in minutes", 1, 24 * 60);
   let complexity: Filters["complexity"] = null;
   if (input.complexity != null) {

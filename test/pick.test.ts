@@ -206,7 +206,24 @@ describe("filtering", () => {
     const pick = (await dana.put("/api/pick/filters", { players: 2, time: 10, complexity: { min: 4, max: 5 } })).body.pick;
 
     expect(pick.candidates).toEqual([]);
-    expect(pick.loosen).toEqual({ filter: "time", removed: 3 });
+    expect(pick.loosen).toEqual({
+      filter: "time",
+      removed: 3,
+      to: { players: 2, time: null, complexity: { min: 4, max: 5 }, modes: [] },
+    });
+    const loosened = (await dana.put("/api/pick/filters", pick.loosen.to)).body.pick;
+    expect(candidateNames(loosened)).toEqual(["Spirit Island"]);
+  });
+
+  it("when the players filter removed the most, the app offers the nearest player count some Game fits", async () => {
+    await dana.post("/api/pick");
+
+    const pick = (await dana.put("/api/pick/filters", { players: 11, modes: ["competitive"] })).body.pick;
+
+    expect(pick.candidates).toEqual([]);
+    expect(pick.loosen).toEqual({ filter: "players", removed: 3, to: { players: 8, time: null, complexity: null, modes: ["competitive"] } });
+    const loosened = (await dana.put("/api/pick/filters", pick.loosen.to)).body.pick;
+    expect(candidateNames(loosened)).toEqual(["Codenames"]);
   });
 
   it("there is nothing to loosen while some Game passes", async () => {
