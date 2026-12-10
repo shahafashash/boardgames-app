@@ -403,6 +403,117 @@ describe("cleaning up the outline", () => {
   });
 });
 
+// The app's guess at the outline nests headings: from Docling's section header
+// levels where it gives them, else from the contents page when the Rulebook has
+// one, else from heading sizes. "Accept the app's guess" takes these paths.
+describe("guessing the outline's hierarchy", () => {
+  const long = (lead: string) => text(`${lead} ${words(25)}`);
+
+  it("smaller headings nest under the bigger heading before them", async () => {
+    const rules = await importPages([
+      [
+        heading("Combat", { size: 24 }),
+        long("Fights happen on the board."),
+        heading("Boss Setup", { size: 16 }),
+        long("Place the boss."),
+        heading("Monsters", { size: 16 }),
+        long("Monsters attack first."),
+      ],
+      [heading("Scoring", { size: 24 }), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Combat › Monsters", "Scoring"]);
+  });
+
+  it("three sizes make three levels, and a heading with no words of its own names the Rules under it", async () => {
+    const rules = await importPages([
+      [
+        heading("Turns", { size: 28 }),
+        heading("Day", { size: 20 }),
+        heading("Draw", { size: 14 }),
+        long("Draw two cards."),
+        heading("Play", { size: 14 }),
+        long("Play one card."),
+        heading("Night", { size: 20 }),
+        long("Monsters move."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Turns › Day › Draw", "Turns › Day › Play", "Turns › Night"]);
+  });
+
+  it("Docling's section header levels win over sizes", async () => {
+    const rules = await importPages([
+      [
+        heading("Combat", { level: 1 }),
+        long("Fights happen on the board."),
+        heading("Boss Setup", { level: 2 }),
+        long("Place the boss."),
+        heading("Scoring", { level: 1 }),
+        long("Count your gold."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Scoring"]);
+  });
+
+  it("a contents page's indents nest the headings it lists; a heading it leaves out goes under the one before", async () => {
+    const rules = await importPages([
+      [
+        heading("Contents"),
+        text("Combat 2"),
+        text("Boss Setup 2", { indent: 20 }),
+        text("Monsters 2", { indent: 20 }),
+        text("Scoring 3"),
+      ],
+      [
+        heading("Combat"),
+        long("Fights happen on the board."),
+        heading("Boss Setup"),
+        long("Place the boss."),
+        heading("Monsters"),
+        long("Monsters attack first."),
+        heading("Lairs"),
+        long("Monsters hide in lairs."),
+      ],
+      [heading("Scoring"), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Combat › Monsters", "Combat › Monsters › Lairs", "Scoring"]);
+  });
+
+  it("a contents table's numbering nests the headings it lists", async () => {
+    const rules = await importPages([
+      [heading("Contents"), table([["1 Combat", "2"], ["1.1 Boss Setup", "2"], ["2 Scoring", "3"]])],
+      [heading("Combat"), long("Fights happen on the board."), heading("Boss Setup"), long("Place the boss.")],
+      [heading("Scoring"), long("Count your gold.")],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Boss Setup", "Scoring"]);
+  });
+
+  it("a short last section of a chapter stays a Rule of its own instead of folding into the next chapter", async () => {
+    const rules = await importPages([
+      [
+        heading("Combat", { size: 24 }),
+        long("Fights happen on the board."),
+        heading("Fleeing", { size: 16 }),
+        text("You may flee once."),
+        heading("Scoring", { size: 24 }),
+        long("Count your gold."),
+      ],
+    ]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Combat", "Combat › Fleeing", "Scoring"]);
+  });
+
+  it("a Rulebook whose headings all look alike keeps a flat outline", async () => {
+    const rules = await importPages([[heading("Setup"), long("Shuffle."), heading("Turns"), long("Draw a card.")]]);
+
+    expect(rules.map((r) => r.label)).toEqual(["Setup", "Turns"]);
+  });
+});
+
 describe("splitting sections into smaller Rules", () => {
   it("each reference table is a Rule of its own, and the text around it stays with its section", async () => {
     const rules = await importPages([

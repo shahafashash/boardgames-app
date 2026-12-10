@@ -2,6 +2,8 @@ import "server-only";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fontSize, headingLevels, type ContentsEntry, type HeadingFacts } from "./levels";
+import { isContentsTable } from "./rules";
 
 /**
  * Docling, seen from the app: a process that turns one PDF into Docling JSON and
@@ -9,9 +11,13 @@ import { join } from "node:path";
  * and the reading of that JSON into a flat stream of Items in reading order.
  */
 
-/** What Rules are built from: one piece of a document's body, in reading order. */
+/**
+ * What Rules are built from: one piece of a document's body, in reading order.
+ * A heading's `level` (1 = top) is the app's guess at how it nests (levels.ts).
+ */
 export type Item =
-  | { kind: "heading" | "text" | "list_item"; text: string; page: number }
+  | { kind: "heading"; text: string; page: number; level: number }
+  | { kind: "text" | "list_item"; text: string; page: number }
   | { kind: "table"; rows: string[][]; page: number };
 
 /** The parts of a DoclingDocument the app reads. */
@@ -24,9 +30,12 @@ type Node = {
   content_layer?: string;
   text?: string;
   marker?: string;
+  /** A section header's level, when Docling gives one. */
+  level?: number;
   prov?: { page_no: number; bbox?: Box }[];
-  data?: { table_cells: { text: string; start_row_offset_idx: number; start_col_offset_idx: number }[] };
+  data?: { table_cells: Cell[] };
 };
+type Cell = { text: string; start_row_offset_idx: number; start_col_offset_idx: number; bbox?: Box };
 export type DoclingDocument = {
   body: Node;
   texts?: Node[];
@@ -70,30 +79,71 @@ const BULLET = /^[•·◦▪●\-–*]$/;
  * into groups and pictures (Docling reads text, even headings, off images), skipping
  * furniture (page headers and footers), text placed outside its page (hidden or
  * clipped), and noise. A list item's `marker` is read with its text, because
- * Docling often moves a clause number into the marker.
+ * Docling often moves a clause number into the marker. Headings get their
+ * guessed level, from their section header level, the contents page and their size.
  */
 export function readItems(doc: DoclingDocument): Item[] {
   const items: Item[] = [];
+  const headings: { item: Item & { kind: "heading" }; facts: HeadingFacts }[] = [];
+  const contents: ContentsEntry[] = [];
+  let inContents = false;
   const visit = (ref: Ref) => {
     const node = resolve(doc, ref.$ref);
     if (!node || (node.content_layer && node.content_layer !== "body")) return;
     const page = node.prov?.[0]?.page_no;
     if (node.label === "table") {
-      if (page !== undefined && node.data) items.push({ kind: "table", rows: tableRows(node.data.table_cells), page });
+      if (page === undefined || !node.data) return;
+      const table = { kind: "table" as const, rows: tableRows(node.data.table_cells), page };
+      if (isContentsTable(table)) contents.push(...contentsRows(node.data.table_cells));
+      items.push(table);
       return;
     }
     if (node.text !== undefined && page !== undefined && !SKIPPED_LABELS.has(node.label ?? "") && onPage(doc, node)) {
       const marker = node.marker && !BULLET.test(node.marker.trim()) ? node.marker.trim() : "";
       const text = `${marker} ${node.text}`.replace(/\s+/g, " ").trim();
       if (!NOISE.test(text)) {
-        const kind = node.label === "section_header" || node.label === "title" ? "heading" : node.label === "list_item" ? "list_item" : "text";
-        items.push({ kind, text, page });
+        if (node.label === "section_header" || node.label === "title") {
+          const item = { kind: "heading" as const, text, page, level: 1 };
+          const box = node.prov?.[0]?.bbox;
+          headings.push({ item, facts: { text, title: node.label === "title", level: node.level, size: box && fontSize(text, box) } });
+          items.push(item);
+          inContents = CONTENTS_HEADING.test(text);
+        } else {
+          items.push({ kind: node.label === "list_item" ? "list_item" : "text", text, page });
+          const entry = inContents ? contentsEntry(text, node.prov?.[0]?.bbox) : undefined;
+          if (entry) contents.push(entry);
+        }
       }
     }
     for (const child of node.children ?? []) visit(child);
   };
   for (const child of doc.body.children ?? []) visit(child);
+  const levels = headingLevels(
+    headings.map((h) => h.facts),
+    contents,
+  );
+  headings.forEach((h, i) => (h.item.level = levels[i]));
   return items;
+}
+
+const CONTENTS_HEADING = /^(contents|table of contents)\b/i;
+/** A contents line: the heading it lists, a dot leader, and a page number. */
+const CONTENTS_LINE = /^(.*?\S)[\s.·…_-]*\d+$/;
+
+function contentsEntry(text: string, box?: Box): ContentsEntry | undefined {
+  const title = CONTENTS_LINE.exec(text)?.[1];
+  return title ? { text: title, indent: box?.l } : undefined;
+}
+
+/** A contents table's rows: the first cell that is not a page number names the heading. */
+function contentsRows(cells: Cell[]): ContentsEntry[] {
+  const rows = new Map<number, Cell[]>();
+  for (const cell of cells) rows.set(cell.start_row_offset_idx, [...(rows.get(cell.start_row_offset_idx) ?? []), cell]);
+  return [...rows.values()].flatMap((row) => {
+    const cell = row.sort((a, b) => a.start_col_offset_idx - b.start_col_offset_idx).find((c) => !/^\s*\d*\s*$/.test(c.text));
+    const title = cell && (CONTENTS_LINE.exec(cell.text.trim())?.[1] ?? cell.text.trim());
+    return title ? [{ text: title, indent: cell.bbox?.l }] : [];
+  });
 }
 
 function resolve(doc: DoclingDocument, ref: string): Node | undefined {
@@ -112,7 +162,7 @@ function onPage(doc: DoclingDocument, node: Node): boolean {
   return x >= 0 && x <= size.width && y >= 0 && y <= size.height;
 }
 
-function tableRows(cells: { text: string; start_row_offset_idx: number; start_col_offset_idx: number }[]): string[][] {
+function tableRows(cells: Cell[]): string[][] {
   const rows = new Map<number, { col: number; text: string }[]>();
   for (const cell of cells) {
     const row = rows.get(cell.start_row_offset_idx) ?? [];

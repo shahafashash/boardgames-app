@@ -155,21 +155,26 @@ function faqQuestion(item: Piece & { text: string }, faqSection: boolean): strin
 }
 
 /**
- * One section per heading (text before the first heading is cover matter and
- * dropped). Excluded sections are left out; a section left without a next one to
- * fold into is marked `last`, so it stays a Rule of its own.
+ * One section per heading, named by its heading path: the headings above it
+ * (by their guessed levels) and its own (text before the first heading is cover
+ * matter and dropped). Excluded sections are left out; a section left without a
+ * next one to fold into is marked `last`, so it stays a Rule of its own.
  */
 function sections(items: Item[]): Section[] {
   const all: Section[] = [];
+  const open: { level: number; text: string }[] = []; // the headings the next section is under
   for (const item of items) {
-    if (item.kind === "heading") all.push({ path: [item.text], items: [] });
-    else if (item.kind === "table" && isContentsTable(item)) continue;
+    if (item.kind === "heading") {
+      while (open.length > 0 && open.at(-1)!.level >= item.level) open.pop();
+      open.push({ level: item.level, text: item.text });
+      all.push({ path: open.map((h) => h.text), items: [] });
+    } else if (item.kind === "table" && isContentsTable(item)) continue;
     else all.at(-1)?.items.push(item.kind !== "table" && EXAMPLE_TEXT.test(item.text) ? { ...item, example: true } : item);
   }
   const result: Section[] = [];
   let excluding = false;
   for (const section of all) {
-    excluding = EXCLUDED_HEADING.test(section.path[0]) || (excluding && looksLikeIndex(section));
+    excluding = section.path.some((h) => EXCLUDED_HEADING.test(h)) || (excluding && looksLikeIndex(section));
     if (!excluding) result.push(section);
     else if (result.length > 0) result[result.length - 1].last = true;
   }
@@ -178,7 +183,7 @@ function sections(items: Item[]): Section[] {
 
 /** Index pages continue under letter headings ("A", "B") with entries ending in page numbers. */
 function looksLikeIndex(section: Section): boolean {
-  if (section.path[0].length <= 2) return true;
+  if (section.path.at(-1)!.length <= 2) return true;
   const texts = section.items.flatMap((i) => (i.kind === "table" ? [] : [i.text]));
   return texts.length > 0 && texts.every((t) => /\d+\s*$/.test(t));
 }
@@ -195,7 +200,7 @@ function attachExamples(list: Section[]): Section[] {
   const result: Section[] = [];
   for (const section of list) {
     const previous = result.at(-1);
-    const heading = section.path.join(" › ");
+    const heading = section.path.at(-1)!;
     if (!previous || !EXAMPLE_HEADING.test(heading)) {
       result.push(section);
       continue;
@@ -209,18 +214,32 @@ function attachExamples(list: Section[]): Section[] {
   return result;
 }
 
-/** Fold each short section (heading and words) into the next one's label and text. */
+/**
+ * Fold each short section (heading and words) into the next one's label and
+ * text, when the next one is under it or beside it (the same heading above
+ * both); a short section closing its chapter stays a Rule of its own.
+ */
 function fold(list: Section[]): Section[] {
   const result: Section[] = [];
   let pending: Section | undefined;
   list.forEach((section, i) => {
-    const merged = pending ? { ...section, path: [...pending.path, ...section.path], items: [...pending.items, ...section.items] } : section;
+    const merged = pending
+      ? { ...section, path: [...pending.path, ...section.path.slice(sharedHeadings(pending.path, section.path))], items: [...pending.items, ...section.items] }
+      : section;
     pending = undefined;
-    const isLast = section.last || i === list.length - 1;
-    if (!isLast && isShort(section)) pending = merged;
+    const next = list[i + 1];
+    const foldsInto = next && sharedHeadings(section.path, next.path) >= section.path.length - 1 && next.path.length >= section.path.length;
+    if (!section.last && foldsInto && isShort(section)) pending = merged;
     else result.push(merged);
   });
   return result;
+}
+
+/** How many headings two paths share from the top. */
+function sharedHeadings(a: string[], b: string[]): number {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n;
 }
 
 function isShort(section: Section): boolean {
