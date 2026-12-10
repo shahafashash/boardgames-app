@@ -8,6 +8,8 @@ import { correctedRule, errataNotes, isErrataDocument, markErrataSections, type 
 import { linkRules } from "./rulebook/links";
 import { buildOutline, type Paragraph } from "./rulebook/rules";
 import { runtime, type Runtime } from "./runtime";
+import { warmUp } from "./search/embeddings";
+import { DEFAULT_SEARCH } from "./search/settings";
 
 /**
  * Rulebooks: attaching PDFs to a Game or an Expansion, importing them with
@@ -423,6 +425,8 @@ async function runImport(rt: Runtime, rulebookId: number) {
         .prepare("UPDATE rulebook SET status = ?, accepted = MAX(accepted, ?), problem = NULL WHERE id = ?")
         .run(skip ? "accepted" : "review", skip ? 1 : 0, rulebookId);
     });
+    const row = rulebookById(rulebookId)!;
+    if (row.status === "accepted") warmUp(rt, rulesOf(rulebookId, documentsOf(rulebookId).filter((d) => d.pages !== null)), DEFAULT_SEARCH);
   } catch (error) {
     try {
       if (first) {
@@ -712,7 +716,9 @@ export function acceptRulebook(owner: Owner): RulebookView {
   const status = toRulebook(row).status;
   if (status !== "review") throw new ApiError(409, status === "accepted" ? "Already accepted" : "The import has not finished");
   runtime().storage.prepare("UPDATE rulebook SET status = 'accepted', accepted = 1 WHERE id = ?").run(row.id);
-  return toRulebook(rulebookRow(owner)!);
+  const accepted = toRulebook(rulebookRow(owner)!);
+  warmUp(runtime(), accepted.rules, DEFAULT_SEARCH);
+  return accepted;
 }
 
 /**

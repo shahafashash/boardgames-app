@@ -35,6 +35,24 @@ about 1–2 minutes and about 3–4 GB of memory, and imports run one at a time.
 a text layer are read by OCR automatically. If an import fails, the Game's Rulebook shows the
 reason and the PDFs can be attached again.
 
+### Rule search (and, later, Questions)
+
+Rule search uses two local models, both on the laptop:
+
+- **Embeddings** come from [Ollama](https://ollama.com) with `qwen3-embedding:0.6b`. Install
+  Ollama, keep it running, and pull the model once: `ollama pull qwen3-embedding:0.6b`. The app
+  reaches it at `http://localhost:11434` (set `OLLAMA_URL` to change that). Each Rule is
+  embedded once, when its Rulebook is accepted (or by the first search if Ollama wasn't running
+  then), and kept in the database.
+- **Reranking** uses Qwen3-Reranker-0.6B in the same Python environment as Docling.
+  `./scripts/setup-python.sh` installs it and downloads the model once (about 1.2 GB). The app
+  starts it by itself on the first search (`python/reranker.py`, about 1.2 GB of memory, a few
+  seconds to load) and stops it when the app stops. To run it yourself instead, start
+  `python/.venv/bin/python python/reranker.py --port 8765` and set `RERANKER_URL=http://127.0.0.1:8765`.
+
+If either is missing, searching shows what to start. A Game's Rules can be searched once its
+Rulebook is accepted: open the Game in the Library and choose **Search the Rules**.
+
 ## Development
 
 ```sh

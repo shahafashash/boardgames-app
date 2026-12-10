@@ -138,6 +138,13 @@ export type Rule = {
   errata: (RuleRef & { text: string })[];
 };
 
+/** A Rule found by rule search (`GET /api/games/:id/search`). */
+export type FoundRule = Rule & {
+  /** The reranker's score, 0–1. */
+  score: number;
+  from: { gameId: number | null; expansionId: number | null; name: string };
+};
+
 export type Rulebook = {
   id: number;
   gameId: number | null;

@@ -149,4 +149,13 @@ export const migrations: string[] = [
   );
   CREATE INDEX rule_link_by_target ON rule_link (target_id);
   `,
+  // 9: rule search: each Rule's embedding, computed once and kept until the text searched changes.
+  `
+  CREATE TABLE rule_embedding (
+    rule_id INTEGER PRIMARY KEY REFERENCES rule(id) ON DELETE CASCADE,
+    model   TEXT NOT NULL, -- e.g. 'qwen3-embedding:0.6b'
+    text    TEXT NOT NULL, -- the text it was computed from; a Rule whose searched text changed is embedded again
+    vector  BLOB NOT NULL  -- float32, L2-normalized
+  );
+  `,
 ];

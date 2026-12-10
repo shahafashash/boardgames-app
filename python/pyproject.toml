@@ -3,10 +3,13 @@
 [project]
 name = "boardgames-app-python"
 version = "0.1.0"
-description = "Local Python helpers the app runs (Docling for Rulebook import)."
+description = "Local Python helpers the app runs (Docling for Rulebook import, the Qwen3 reranker for rule search)."
 requires-python = "==3.12.*"
 dependencies = [
   "docling==2.157.0",
+  # The reranker sidecar (reranker.py); Docling needs both too.
+  "torch==2.15.0",
+  "transformers==5.27.0",
 ]
 
 [tool.uv]

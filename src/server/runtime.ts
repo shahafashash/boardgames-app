@@ -6,12 +6,14 @@ import { openStorage, type Storage } from "./storage";
 /**
  * What the server modules run against: storage, the clock, randomness, the
  * live-update channel to phones, a folder for files (Rulebook PDFs and page
- * images) and the Docling command. The real app opens the SQLite file at
- * BOARDGAMES_DB (default data/boardgames.sqlite), keeps files in
- * BOARDGAMES_FILES (default data/files) and runs Docling from the project's
- * Python environment (scripts/setup-python.sh); the test harness swaps in
- * fresh temporary storage, a clock it controls (which also runs what is
- * scheduled with `at`), scripted randomness and a fake Docling.
+ * images), the Docling command and the local models rule search reaches. The
+ * real app opens the SQLite file at BOARDGAMES_DB (default
+ * data/boardgames.sqlite), keeps files in BOARDGAMES_FILES (default
+ * data/files), runs Docling and the reranker from the project's Python
+ * environment (scripts/setup-python.sh) and reaches Ollama at OLLAMA_URL; the
+ * test harness swaps in fresh temporary storage, a clock it controls (which
+ * also runs what is scheduled with `at`), scripted randomness, a fake Docling
+ * and stand-in models.
  */
 export type Runtime = {
   storage: Storage;
@@ -24,6 +26,13 @@ export type Runtime = {
   files: string;
   /** Run as `[...docling, outDir, pdf]`; python/docling_extract.py documents the contract. */
   docling: string[];
+  /** Ollama's base URL, for embeddings (and, later, answers). */
+  ollama: string;
+  /**
+   * The reranker sidecar (python/reranker.py documents the contract): reached at
+   * a URL, or started by the app on first use with `[...command, "--port", "0"]`.
+   */
+  reranker: { url: string } | { command: string[] };
 };
 
 // Kept on globalThis: Next bundles each route separately, and they must all
@@ -39,13 +48,32 @@ export function runtime(): Runtime {
     at: (when, task) => setTimeout(task, Math.max(0, when.getTime() - Date.now())).unref(),
     live: createLive(),
     files: process.env.BOARDGAMES_FILES ?? join(process.cwd(), "data", "files"),
-    docling: [join(process.cwd(), "python", ".venv", "bin", "python"), join(process.cwd(), "python", "docling_extract.py")],
+    docling: [pythonCommand(), join(process.cwd(), "python", "docling_extract.py")],
+    ollama: process.env.OLLAMA_URL ?? "http://localhost:11434",
+    reranker: process.env.RERANKER_URL
+      ? { url: process.env.RERANKER_URL }
+      : { command: [pythonCommand(), join(process.cwd(), "python", "reranker.py")] },
   };
   return slot.__gameNightRuntime;
 }
 
+function pythonCommand() {
+  return join(process.cwd(), "python", ".venv", "bin", "python");
+}
+
+const closing = new WeakMap<Runtime, (() => void)[]>();
+
+/** Run `done` when this runtime is replaced or closed (e.g. stop a process it started). */
+export function whenClosed(rt: Runtime, done: () => void) {
+  closing.set(rt, [...(closing.get(rt) ?? []), done]);
+}
+
 export function setRuntime(next: Runtime | undefined) {
-  slot.__gameNightRuntime?.live.close();
-  slot.__gameNightRuntime?.storage.close();
+  const previous = slot.__gameNightRuntime;
+  if (previous) {
+    for (const done of closing.get(previous) ?? []) done();
+    previous.live.close();
+    previous.storage.close();
+  }
   slot.__gameNightRuntime = next;
 }

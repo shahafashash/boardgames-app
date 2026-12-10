@@ -80,7 +80,7 @@ const EXCEPTION_HEADING = /\b(faction|character)s?\b.*\b(rules?|abilit(y|ies)|po
 /** How alike (TF-IDF cosine) a faction Rule and a general Rule must be to link them. */
 const LIKE_ENOUGH = 0.2;
 
-function isException(rule: Pick<RuleDraft, "clause" | "path">): boolean {
+export function isException(rule: Pick<RuleDraft, "clause" | "path">): boolean {
   return !!rule.clause && rule.path.slice(0, -1).some((heading) => EXCEPTION_HEADING.test(heading));
 }
 
