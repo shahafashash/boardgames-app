@@ -61,6 +61,11 @@ function pythonCommand() {
   return join(process.cwd(), "python", ".venv", "bin", "python");
 }
 
+/** Whether `rt` is still the server's runtime (work outliving a stop or a test should end quietly). */
+export function isRunning(rt: Runtime): boolean {
+  return slot.__gameNightRuntime === rt;
+}
+
 const closing = new WeakMap<Runtime, (() => void)[]>();
 
 /** Run `done` when this runtime is replaced or closed (e.g. stop a process it started). */

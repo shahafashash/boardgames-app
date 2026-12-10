@@ -48,29 +48,50 @@ const PING_MS = 20_000;
  * every push until the phone hangs up.
  */
 export function liveStream(request: Request, current: () => Record<string, unknown>): Response {
+  return eventStream(request, (send, end) => {
+    const unsubscribe = runtime().live.subscribe({ send, end });
+    for (const [event, data] of Object.entries(current())) send(event, data);
+    return unsubscribe;
+  });
+}
+
+/**
+ * A server-sent-events response. `open` starts sending (and may end the
+ * stream); it returns what to undo when the phone hangs up or the stream ends.
+ * Idle streams get a ping comment line every 20 s.
+ */
+export function eventStream(
+  request: Request,
+  open: (send: (event: string, data: unknown) => void, end: () => void) => () => void,
+): Response {
   const encoder = new TextEncoder();
   let stop = () => {};
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const write = (text: string) => controller.enqueue(encoder.encode(text));
+      const write = (text: string) => {
+        if (!closed) controller.enqueue(encoder.encode(text));
+      };
       const send = (event: string, data: unknown) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       const ping = setInterval(() => write(": ping\n\n"), PING_MS);
-      const unsubscribe = runtime().live.subscribe({
-        send,
-        end: () => {
-          stop();
-          controller.close();
-        },
-      });
+      let undo = () => {};
       stop = () => {
         clearInterval(ping);
-        unsubscribe();
+        undo();
+      };
+      const end = () => {
+        if (closed) return;
+        stop();
+        closed = true;
+        controller.close();
       };
       request.signal.addEventListener("abort", () => stop());
       write(": open\n\n");
-      for (const [event, data] of Object.entries(current())) send(event, data);
+      undo = open(send, end);
+      if (closed) undo();
     },
     cancel() {
+      closed = true;
       stop();
     },
   });

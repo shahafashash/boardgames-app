@@ -86,11 +86,12 @@ export class Phone {
 
   /**
    * Open the live-update stream (server-sent events), as a phone's
-   * EventSource does. Read pushes in order with `next()`; `close()` hangs up.
+   * EventSource does, or another request answered with events (e.g. asking a
+   * Question). Read pushes in order with `next()`; `close()` hangs up.
    */
-  async listen(path = "/api/live"): Promise<Feed> {
-    const response = await this.send("GET", path);
-    if (!response.ok || !response.body) throw new Error(`Could not listen to ${path} (${response.status})`);
+  async listen(path = "/api/live", method = "GET", body?: unknown): Promise<Feed> {
+    const response = await this.send(method, path, body);
+    if (!response.ok || !response.body) throw new Error(`Could not listen to ${path} (${response.status}): ${await response.text()}`);
     return new Feed(response.body);
   }
 
@@ -149,9 +150,14 @@ export class Feed {
    * any type; fails if the stream ends first.
    */
   async next(event?: string): Promise<any> {
+    return (await this.nextEvent(event)).data;
+  }
+
+  /** The next push with its event name. */
+  async nextEvent(event?: string): Promise<LiveEvent> {
     for (;;) {
       const i = this.queued.findIndex((e) => event === undefined || e.event === event);
-      if (i >= 0) return this.queued.splice(0, i + 1)[i].data;
+      if (i >= 0) return this.queued.splice(0, i + 1)[i];
       const { value, done } = await this.reader.read();
       if (done) throw new Error(`The live stream ended before ${event ?? "a push"} arrived`);
       this.buffer += this.decoder.decode(value, { stream: true });
@@ -162,6 +168,18 @@ export class Feed {
         const data = /^data: (.*)$/m.exec(block)?.[1];
         if (data === undefined) continue; // comment line, e.g. a keep-alive ping
         this.queued.push({ event: /^event: (.*)$/m.exec(block)?.[1] ?? "message", data: JSON.parse(data) });
+      }
+    }
+  }
+
+  /** Every push until the stream ends (e.g. a Question's answer, finished). */
+  async rest(): Promise<LiveEvent[]> {
+    const events: LiveEvent[] = [];
+    for (;;) {
+      try {
+        events.push(await this.nextEvent());
+      } catch {
+        return events;
       }
     }
   }
