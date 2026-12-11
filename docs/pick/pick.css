@@ -200,12 +200,13 @@ button.vrow:focus-visible{outline-offset:-3px}
 @keyframes placein{from{transform:scale(.6);opacity:0}}
 button.vrow:disabled .place{background:var(--on-stock-muted)}
 .vrow.scored{position:relative;isolation:isolate}
-.vrow.scored .fill{position:absolute;top:6px;bottom:6px;left:62px;width:max(44px,calc((100% - 62px - 70px) * var(--p)));border-radius:var(--r-tile);z-index:-1;background:color-mix(in oklab,var(--on-stock) 9%,transparent);transform-origin:left;animation:grow 700ms var(--ease-out) both}
-.vrow.scored.win .fill{background:color-mix(in oklab,var(--on-stock) 20%,transparent)}
 .vrow.scored .pts{font:800 24px/1 var(--font-display);letter-spacing:-.02em}
 .vrow.scored.win b{font-weight:800}
 .pickedcard .vlist{border-top:1px solid var(--stock-rule)}
 .pickedcard .body.after{padding-top:var(--s-3)}
 .pickedcard .body.after:empty{display:none}
 @media (prefers-reduced-motion:reduce){.vrow.scored .fill,.place{animation:none}}
-.vrow.scored .fill.none{display:none}
+.vrow.scored .meta2{display:flex;align-items:center;gap:10px;margin-top:2px}
+.vrow.scored .meta2 small{margin:0;flex:none;min-width:58px}
+.vrow.scored .fill{display:block;height:8px;flex:0 1 auto;width:calc((100% - 68px) * var(--p));min-width:12px;border-radius:var(--r-pill);background:var(--on-stock-muted);transform-origin:left;animation:grow 700ms var(--ease-out) both}
+.vrow.scored.win .fill{background:var(--on-stock)}

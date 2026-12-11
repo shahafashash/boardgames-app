@@ -188,7 +188,7 @@ window.makePick = (U) => {
   // The Vote's own rows, with the points grown behind them
   function pointRows(r) {
     const top = r.table[0].points;
-    return r.table.map((t) => { const c = cand(t.name, P().f); const win = t.name === r.winner; return `<li><div class="vrow scored${win ? " win" : ""}" style="--p:${top ? (t.points / top).toFixed(3) : 0}"><span class="fill${t.points ? "" : " none"}" aria-hidden="true"></span>${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${t.points === 1 ? "1 point" : `${t.points} points`}</small></span><span class="slot1"><b class="pts num">${t.points}</b></span></div></li>`; }).join("");
+    return r.table.map((t) => { const c = cand(t.name, P().f); const win = t.name === r.winner; return `<li><div class="vrow scored${win ? " win" : ""}" style="--p:${top ? (t.points / top).toFixed(3) : 0}">${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><span class="meta2"><small>${t.points === 1 ? "1 point" : `${t.points} points`}</small>${t.points ? `<span class="fill" aria-hidden="true"></span>` : ""}</span></span><span class="slot1"><b class="pts num">${t.points}</b></span></div></li>`; }).join("");
   }
   function vote() {
     const p = P(), list = running(), need = Math.min(3, list.length);
