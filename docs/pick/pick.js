@@ -188,7 +188,7 @@ window.makePick = (U) => {
   // The Vote's own rows, with the points grown behind them
   function pointRows(r) {
     const top = r.table[0].points;
-    return r.table.map((t) => { const c = cand(t.name, P().f); const win = t.name === r.winner; return `<li><div class="vrow scored${win ? " win" : ""}" style="--w:${top ? (t.points / top) * 100 : 0}%"><span class="fill" aria-hidden="true"></span>${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${t.points === 1 ? "1 point" : `${t.points} points`}</small></span><span class="slot1"><b class="pts num">${t.points}</b></span></div></li>`; }).join("");
+    return r.table.map((t) => { const c = cand(t.name, P().f); const win = t.name === r.winner; return `<li><div class="vrow scored${win ? " win" : ""}" style="--p:${top ? (t.points / top).toFixed(3) : 0}"><span class="fill${t.points ? "" : " none"}" aria-hidden="true"></span>${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${t.points === 1 ? "1 point" : `${t.points} points`}</small></span><span class="slot1"><b class="pts num">${t.points}</b></span></div></li>`; }).join("");
   }
   function vote() {
     const p = P(), list = running(), need = Math.min(3, list.length);
@@ -208,8 +208,8 @@ window.makePick = (U) => {
       <p class="cardnote top">${p.counting ? "3 points for a 1st, 2 for a 2nd, 1 for a 3rd." : lock ? "You can change it until the Vote closes." : `Tap your favourite first, then your next${need > 2 ? " two" : ""}. 1st gets 3 points, 2nd 2, 3rd 1.`}</p>
       <ul class="vlist">${rows}</ul>
       <div class="vstat"><div class="progress" aria-hidden="true">${bars}</div>
-        <button class="whobtn" data-act="pk-who" aria-expanded="${!!p.who && !U.isWide()}"${U.isWide() ? " disabled" : ""}><span><b class="num">${p.voted.length} of ${total}</b> voted${p.waiting.length ? ` · waiting for ${names(p.waiting)}` : ""}</span>${Ism("chev")}</button>
-        ${p.who && !U.isWide() ? `<ul class="wholist">${[...p.voted.map((n) => [n, true]), ...p.waiting.map((n) => [n, false])].map(([n, v]) => `<li><span class="av sm">${esc(n.slice(0, 2).toUpperCase())}</span>${esc(n)}${n === U.S.me ? " (you)" : ""}<span class="st ${v ? "ok" : ""}">${v ? `${Ism("check")}Voted` : "Not yet"}</span></li>`).join("")}</ul>` : ""}
+        <button class="whobtn" data-act="pk-who" aria-expanded="${!!p.who && !U.isWide() && !p.counting}"${U.isWide() || p.counting ? " disabled" : ""}><span>${p.counting ? `Closed · <b class="num">${p.voted.length} of ${total}</b> voted` : `<b class="num">${p.voted.length} of ${total}</b> voted${p.waiting.length ? ` · waiting for ${names(p.waiting)}` : ""}`}</span>${Ism("chev")}</button>
+        ${p.who && !U.isWide() && !p.counting ? `<ul class="wholist">${[...p.voted.map((n) => [n, true]), ...p.waiting.map((n) => [n, false])].map(([n, v]) => `<li><span class="av sm">${esc(n.slice(0, 2).toUpperCase())}</span>${esc(n)}${n === U.S.me ? " (you)" : ""}<span class="st ${v ? "ok" : ""}">${v ? `${Ism("check")}Voted` : "Not yet"}</span></li>`).join("")}</ul>` : ""}
       </div>
       ${p.counting ? "" : `<div class="cardacts">
         ${lock ? `<button class="btn btn-secondary" data-act="pk-edit">Change my vote</button>` : `<button class="btn btn-primary" data-act="pk-send"${placed === need ? "" : " disabled"}>${p.sent ? "Send my new ranking" : placed === need ? "Send my ranking" : `Rank ${need - placed} more`}</button>`}
