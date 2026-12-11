@@ -24,7 +24,7 @@ Everything is clickable, from "Start a Pick" to "Done with this Pick":
 - Set the table: the stepper and chips change the live "N Games fit" count.
 - Nominate from the Games that fit, withdraw with ×, then Spin the Wheel or Start a Vote (pick a timer).
 - The Wheel plays its spin, lands, and deals the Picked card. The winner becomes Now Playing: watch the bottom bar.
-- In the Vote, tap 1st / 2nd / 3rd on the rows, send, then "Close the Vote now". The timer counts down and closes the Vote at 0:00.
+- In the Vote, tap your favourite Game first, then your next two (tap again to lift a place off), send, then "Close the Vote now". The timer counts down and closes the Vote at 0:00.
 - Tap the tucked card to look back at the table and the nominations.
 - Screens marked "(everyone else)" are Avi's phone: only Dana, who started the Pick, sets the table, starts and closes.
 
@@ -35,6 +35,7 @@ Everything is clickable, from "Start a Pick" to "Done with this Pick":
 - *Pick lives on Tonight*: no Pick page, with sheets over Tonight. Dropped: Tonight gets crowded, and sheets stacked over sheets are hard to follow during a Vote.
 
 **The stack**
+- A new card is dealt only when the stage changes. Taps inside a card (chips, nominations, ranking) keep your scroll position and focus.
 - Each stage is a card dealt onto the table with the design system's deal motion: Set the table → Nominate → the Wheel or the Vote → Picked.
 - The earlier stage tucks behind the current card with a one-line summary ("Table set · 5 players · up to 90 min", "Nominated · 4 Games · …", "Vote · 4 of 5 voted · closed by Dana").
 - Tapping the tucked card looks back: who set the table and how, and who nominated what. Then "Back to the Vote".
@@ -61,20 +62,21 @@ Everything is clickable, from "Start a Pick" to "Done with this Pick":
 **3a · The Wheel**
 - A cardboard board-game spinner, not a casino wheel: equal segments in each Game's monogram colour, with the initials, an ink arrow and a coral hub. A legend under it names the Games.
 - The server decides the landing. Every phone plays the same spin: about four turns that start fast and settle slowly over 2.8 s.
-- It lands; the other segments fade, the winner's segment lifts, and the band reads "Landed on Heat: Pedal to the Metal". About a second later the Picked card is dealt.
+- It lands in place: the other segments fade toward the card stock, and the winner's segment lifts off the board (a small shift outward with a shadow). The band reads "Landed on Heat: Pedal to the Metal". About a second later the Picked card is dealt.
 - Reduced motion: no spin. The arrow appears on the landing and the result follows.
 - On wide screens the spinner grows to 400 px, and the right pane lists who's here.
 
 **3b · The Vote**
-- "VOTE · Rank your top 3", with the timer in the band. "1st gets 3 points, 2nd 2, 3rd 1."
-- Each Game row has 1st / 2nd / 3rd tokens. Tapping a place moves it to that row; tapping it again clears it.
+- "VOTE · Rank your top 3", with the timer in the band. "Tap your favourite first, then your next two. 1st gets 3 points, 2nd 2, 3rd 1."
+- Tap to rank: each Game row is one button. Tapping it deals the next free place (1st, then 2nd, then 3rd) as a single ink token in the row's trailing slot, and tapping again lifts it off. Unranked rows show an empty dashed slot. It is not a grid of radio buttons.
 - The button counts down ("Rank 1 more") until it reads "Send my ranking". After sending: "Your ranking is in", the tokens lock, and "Change my vote" unlocks them until the Vote closes.
-- Progress: a strip with one segment per present Member and "3 of 5 voted · waiting for Dana, Tamar". Tap it for who has voted (on wide screens this is the right pane).
+- Progress: a strip with one segment per present Member and "3 of 5 voted · waiting for you and Tamar". On your own phone your name is always "you". Tap it for who has voted (on wide screens this is the right pane).
+- When the Vote closes, the same card reads "Counting the points": for about 1.5 s the points grow on the same Game rows (a bar on each row's "N points" line, the winner's in ink). Then the Picked card is dealt.
 - The starter gets "Close the Vote now".
 
 **4 · Picked**
 - The coral card: "PICKED · Heat: Pedal to the Metal", the large monogram, "● Now Playing for everyone" (with the Expansion if one is needed), and "replaces Root" when another Game was playing.
-- After a Vote, the points fill in on the same Game rows, as bars with the winner's bar in coral, plus "How everyone ranked". If someone didn't vote, it says their points weren't counted. A tie shows a banner: "Heat and Wingspan tied on 9 points; the draw chose Heat".
+- After a Vote: the same Game rows with their points, a bar on each row's meta line (the winner's in ink, the rest muted, no bar at 0), then "How everyone ranked". If someone didn't vote, it says no points came from them. A tie shows a banner: "Wingspan and Heat tied on 9 points; the draw chose Heat". Coral stays on the band only.
 - After the Wheel: "The Wheel landed on Heat, 1 of 4 Games, each equally likely."
 - Actions: Open the Game, "Done with this Pick" (closes the Pick; the Game stays Now Playing), and "Run another".
 - **Hand-off to Now Playing:** the winner becomes Now Playing as soon as the card is dealt. The bottom bar's Now Playing tab (or the rail item) switches to it.
