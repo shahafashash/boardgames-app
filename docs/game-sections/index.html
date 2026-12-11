@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Root · Game Night (layout prototype)</title>
+<link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="layout.css">
+</head>
+<body>
+<div id="app" class="app"></div>
+
+<dialog class="dlg" id="dlg-remove" aria-labelledby="dlg-remove-t">
+  <form method="dialog" class="card s-neutral">
+    <div class="band"><span><span class="kind">Remove ·</span><span class="title" id="dlg-remove-t">Remove Root?</span></span></div>
+    <div class="body">
+      <p>It leaves the Library for everyone. These go with it:</p>
+      <ul class="goes">
+        <li>Its 3 Expansions: Riverfolk, Underworld, Marauder</li>
+        <li>Its Rulebooks: Law of Root, Root FAQ, Underworld (in review)</li>
+        <li>Its 14 Threads and their answers</li>
+      </ul>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" value="cancel" style="--fg:var(--on-stock);--bd:var(--stock-field-line)" autofocus>Cancel</button>
+      <span class="s-danger"><button class="btn btn-primary" value="remove">Remove Root</button></span>
+    </div>
+  </form>
+</dialog>
+
+<!-- Prototype bar: not part of the design -->
+<div class="proto" role="toolbar" aria-label="Prototype controls">
+  <button id="proto-prev" aria-label="Previous screen">‹</button>
+  <label class="vh" for="proto-select">Screen</label>
+  <select id="proto-select"></select>
+  <button id="proto-next" aria-label="Next screen">›</button>
+  <div class="seg opt" aria-label="Theme"><button data-theme-set="system">Auto</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div>
+  <div class="seg opt" aria-label="Thread"><button data-deck="0">Scroll</button><button data-deck="1">Deck</button></div>
+  <button id="proto-min" aria-label="Hide or show prototype options">⋯</button>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
