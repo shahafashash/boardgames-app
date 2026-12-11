@@ -40,6 +40,11 @@ window.makePick = (U) => {
   // ── Stages ───────────────────────────────────────────────────
   // P = S.pk: { phase, starter, f, draft, noms:[{name,by}], way, landing, ranks:{name:place}, sent, voted, waiting, left, result, peek, timerPick, error, spun }
   const P = () => U.S.pk;
+  // The deal plays only when a new stage arrives, never on a tap inside the same card
+  let lastPhase = null;
+  const stageKey = () => (P().loading ? "loading" : P().phase + (P().counting ? "+count" : ""));
+  const dealt = () => (stageKey() !== lastPhase && !(P().counting) ? " is-dealt" : "");
+  const phaseChanged = () => stageKey() !== lastPhase;
   const isStarter = () => P().starter === U.S.me;
   const pset = (patch) => U.set({ pk: { ...P(), ...patch } });
   const running = () => (P().noms.length ? P().noms.map((n) => cand(n.name, P().f)) : P().suggested.map((n) => cand(n, P().f)));
@@ -85,14 +90,14 @@ window.makePick = (U) => {
   function setTable() {
     const p = P(), d = p.draft;
     if (!isStarter()) {
-      return `<article class="card s-neutral stagecard is-dealt" aria-labelledby="st-t">${band("Pick", `<span id="st-t">${esc(p.starter)} is setting the table</span>`)}
+      return `<article class="card s-neutral stagecard${dealt()}" aria-labelledby="st-t">${band("Pick", `<span id="st-t">${esc(p.starter)} is setting the table</span>`)}
         <div class="body"><p class="lead-p">Players and time come first. You can nominate as soon as they’re set.</p>
         <div class="ghostrows" aria-hidden="true"><i></i><i></i><i></i></div></div>
         <div class="foot"><span class="src">${I("users")}${U.present().length} here tonight</span></div></article>`;
     }
     const n = fits(d).length;
     const chips = (list, key) => list.map(([v, l]) => `<button class="pchip" aria-pressed="${d[key] === v}" data-act="pk-f" data-k="${key}" data-v="${v}">${l}</button>`).join("");
-    return `<section class="card s-neutral stagecard is-dealt setcard" aria-labelledby="st-t">
+    return `<section class="card s-neutral stagecard${dealt()} setcard" aria-labelledby="st-t">
       ${band("Set the table", `<span id="st-t">What are we up for?</span>`)}
       <div class="body">
         <div class="frow"><span class="flab" id="pl-l">Players</span>
@@ -112,9 +117,9 @@ window.makePick = (U) => {
     const full = p.noms.length >= MAX;
     const rows = p.noms.map((nm) => {
       const c = cand(nm.name, p.f);
-      return `<li class="nrow">${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${meta(c)} · ${nm.by === U.S.me ? "you" : esc(nm.by)}</small></span><button class="btn btn-icon btn-quiet" data-act="pk-wd" data-g="${esc(c.g.name)}" aria-label="Withdraw ${esc(c.g.name)}">${Ism("close")}</button></li>`;
+      return `<li class="nrow">${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${meta(c)} · by ${nm.by === U.S.me ? "you" : esc(nm.by)}</small></span><button class="btn btn-icon btn-quiet" data-act="pk-wd" data-g="${esc(c.g.name)}" aria-label="Withdraw ${esc(c.g.name)}">${Ism("close")}</button></li>`;
     }).join("");
-    const empties = Array.from({ length: Math.max(0, Math.min(MAX - p.noms.length, p.noms.length ? 1 : 2)) }, (_, i) => `<li class="nrow slotrow"><span class="slotmono" aria-hidden="true">${Ism("plus")}</span><span class="n">${i === 0 ? (p.noms.length ? `${MAX - p.noms.length} more can go on` : "Nothing nominated yet") : "If nobody nominates, the app suggests up to 6"}</span></li>`).join("");
+    const empties = Array.from({ length: Math.min(1, MAX - p.noms.length) }, (_, i) => `<li class="nrow slotrow"><span class="slotmono" aria-hidden="true">${Ism("plus")}</span><span class="n">${i === 0 ? (p.noms.length ? `${MAX - p.noms.length} more can go on` : "Nothing nominated yet") : "If nobody nominates, the app suggests up to 6"}</span></li>`).join("");
     let foot;
     if (!list.length) foot = "";
     else if (isStarter()) {
@@ -130,7 +135,7 @@ window.makePick = (U) => {
         ${l ? (isStarter() ? `<button class="btn btn-secondary" data-act="pk-loosen">${l.label} · ${l.n} fit</button>` : `<p class="small">${esc(p.starter)} can loosen it.</p>`) : ""}
         ${isStarter() ? `<button class="btn btn-quiet" data-act="pk-refilter">Change the table</button>` : ""}</div>`;
     })() : "";
-    return `<article class="card s-neutral stagecard is-dealt" aria-labelledby="nm-t">
+    return `<article class="card s-neutral stagecard${dealt()}" aria-labelledby="nm-t">
       ${band("Nominate", `<span id="nm-t">${list.length ? `${p.noms.length} of ${MAX} on the table` : "Nothing fits"}</span>`)}
       ${nofit || `<ul class="nlist">${rows}${empties}</ul>${foot}`}
     </article>`;
@@ -158,7 +163,7 @@ window.makePick = (U) => {
       const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
       const p0 = [C + R * Math.cos(a0), C + R * Math.sin(a0)], p1 = [C + R * Math.cos(a1), C + R * Math.sin(a1)];
       const t = [C + R * 0.66 * Math.cos(am), C + R * 0.66 * Math.sin(am)];
-      return `<g class="seg${i === win ? " win" : ""}" style="--h:var(--g-${c.g.hue})"><path d="M${C} ${C}L${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${R} ${R} 0 ${n === 1 ? 1 : 0} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Z"/><text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}">${esc(c.g.mono)}</text></g>`;
+      return `<g class="seg${i === win ? " win" : ""}" style="--h:var(--g-${c.g.hue});--dx:${(7 * Math.cos(am)).toFixed(1)}px;--dy:${(7 * Math.sin(am)).toFixed(1)}px"><path d="M${C} ${C}L${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${R} ${R} 0 ${n === 1 ? 1 : 0} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Z"/><text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}">${esc(c.g.mono)}</text></g>`;
     }).join("");
     return `<svg class="spinner" viewBox="0 0 300 300" role="img" aria-label="The Wheel, ${n} Games in equal parts">
       <circle class="rim" cx="${C}" cy="${C}" r="${R + 6}"/><circle class="under" cx="${C}" cy="${C}" r="${R}"/>${seg}<circle class="hubring" cx="${C}" cy="${C}" r="${R}"/>
@@ -167,7 +172,7 @@ window.makePick = (U) => {
   }
   function wheel() {
     const p = P(), list = running(), win = list[Math.floor(p.landing * list.length)];
-    return `<article class="card s-neutral stagecard is-dealt wheelcard${p.spun ? " landed" : ""}" aria-labelledby="wh-t">
+    return `<article class="card s-neutral stagecard${dealt()} wheelcard${p.spun ? " landed" : ""}" aria-labelledby="wh-t">
       ${band("Wheel", `<span id="wh-t">${p.spun ? `Landed on ${esc(win.g.name)}` : "Spinning…"}</span>`)}
       <div class="spinwrap">${spinnerSVG(list, p.landing)}</div>
       <ul class="legend">${list.map((c, i) => `<li class="${p.spun && c === win ? "win" : ""}">${mono(c.g, "xs")}<span>${esc(c.g.name)}</span></li>`).join("")}</ul>
@@ -177,31 +182,39 @@ window.makePick = (U) => {
   }
 
   // 3b · The Vote: rank your top three (3, 2 and 1 points)
+  const PLACES = ["1st", "2nd", "3rd"];
+  // "you and Tamar" on your own phone; never your name in the third person
+  const names = (list) => { const n = list.map((x) => (x === U.S.me ? "you" : esc(x))).sort((a, b) => (a === "you" ? -1 : b === "you" ? 1 : 0)); return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n.at(-1) : n[0]; };
+  // The Vote's own rows, with the points grown behind them
+  function pointRows(r) {
+    const top = r.table[0].points;
+    return r.table.map((t) => { const c = cand(t.name, P().f); const win = t.name === r.winner; return `<li><div class="vrow scored${win ? " win" : ""}" style="--w:${top ? (t.points / top) * 100 : 0}%"><span class="fill" aria-hidden="true"></span>${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${t.points === 1 ? "1 point" : `${t.points} points`}</small></span><span class="slot1"><b class="pts num">${t.points}</b></span></div></li>`; }).join("");
+  }
   function vote() {
     const p = P(), list = running(), need = Math.min(3, list.length);
-    const places = ["1st", "2nd", "3rd"].slice(0, need);
     const placed = Object.keys(p.ranks).length;
-    const rows = list.map((c) => {
+    const lockR = (p.sent && !p.editing) || p.counting;
+    const rows = p.counting ? pointRows(p.result) : list.map((c) => {
       const mine = p.ranks[c.g.name];
-      const toks = places.map((l, i) => `<button class="tok" aria-pressed="${mine === i}" data-act="pk-rank" data-g="${esc(c.g.name)}" data-i="${i}"${p.sent && !p.editing ? " disabled" : ""} aria-label="${esc(c.g.name)} ${l}">${l}</button>`).join("");
-      return `<li class="vrow${mine !== undefined ? " ranked" : ""}">${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${c.g.time} min</small></span><span class="toks" role="group" aria-label="Rank ${esc(c.g.name)}">${toks}</span></li>`;
+      const label = mine !== undefined ? `, your ${PLACES[mine]}` : "";
+      return `<li><button class="vrow${mine !== undefined ? " ranked" : ""}" data-act="pk-rank" data-g="${esc(c.g.name)}" aria-pressed="${mine !== undefined}"${lockR ? " disabled" : ""} aria-label="${esc(c.g.name)}${label}">${mono(c.g)}<span class="n"><b>${esc(c.g.name)}${withX(c)}</b><small>${c.g.time} min</small></span><span class="slot1">${mine !== undefined ? `<span class="place">${PLACES[mine]}</span>` : ""}</span></button></li>`;
     }).join("");
     const total = p.voted.length + p.waiting.length;
     const bars = Array.from({ length: total }, (_, i) => `<i class="${i < p.voted.length ? "on" : ""}"></i>`).join("");
     const lock = p.sent && !p.editing;
     const time = p.timer ? `<span class="timer num" data-timer>${Math.floor(p.left / 60)}:${String(p.left % 60).padStart(2, "0")}</span>` : "";
-    return `<article class="card s-neutral stagecard is-dealt" aria-labelledby="vt-t">
-      ${band("Vote", `<span id="vt-t">${lock ? "Your ranking is in" : `Rank your top ${need}`}</span>`, time)}
-      <p class="cardnote top">${lock ? "You can change it until the Vote closes." : "Tap a place for each: 1st gets 3 points, 2nd 2, 3rd 1."}</p>
+    return `<article class="card s-neutral stagecard${dealt()}" aria-labelledby="vt-t">
+      ${band("Vote", `<span id="vt-t">${p.counting ? "Counting the points" : lock ? "Your ranking is in" : `Rank your top ${need}`}</span>`, p.counting ? "" : time)}
+      <p class="cardnote top">${p.counting ? "3 points for a 1st, 2 for a 2nd, 1 for a 3rd." : lock ? "You can change it until the Vote closes." : `Tap your favourite first, then your next${need > 2 ? " two" : ""}. 1st gets 3 points, 2nd 2, 3rd 1.`}</p>
       <ul class="vlist">${rows}</ul>
       <div class="vstat"><div class="progress" aria-hidden="true">${bars}</div>
-        <button class="whobtn" data-act="pk-who" aria-expanded="${!!p.who && !U.isWide()}"${U.isWide() ? " disabled" : ""}><span><b class="num">${p.voted.length} of ${total}</b> voted${p.waiting.length ? ` · waiting for ${p.waiting.map(esc).join(", ")}` : ""}</span>${Ism("chev")}</button>
+        <button class="whobtn" data-act="pk-who" aria-expanded="${!!p.who && !U.isWide()}"${U.isWide() ? " disabled" : ""}><span><b class="num">${p.voted.length} of ${total}</b> voted${p.waiting.length ? ` · waiting for ${names(p.waiting)}` : ""}</span>${Ism("chev")}</button>
         ${p.who && !U.isWide() ? `<ul class="wholist">${[...p.voted.map((n) => [n, true]), ...p.waiting.map((n) => [n, false])].map(([n, v]) => `<li><span class="av sm">${esc(n.slice(0, 2).toUpperCase())}</span>${esc(n)}${n === U.S.me ? " (you)" : ""}<span class="st ${v ? "ok" : ""}">${v ? `${Ism("check")}Voted` : "Not yet"}</span></li>`).join("")}</ul>` : ""}
       </div>
-      <div class="cardacts">
+      ${p.counting ? "" : `<div class="cardacts">
         ${lock ? `<button class="btn btn-secondary" data-act="pk-edit">Change my vote</button>` : `<button class="btn btn-primary" data-act="pk-send"${placed === need ? "" : " disabled"}>${p.sent ? "Send my new ranking" : placed === need ? "Send my ranking" : `Rank ${need - placed} more`}</button>`}
         ${isStarter() ? `<button class="btn btn-quiet" data-act="pk-close">Close the Vote now</button>` : ""}
-      </div>
+      </div>`}
     </article>`;
   }
 
@@ -213,18 +226,18 @@ window.makePick = (U) => {
     let detail = "";
     if (p.way === "vote") {
       const top = r.table[0].points;
-      detail = `<ol class="points">${r.table.map((t) => { const c = cand(t.name, p.f); return `<li class="${t.name === win.g.name ? "win" : ""}">${mono(c.g, "xs")}<span class="n">${esc(c.g.name)}</span><span class="bar" style="--w:${top ? (t.points / top) * 100 : 0}%"><i></i></span><b class="num">${t.points}</b></li>`; }).join("")}</ol>
-        ${r.draw ? `<div class="banner s-neutral">${I("dice")}<span>${r.draw.join(" and ")} tied on ${top} points; <b>the draw chose ${esc(win.g.name)}</b>.</span></div>` : ""}
-        <details class="ranks"><summary>How everyone ranked${Ism("chev")}</summary><ul>${r.rankings.map(([who, games]) => `<li><b>${esc(who)}</b><span>${games.map((g, i) => `<span class="rk"><i class="num">${i + 1}</i>${esc(g)}</span>`).join("")}</span></li>`).join("")}</ul>${p.waiting.length ? `<p class="small">${p.waiting.map(esc).join(" and ")} didn’t vote, so ${p.waiting.length > 1 ? "their" : "their"} points weren’t counted.</p>` : ""}</details>`;
+      detail = `${r.draw ? `<div class="banner s-neutral">${I("dice")}<span>${r.draw.join(" and ")} tied on ${top} points; <b>the draw chose ${esc(win.g.name)}</b>.</span></div>` : ""}
+        <details class="ranks"><summary>How everyone ranked${Ism("chev")}</summary><ul>${r.rankings.map(([who, games]) => `<li><b>${esc(who)}</b><span>${games.map((g, i) => `<span class="rk"><i class="num">${i + 1}</i>${esc(g)}</span>`).join("")}</span></li>`).join("")}</ul>${p.waiting.length ? `<p class="small">${names(p.waiting)} didn’t vote, so no points came from ${p.waiting.length > 1 ? "them" : p.waiting[0] === U.S.me ? "you" : "them"}.</p>` : ""}</details>`;
     } else {
       detail = `<p class="pnote">The Wheel landed on ${esc(win.g.name)}, 1 of ${list.length} Games, each equally likely.</p>`;
     }
-    return `<article class="card s-pick stagecard is-dealt pickedcard" aria-labelledby="pd-t">
+    return `<article class="card s-pick stagecard${dealt()} pickedcard" aria-labelledby="pd-t">
       <div class="band"><span><span class="kind">Picked ·</span><span class="verdict" id="pd-t">${esc(win.g.name)}</span></span></div>
       <div class="body">
         <div class="winrow">${mono(win.g, "lg")}<div><p class="np-line"><span class="live" aria-hidden="true"></span><span><b>Now Playing</b> for everyone${win.x ? ` with ${esc(win.x)}` : ""}</span></p><p class="small">${meta(win)}${replaced ? ` · replaces ${esc(replaced)}` : ""}</p></div></div>
-        ${detail}
       </div>
+      ${p.way === "vote" ? `<ol class="vlist">${pointRows(r)}</ol>` : ""}
+      <div class="body after">${detail}</div>
       <div class="cardacts"><span class="s-neutral grow"><button class="btn btn-primary" data-act="opengame" data-game="${esc(win.g.name)}">${Ism("ask")}<span class="ell">Open ${esc(win.g.name)}</span></button></span></div>
       <div class="subacts"><button class="btn btn-quiet" data-act="pk-done">${Ism("check")}Done with this Pick</button><button class="btn btn-quiet" data-act="pk-again">${Ism("wheel")}Run another</button></div>
     </article>`;
@@ -301,7 +314,16 @@ window.makePick = (U) => {
     anim.onfinish = () => { spinTimer = setTimeout(land, 450); };
   }
   function land() {
-    pset({ spun: true });
+    // Land in place: no re-render, so the dimming and the lift play as transitions
+    const p = P(), list = running(), win = list[Math.floor(p.landing * list.length)];
+    p.spun = true;
+    const card = document.querySelector(".wheelcard");
+    if (card) {
+      card.classList.add("landed");
+      card.querySelector("#wh-t").textContent = `Landed on ${win.g.name}`;
+      card.querySelectorAll(".legend li")[list.indexOf(win)]?.classList.add("win");
+      card.querySelector("[aria-live]").textContent = `The Wheel landed on ${win.g.name}.`;
+    }
     spinTimer = setTimeout(() => { if (P().phase === "wheel") finish("wheel"); }, 1100);
   }
   function finish(way) {
@@ -335,8 +357,9 @@ window.makePick = (U) => {
     const tied = table.filter((t) => t.points === table[0].points);
     const voted = rankings.map(([n]) => n);
     const result = { table, rankings, winner: (tied.find((t) => t.name === p.drawPick) || tied[0]).name, draw: tied.length > 1 ? tied.map((t) => t.name) : null };
-    U.S.pk = { ...p, result, closedBy: by, voted, waiting: U.present().map((m) => m.name).filter((n) => !voted.includes(n)) };
-    finish("vote");
+    U.set({ pk: { ...p, result, closedBy: by, counting: true, voted, waiting: U.present().map((m) => m.name).filter((n) => !voted.includes(n)) } });
+    const rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => { if (P().phase === "vote") { P().counting = false; finish("vote"); } }, rm ? 600 : 1600);
   }
 
   // ── Events ──────────────────────────────────────────────────
@@ -358,8 +381,9 @@ window.makePick = (U) => {
       case "pk-timer": pset({ timer: +b.dataset.v }); return true;
       case "pk-vote": pset({ phase: "vote", way: "vote", timerPick: false, left: p.timer, ranks: {}, sent: false, voted: [], waiting: U.present().map((m) => m.name), suggested: p.noms.length ? [] : fits(p.f).slice(0, 6).map((c) => c.g.name) }); return true;
       case "pk-rank": {
-        const g = b.dataset.g, i = +b.dataset.i, r = { ...p.ranks };
-        if (r[g] === i) delete r[g]; else { for (const k in r) if (r[k] === i) delete r[k]; r[g] = i; }
+        const g = b.dataset.g, r = { ...p.ranks }, need = Math.min(3, running().length);
+        if (r[g] !== undefined) delete r[g];
+        else { const free = [0, 1, 2].slice(0, need).find((i) => !Object.values(r).includes(i)); if (free === undefined) return true; r[g] = free; }
         pset({ ranks: r }); return true;
       }
       case "pk-send": pset({ sent: true, editing: false, voted: p.voted.includes(U.S.me) ? p.voted : [...p.voted, U.S.me], waiting: p.waiting.filter((n) => n !== U.S.me) }); return true;
@@ -377,7 +401,7 @@ window.makePick = (U) => {
   // ── Fixtures: every state reachable from the prototype bar ───
   const NOMS = [{ name: "Wingspan", by: "Avi" }, { name: "Heat: Pedal to the Metal", by: "Dana" }, { name: "Just One", by: "Noa" }, { name: "Ticket to Ride", by: "Lior" }];
   const OTHERS = [["Avi", ["Wingspan", "Heat: Pedal to the Metal", "Just One"]], ["Lior", ["Wingspan", "Just One", "Heat: Pedal to the Metal"]], ["Noa", ["Heat: Pedal to the Metal", "Wingspan", "Just One"]]];
-  const fresh = () => ({ phase: "none", starter: "Dana", f: { players: 5, time: 90, weight: null, modes: [] }, draft: { players: 5, time: 90, weight: null, modes: [] }, noms: [], suggested: [], way: null, landing: 0.31, ranks: {}, sent: false, editing: false, voted: [], waiting: [], others: [], timer: 300, left: 102, timerPick: false, result: null, peek: false, who: false, spun: false, replaced: null, loading: false, error: false, drawPick: null, closedBy: null });
+  const fresh = () => ({ counting: false, phase: "none", starter: "Dana", f: { players: 5, time: 90, weight: null, modes: [] }, draft: { players: 5, time: 90, weight: null, modes: [] }, noms: [], suggested: [], way: null, landing: 0.31, ranks: {}, sent: false, editing: false, voted: [], waiting: [], others: [], timer: 300, left: 102, timerPick: false, result: null, peek: false, who: false, spun: false, replaced: null, loading: false, error: false, drawPick: null, closedBy: null });
   const nomd = (x = {}) => ({ ...fresh(), phase: "nominating", noms: NOMS, ...x });
   const voting = (x = {}) => nomd({ phase: "vote", way: "vote", voted: ["Avi", "Lior", "Noa"], waiting: ["Dana", "Tamar"], others: OTHERS, ...x });
   const SCREENS = [
@@ -416,5 +440,5 @@ window.makePick = (U) => {
   }
   SCREENS.forEach((s) => { if (typeof s.pk === "string") { const r = resolved(s.pk); s.pk = r.pk; s.playing = r.playing; } });
 
-  return { SCREENS, fresh, screen, tonightCard, act, after: () => { playSpin(); syncTimer(); } };
+  return { SCREENS, fresh, screen, tonightCard, act, phaseChanged, after: () => { lastPhase = stageKey(); playSpin(); syncTimer(); } };
 };

@@ -382,7 +382,12 @@
       html = isWide() ? rail() + main : main + bottombar();
     }
     const keepScroll = $("#index")?.scrollTop;
+    // Within one Pick stage a tap keeps your place: scroll positions and focus survive the re-render
+    const keep = S.tab === "pick" && !PK.phaseChanged() ? [".pkmain", ".pkside", ".screen>.scroll"].map((q) => [q, $(q)?.scrollTop || 0]) : null;
+    const ae = document.activeElement;
+    const fsel = keep && ae?.dataset?.act ? `[data-act="${ae.dataset.act}"]` + ["g", "v", "k", "d"].map((k) => (ae.dataset[k] !== undefined ? `[data-${k}="${CSS.escape(ae.dataset[k])}"]` : "")).join("") : null;
     app.innerHTML = html;
+    if (keep) { keep.forEach(([q, t]) => { if ($(q)) $(q).scrollTop = t; }); if (fsel) $(fsel)?.focus({ preventScroll: true }); }
     if (keepScroll && $("#index")) $("#index").scrollTop = keepScroll;
     $("#proto-select").value = S.screen;
     $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === theme)));
@@ -464,7 +469,7 @@
       case "f": set({ [b.dataset.f]: !S[b.dataset.f] }); break;
       case "clearf": set({ fits: false, hour: false, ready: false }); break;
       case "jump": jump(b.dataset.l); break;
-      default: if (act.startsWith("pk-")) { const sc0 = $(".pkmain") || $(".scroll"), y = sc0?.scrollTop; PK.act(act, b); const sc = $(".pkmain") || $(".scroll"); if (sc && y && !["pk-setf", "pk-spin", "pk-vote", "pk-close", "pk-peek", "pk-start", "pk-again", "pk-done"].includes(act)) sc.scrollTop = y; }
+      default: if (act.startsWith("pk-")) PK.act(act, b);
     }
   });
   document.addEventListener("keydown", (e) => {
