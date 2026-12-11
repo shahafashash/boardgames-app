@@ -293,6 +293,8 @@ Cobalt, Plum, Moss, Umber, Sky and Rose (`game-*`) give each Game a tile. The hu
 ### Named Rules
 **The Inline Kind Rule.** The band word sits on the verdict's baseline, before it. It is never a label stacked above a heading.
 
+**The Verdict Rule.** A Verdict (see `GLOSSARY.md`) is at most about 3 words and 20 characters, so it is never truncated. In the band it is set at Verdict size up to about 12 characters, then at the smaller verdict size, on two lines at most; in a 48px ledger tile it is 17px on one line, then 13px on up to three lines, sized by character count. "Not covered" and "Depends" are set by the app. An answer with no Verdict shows the band word alone ("ANSWER") and the answer pictogram in its tile. (Decided in [Where does an answer's short verdict come from?](https://github.com/shahafashash/boardgames-app/issues/55).)
+
 **The Sixteen Rule.** Inputs are never below 16px, so phones don't zoom on focus.
 
 **The Tabular Pages Rule.** Page numbers, Rule numbers and timers use tabular figures.
@@ -302,6 +304,8 @@ Cobalt, Plum, Moss, Umber, Sky and Rose (`game-*`) give each Game a tile. The hu
 **Phone first.** One column, 16px gutters, cards full-width. The bottom bar (Tonight · Library · Pick · Now Playing) sits under a follow-up dock in Ask.
 
 **Tablet and laptop get their own layouts, not a stretched phone.** The bottom bar becomes a 232px side rail with the same four items, Now Playing under a "Now playing" divider. Inside a Game, wide screens split into two panes (for example the Rulebook outline beside the Rule or Thread). The pane layouts themselves are specified by the layout tickets.
+
+**Breakpoints.** Below 900px: the phone layout (one pane, bottom bar), with content held to a 640px column on a portrait tablet. From 900px to 1279px: a 96px compact rail (pictogram over label) and two panes. From 1280px: the full 232px rail. Inside a Game the left pane is `clamp(400px, 44%, 580px)` and holds Ask or About; the right pane holds Rules. Rulebook review takes both panes: the outline on the left, the Rule and its page on the right. (Decided in [How do a Game's Ask, Rules and About sections lay out on phone and tablet?](https://github.com/shahafashash/boardgames-app/issues/43); prototype on branch `prototype/game-sections`.)
 
 **Spacing** is a 4px grid: 4, 8, 12, 16, 20, 24, 32, 40, 56. Card padding is 16px vertical and 18px horizontal. Groups are tight (8–12px) and separations generous (24–40px), with more space above a heading than below it.
 

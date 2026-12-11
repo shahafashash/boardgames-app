@@ -30,6 +30,10 @@ _Avoid_: Section, chunk
 Something a **Member** asks about a **Game** and the **Expansions** in play; its answer cites the **Rules** it rests on, or says the **Rulebook** doesn't cover it.
 _Avoid_: Query, prompt
 
+**Verdict**:
+The shortest ruling that answers a **Question** as asked, a few words shown before its explanation ("No one.", "At 10 points"); "Not covered" when the **Rulebook** doesn't settle it, "Depends" when the answer waits on a question back.
+_Avoid_: Summary, TL;DR, headline
+
 **Thread**:
 A **Question** and the follow-up **Questions** that build on it, kept for every **Member** to read or continue on a later **Game Night**.
 _Avoid_: Conversation, chat, session
@@ -59,6 +63,10 @@ _Avoid_: Admin, server owner
 **Library**:
 The **Games** the group has, held in common, and only those; a **Game** can be in the Library with or without a **Rulebook**.
 _Avoid_: Collection, shelf, catalogue
+
+**Now Playing**:
+The **Game**, with the **Expansions** in play, that the group is playing right now on a **Game Night**; the same for every **Member**, set by a **Pick**'s winner or by any present **Member**, and cleared when they are done playing or the **Game Night** ends.
+_Avoid_: Current game, active game, on the table
 
 **Pick**:
 The group deciding which **Game** to play next on a **Game Night**: present **Members** nominate candidates, then a **Wheel** or a **Vote** chooses one.
