@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Night (Pick prototype)</title>
+<link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="pick.css">
+</head>
+<body>
+<div id="app" class="app"></div>
+
+<dialog class="dlg" id="dlg-rename" aria-labelledby="dlg-rename-t">
+  <form method="dialog" class="card s-neutral">
+    <div class="band"><span><span class="kind">Rename ·</span><span class="title" id="dlg-rename-t">Your name</span></span></div>
+    <div class="body">
+      <div class="field"><label for="rename-in">Name the group sees</label><input class="input" id="rename-in" value="Dana" autocomplete="off" required maxlength="24"><span class="hint">Only you can change your name.</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" value="save">Save name</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-removeme" aria-labelledby="dlg-removeme-t">
+  <form method="dialog" class="card s-neutral">
+    <div class="band"><span><span class="kind">Remove ·</span><span class="title" id="dlg-removeme-t">Remove yourself?</span></span></div>
+    <div class="body"><p class="dlg-p">Dana leaves the Members for good. Your Threads and Questions stay for the group, under your name. You can join again later with “I’m new”.</p></div>
+    <div class="actions">
+      <button class="btn btn-secondary" value="cancel" autofocus>Cancel</button>
+      <span class="s-danger"><button class="btn btn-primary" value="remove">Remove me</button></span>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-play" aria-labelledby="dlg-play-t">
+  <form method="dialog" class="card s-neutral" id="play-form"></form>
+</dialog>
+
+<!-- Prototype bar: not part of the design -->
+<div class="proto" role="toolbar" aria-label="Prototype controls">
+  <button id="proto-prev" aria-label="Previous screen">‹</button>
+  <label class="vh" for="proto-select">Screen</label>
+  <select id="proto-select"></select>
+  <button id="proto-next" aria-label="Next screen">›</button>
+  <div class="seg opt" aria-label="Theme"><button data-theme-set="system">Auto</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div>
+  <button id="proto-min" aria-label="Hide or show prototype options">⋯</button>
+</div>
+<script src="data.js"></script>
+<script src="pick.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

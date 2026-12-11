@@ -1,0 +1,199 @@
+/* PROTOTYPE: Pick, one card per stage. Throwaway; see README.md. Built only from system.css tokens. */
+
+.small{font-size:14px;line-height:1.4;color:var(--on-table-muted)}
+.card .small{color:var(--on-stock-muted)}
+.pkpad{max-width:640px}
+.pkpad>.banner{margin-bottom:var(--s-4)}
+
+/* The stack: the earlier stage tucked behind the current card */
+.stack{position:relative;display:grid}
+.stack>.card.tucked{display:block;width:calc(100% - 28px);margin:0 14px -26px;padding:0 0 30px;border:0;font:inherit;text-align:left;cursor:pointer;color:var(--on-stock);transition:transform var(--t-base) var(--ease-out),box-shadow var(--t-base) var(--ease-out)}
+.stack>.card.tucked:hover{transform:rotate(-1.4deg) translateY(-3px)}
+.stack>.card.tucked[aria-expanded="true"]{transform:rotate(0);margin-bottom:0;padding-bottom:4px;box-shadow:var(--shadow-card)}
+.stack>.card.tucked p{margin:10px 18px 0;font-size:14px}
+.stack>.card.tucked .tk{font:800 12px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;color:var(--on-stock-muted)}
+.stagecard{scroll-margin-top:var(--s-4)}
+.stagecard .band .title{min-width:0}
+.cardnote{font-size:14px;line-height:1.4;color:var(--on-stock-muted);padding:0 18px 16px;margin:0}
+.cardnote.top{padding:14px 18px 6px}
+.cardacts{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap;padding:var(--s-4) 18px 18px;border-top:1px solid var(--stock-rule)}
+.cardacts .btn{flex:1 1 auto}
+.cardacts .btn-quiet{flex:0 0 auto}
+.cardacts .grow{flex:1 1 auto;display:flex}
+.cardacts .grow .btn{flex:1}
+.cardacts.two>*{flex:1 1 0;display:flex}
+.cardacts.two .btn{flex:1}
+.card .btn-primary:disabled{--bg:var(--stock-tucked);--fg:var(--on-stock-muted)}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--on-stock);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:24px}
+
+/* Monogram rows on card stock */
+.nlist,.vlist,.fitlist ul,.legend,.points,.wholist,.ranks ul{list-style:none;margin:0;padding:0}
+.nrow,.vrow{display:flex;align-items:center;gap:var(--s-3);min-height:68px;padding:var(--s-3) 14px var(--s-3) 18px}
+.nrow+.nrow,.vrow+.vrow{border-top:1px solid var(--stock-rule)}
+.nrow .n,.vrow .n,.frow2 .n{flex:1;min-width:0}
+.nrow b,.vrow b,.frow2 b{display:block;font:700 17px/1.2 var(--font-display);letter-spacing:-.01em;text-wrap:balance}
+.nrow small,.vrow small,.frow2 small{display:block;font-size:14px;line-height:1.35;color:var(--on-stock-muted);margin-top:2px}
+.nrow small b,.vrow small b,.frow2 small b{display:inline;font:600 14px/1 var(--font-body);color:var(--on-stock)}
+.withx{font:600 14px/1.2 var(--font-body);color:var(--on-stock-muted);letter-spacing:0}
+.nrow .btn-icon{color:var(--on-stock-muted)}
+.slotrow{color:var(--on-stock-muted);font-size:15px}
+.slotmono{width:44px;height:44px;flex:none;border-radius:var(--r-tile);border:2px dashed var(--stock-rule);display:grid;place-items:center;color:var(--on-stock-muted)}
+.slotrow+.slotrow .slotmono{opacity:0}
+
+/* 0 · No Pick */
+.pk-empty .acts{margin-top:var(--s-2)}
+.pk-empty .slot i:nth-child(2){transform:rotate(-4deg)}
+
+/* 1 · Set the table: chips and a stepper on a card, never a form of inputs */
+.lead-p{font-size:16px;line-height:1.45;margin:0}
+.ghostrows{display:grid;gap:10px;margin-top:var(--s-4)}
+.ghostrows i{height:52px;border-radius:var(--r-control);border:2px dashed var(--stock-rule)}
+.setcard .body{display:grid;gap:var(--s-5);padding-top:var(--s-5)}
+.frow{display:grid;gap:var(--s-2)}
+.flab{font:700 14px/1.2 var(--font-display);letter-spacing:.01em;color:var(--on-stock)}
+.flab small{font:500 13px/1 var(--font-body);color:var(--on-stock-muted);margin-left:4px}
+.fnote{font-size:13px;color:var(--on-stock-muted)}
+.stepper{display:inline-flex;align-items:center;justify-self:start;border-radius:var(--r-control);background:var(--stock-tucked)}
+.stepper output{min-width:56px;text-align:center;font:800 30px/1 var(--font-display);letter-spacing:-.02em}
+.sbtn{width:52px;height:52px;border:0;border-radius:var(--r-control);background:none;color:var(--on-stock);font:600 26px/1 var(--font-body);cursor:pointer}
+.sbtn:hover:not(:disabled){background:var(--stock-rule)}
+.sbtn:disabled{color:var(--stock-rule);cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.pchip{min-height:var(--hit);padding:0 var(--s-4);border-radius:var(--r-control);border:1.5px solid var(--stock-field-line);background:none;color:var(--on-stock);font:600 15px/1 var(--font-body);cursor:pointer;transition:background-color var(--t-fast) var(--ease-out),color var(--t-fast) var(--ease-out)}
+.pchip:hover{background:var(--stock-tucked)}
+.pchip[aria-pressed="true"]{background:var(--on-stock);color:var(--stock);border-color:var(--on-stock)}
+.fitcount{flex:1 1 auto;margin:0;font-size:15px;color:var(--on-stock-muted)}
+.fitcount b{font:800 24px/1 var(--font-display);color:var(--on-stock);margin-right:2px}
+.setcard .cardacts .btn{flex:0 0 auto}
+
+/* 2 · Nominate */
+.nofit{display:grid;gap:var(--s-3);justify-items:start}
+.nofit h3{font:700 20px/1.2 var(--font-display);margin:0;text-wrap:balance}
+.nofit p{margin:0;color:var(--on-stock-muted)}
+.votego{display:grid;gap:var(--s-3)}
+.votego .row2{display:flex;gap:var(--s-2);justify-content:flex-end}
+.votego .row2 .btn-primary{flex:0 1 auto}
+/* Games that fit, on the table */
+.fitlist .sec-h{margin-top:var(--s-8)}
+.fitlist .sec-h small{text-align:right}
+.frow2{display:flex;align-items:center;gap:var(--s-3);min-height:68px;padding:var(--s-2) 0;border-top:1px solid var(--line)}
+.frow2 small,.frow2 .withx{color:var(--on-table-muted)}
+.frow2 small b{color:var(--on-table)}
+.frow2.on{opacity:.72}
+.nombtn{min-height:var(--hit);padding:0 var(--s-3) 0 10px;font-size:15px}
+.nomd{display:inline-flex;align-items:center;gap:4px;font:600 14px/1 var(--font-body);color:var(--on-table-muted);padding-right:var(--s-2)}
+
+/* 3a · The Wheel: a cardboard spinner */
+.spinwrap{display:grid;place-items:center;padding:var(--s-5) var(--s-4) var(--s-2)}
+.spinner{width:min(100%,300px);height:auto;overflow:visible}
+.spinner .rim{fill:var(--ink)}
+.spinner .seg path{fill:var(--h);stroke:var(--stock);stroke-width:3;stroke-linejoin:round}
+.spinner .seg text{fill:#fff;font:800 26px/1 var(--font-display);letter-spacing:-.03em;text-anchor:middle;dominant-baseline:central}
+.spinner .seg{transform-box:view-box;transform-origin:150px 150px;transition:opacity var(--t-deal) var(--ease-out),transform var(--t-deal) var(--ease-out)}
+.spinner .hubring{fill:none;stroke:rgb(255 255 255 / .22);stroke-width:1.5}
+.spinner .arrow{transform-box:view-box;transform-origin:150px 150px}
+.spinner .arrow path{fill:var(--ink);stroke:var(--stock);stroke-width:2.5;stroke-linejoin:round}
+.spinner .hub{fill:var(--pick);stroke:var(--ink);stroke-width:3}
+.landed .spinner .arrow{transform:rotate(var(--to))}
+.landed .spinner .seg:not(.win){opacity:.3}
+.landed .spinner .seg.win{transform:scale(1.05)}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s-2) var(--s-4);padding:var(--s-3) 18px var(--s-4)}
+.legend li{display:flex;align-items:center;gap:8px;font:600 15px/1.2 var(--font-body);transition:opacity var(--t-deal) var(--ease-out)}
+.landed .legend li:not(.win){opacity:.45}
+.landed .legend li.win{font-weight:800}
+.wheelcard .cardnote{text-align:center}
+
+/* 3b · The Vote */
+.toks{display:flex;gap:4px;flex:none}
+.tok{position:relative;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--stock-field-line);background:none;color:var(--on-stock-muted);font:800 13px/1 var(--font-display);cursor:pointer;padding:0;transition:background-color var(--t-fast) var(--ease-out),color var(--t-fast) var(--ease-out),transform var(--t-press) var(--ease-out)}
+.tok::after{content:"";position:absolute;inset:-2px}
+.tok:hover:not(:disabled){background:var(--stock-tucked);color:var(--on-stock)}
+.tok:active:not(:disabled){transform:scale(.94)}
+.tok[aria-pressed="true"]{background:var(--on-stock);color:var(--stock);border-color:var(--on-stock)}
+.tok:disabled{cursor:default;border-color:var(--stock-rule)}
+.tok:disabled[aria-pressed="false"]{color:var(--stock-rule)}
+.vstat{padding:var(--s-3) 18px 0;border-top:1px solid var(--stock-rule)}
+.vstat .progress{display:flex;gap:4px}
+.vstat .progress i{flex:1;height:8px;border-radius:2px;background:var(--stock-rule)}
+.vstat .progress i.on{background:var(--on-stock)}
+.whobtn{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);width:100%;min-height:var(--hit);border:0;background:none;padding:0;color:var(--on-stock-muted);font:500 14px/1.35 var(--font-body);text-align:left;cursor:pointer}
+.whobtn b{color:var(--on-stock)}
+.whobtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.wholist li{display:flex;align-items:center;gap:10px;min-height:var(--hit);font-weight:600;border-top:1px solid var(--stock-rule)}
+.wholist .st{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:600 13px/1 var(--font-body);color:var(--on-stock-muted)}
+.wholist .st.ok{color:var(--on-stock)}
+.wholist .st svg{width:16px;height:16px}
+.vstat .wholist{margin-bottom:var(--s-2)}
+.timer{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:8px;background:color-mix(in oklab,var(--on-sec) 14%,transparent);font:800 15px/1 var(--font-display)}
+
+/* 4 · Picked */
+.pickedcard .band{min-height:64px;align-items:center}
+.pickedcard .band .verdict{text-wrap:balance}
+.winrow{display:flex;gap:var(--s-4);align-items:center}
+.np-line{font-size:16px;line-height:1.35;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.np-line .live{width:9px;height:9px;border-radius:50%;background:var(--on-stock);box-shadow:0 0 0 3px color-mix(in oklab,var(--on-stock) 18%,transparent)}
+.pnote{margin:var(--s-4) 0 0;color:var(--on-stock-muted)}
+.points{margin-top:var(--s-4);display:grid;gap:2px}
+.points li{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(60px,34%) 28px;align-items:center;gap:10px;min-height:40px;font-weight:600;font-size:15px}
+.points .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.points .bar{height:10px;border-radius:3px;background:var(--stock-tucked);overflow:hidden}
+.points .bar i{display:block;height:100%;width:var(--w);border-radius:3px;background:var(--on-stock-muted);transform-origin:left;animation:grow var(--t-deal) var(--ease-out) both .2s}
+.points li.win .bar i{background:var(--pick)}
+.points li.win{font-weight:800}
+.points b{font:800 17px/1 var(--font-display);text-align:right}
+@keyframes grow{from{transform:scaleX(0)}}
+.pickedcard .banner{margin-top:var(--s-3)}
+.ranks{margin-top:var(--s-3);border-top:1px solid var(--stock-rule)}
+.ranks summary{display:flex;align-items:center;justify-content:space-between;min-height:var(--hit);font-weight:700;cursor:pointer;list-style:none}
+.ranks summary::-webkit-details-marker{display:none}
+.ranks[open] summary svg{transform:rotate(180deg)}
+.ranks li{display:grid;grid-template-columns:56px 1fr;gap:var(--s-2);padding:6px 0;font-size:14px;border-top:1px solid var(--stock-rule)}
+.ranks li>span{display:flex;flex-wrap:wrap;gap:4px 12px}
+.ranks .rk{display:inline-flex;gap:6px;align-items:center;color:var(--on-stock-muted)}
+.ranks .rk i{font:800 12px/1 var(--font-display);font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--on-stock);color:var(--stock)}
+.ranks .small{margin:var(--s-2) 0 var(--s-2)}
+.pickedcard .cardacts{border-top:0;padding-top:0}
+
+/* Looking back */
+.peek{background:var(--stock);color:var(--on-stock);border-radius:0 0 var(--r-card) var(--r-card);box-shadow:var(--shadow-card);padding:var(--s-2) 18px var(--s-3);margin:-8px 14px 0;animation:dealin var(--t-base) var(--ease-out) both}
+.peek dl{margin:0}
+.peek dl>div{padding:var(--s-3) 0;border-top:1px solid var(--stock-rule)}
+.peek dl>div:first-child{border-top:0}
+.peek dt{font:700 13px/1.2 var(--font-display);color:var(--on-stock-muted);margin-bottom:6px}
+.peek dd{margin:0;display:flex;flex-wrap:wrap;gap:8px 14px;font-weight:600}
+.peek .pn{display:inline-flex;align-items:center;gap:8px}
+.peek .pn small{color:var(--on-stock-muted);font-weight:500}
+.peek .btn{margin-left:-12px}
+
+/* Wide: the stack, and beside it what the stage needs */
+.pkgrid{flex:1;min-height:0;display:flex}
+.pkmain{flex:1;min-width:0}
+.pkmain .pkpad{padding:var(--s-6) var(--s-8) var(--s-10);max-width:680px}
+.pkside{flex:0 0 clamp(340px,40%,500px);border-left:1px solid var(--line);background:color-mix(in oklab,var(--table) 92%,var(--ink));padding:var(--s-2) var(--s-8) var(--s-10)}
+[data-theme="light"] .pkside{background:color-mix(in oklab,var(--table) 70%,var(--rail))}
+.pkside .fitlist .sec-h{margin-top:var(--s-5)}
+.tablepane .wholist li{border-top-color:var(--line)}
+.wholist.on-table .st{color:var(--on-table-muted)}
+.wholist.on-table .st.ok{color:var(--on-table)}
+.wholist.on-table li.me{font-weight:800}
+.wholist .starter{font:500 13px/1 var(--font-body);color:var(--on-table-muted)}
+.tablepane .small{margin-top:var(--s-3)}
+@media (min-width:900px){
+  .spinner{width:min(100%,400px)}
+  .spinner .seg text{font-size:24px}
+}
+@media (min-width:900px) and (max-width:1279.98px){
+  .pkmain .pkpad{padding:var(--s-5) var(--s-6) var(--s-10)}
+  .pkside{padding:var(--s-2) var(--s-6) var(--s-10);flex-basis:clamp(300px,40%,400px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .points .bar i{animation:none}
+}
+.pickedcard .cardacts .btn-secondary{flex:0 0 auto}
+.spinner .under{fill:var(--stock)}
+.peek .btn-quiet{--fg:var(--on-stock)}
+.peek .btn-quiet:hover{--bg:var(--stock-tucked)}
+.whobtn:disabled{cursor:default}.whobtn:disabled svg{display:none}
+.ell{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cardacts .btn{min-width:0}
+.subacts{display:flex;justify-content:space-between;gap:var(--s-2);padding:0 8px 10px}
