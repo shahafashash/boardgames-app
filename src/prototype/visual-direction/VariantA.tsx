@@ -9,7 +9,7 @@ export const nameA = "Candlelit Tome";
 const jewel = ["#5b1f1c", "#1f3a33", "#2b2a52", "#4a3417", "#3b1f40", "#1e3346", "#43321f"];
 const hash = (s: string) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 
-function Crest({ g, size = 56 }: { g: Game; size?: number }) {
+export function Crest({ g, size = 56 }: { g: Game; size?: number }) {
   const bg = jewel[hash(g.id) % jewel.length];
   return (
     <div
@@ -28,7 +28,7 @@ function Crest({ g, size = 56 }: { g: Game; size?: number }) {
   );
 }
 
-function Flourish() {
+export function Flourish() {
   return (
     <svg viewBox="0 0 240 12" className="h-3 w-48 text-[var(--gold)]" aria-hidden>
       <path d="M0 6h96M144 6h96" stroke="currentColor" strokeWidth="1" />
@@ -39,7 +39,7 @@ function Flourish() {
   );
 }
 
-function TaperRule() {
+export function TaperRule() {
   return <div className="h-[3px] my-2" style={{ background: "linear-gradient(90deg, var(--blood), transparent)" }} />;
 }
 
@@ -206,7 +206,7 @@ function GameA() {
   );
 }
 
-function Seal({ text }: { text: string }) {
+export function Seal({ text }: { text: string }) {
   return (
     <div className="relative grid h-[74px] w-[74px] shrink-0 place-items-center rotate-[-8deg]" aria-hidden>
       <svg viewBox="0 0 100 100" className="absolute inset-0">

@@ -8,15 +8,23 @@ type Option = { key: string; label: string };
 export function PrototypeSwitcher({
   variants,
   screens,
+  screenParam = "screen",
+  variantParam = "variant",
+  toggles = [],
+  top = false,
 }: {
   variants: Option[];
   screens: Option[];
+  screenParam?: string;
+  variantParam?: string;
+  toggles?: { key: string; values: Option[]; when?: (screen: string) => boolean }[];
+  top?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const variant = params.get("variant") ?? variants[0].key;
-  const screen = params.get("screen") ?? screens[0].key;
+  const variant = params.get(variantParam) ?? variants[0].key;
+  const screen = params.get(screenParam) ?? screens[0].key;
   const theme = params.get("theme") ?? "dark";
   const [open, setOpen] = useState(true);
 
@@ -32,9 +40,9 @@ export function PrototypeSwitcher({
   const cycle = useCallback(
     (dir: 1 | -1) => {
       const i = variants.findIndex((v) => v.key === variant);
-      set({ variant: variants[(i + dir + variants.length) % variants.length].key });
+      set({ [variantParam]: variants[(i + dir + variants.length) % variants.length].key });
     },
-    [variant, variants, set],
+    [variant, variants, set, variantParam],
   );
 
   useEffect(() => {
@@ -57,7 +65,7 @@ export function PrototypeSwitcher({
       <button
         onClick={() => setOpen(true)}
         className="fixed right-3 z-[100] h-11 rounded-full bg-[#111]/95 px-4 text-[13px] font-semibold text-white ring-1 ring-white/25 shadow-lg"
-        style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)", fontFamily: "system-ui, sans-serif" }}
+        style={{ ...(top ? { top: "calc(env(safe-area-inset-top) + 64px)" } : { bottom: "calc(env(safe-area-inset-bottom) + 84px)" }), fontFamily: "system-ui, sans-serif" }}
       >
         {current?.key} · options
       </button>
@@ -67,7 +75,7 @@ export function PrototypeSwitcher({
   return (
     <div
       className="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1 rounded-full bg-[#111]/95 text-white px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,.45)] ring-1 ring-white/20 backdrop-blur max-w-[calc(100vw-16px)]"
-      style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)", fontFamily: "system-ui, sans-serif" }}
+      style={{ ...(top ? { top: "calc(env(safe-area-inset-top) + 64px)" } : { bottom: "calc(env(safe-area-inset-bottom) + 84px)" }), fontFamily: "system-ui, sans-serif" }}
       aria-label="Prototype switcher"
     >
       <button className={btn} onClick={() => cycle(-1)} aria-label="Previous direction">←</button>
@@ -76,15 +84,34 @@ export function PrototypeSwitcher({
       </span>
       <button className={btn} onClick={() => cycle(1)} aria-label="Next direction">→</button>
       <span className="mx-0.5 h-5 w-px bg-white/25" />
-      {screens.map((s) => (
+      {screens.length > 3 ? (
+        <select
+          aria-label="State"
+          value={screen}
+          onChange={(e) => set({ [screenParam]: e.target.value })}
+          className="h-9 rounded-full bg-white px-2 text-[13px] font-medium text-black"
+        >
+          {screens.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      ) : screens.map((s) => (
         <button
           key={s.key}
           className={`${btn} ${s.key === screen ? "bg-white text-black hover:bg-white" : ""}`}
-          onClick={() => set({ screen: s.key })}
+          onClick={() => set({ [screenParam]: s.key })}
         >
           {s.label}
         </button>
       ))}
+      {toggles.filter((g) => !g.when || g.when(screen)).map((g) => {
+        const cur = params.get(g.key) ?? g.values[0].key;
+        const i = g.values.findIndex((v) => v.key === cur);
+        const next = g.values[(i + 1) % g.values.length];
+        return (
+          <button key={g.key} className={`${btn} bg-white/10 whitespace-nowrap`} onClick={() => set({ [g.key]: next.key })}>
+            {g.values[i]?.label ?? cur}
+          </button>
+        );
+      })}
       <span className="mx-0.5 h-5 w-px bg-white/25" />
       <button className={btn} onClick={() => set({ theme: theme === "dark" ? "light" : "dark" })}>
         {theme === "dark" ? "☾" : "☀"}<span className="hidden sm:inline">{theme === "dark" ? " Dark" : " Light"}</span>
