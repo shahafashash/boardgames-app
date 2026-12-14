@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/* PROTOTYPE tokens for #77 — three visual directions × light/dark.
+   Each direction root sets data-dir and data-theme; components read var(--…). */
+
+@theme inline {
+  --font-tome: var(--font-alegreya);
+  --font-tome-sans: var(--font-alegreya-sans);
+  --font-tome-sc: var(--font-alegreya-sc);
+  --font-field: var(--font-fraunces);
+  --font-field-sans: var(--font-source-sans);
+  --font-board: var(--font-archivo);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+
+/* ── A · Candlelit Tome ─────────────────────────────────────────── */
+[data-dir="A"][data-theme="dark"] {
+  --bg: #13100d;
+  --bg-2: #1b1612;
+  --page: #f1e6cc;          /* parchment answer page */
+  --page-ink: #2a1d10;
+  --page-muted: #6e5a40;
+  --ink: #efe3c8;
+  --muted: #a99a7f;
+  --line: #3a2f24;
+  --gold: #d9ab4f;
+  --gold-ink: #1a1208;
+  --blood: #b23a2f;
+  --seal: #9e2a22;
+  --glow: rgba(217, 171, 79, 0.16);
+  color-scheme: dark;
+}
+[data-dir="A"][data-theme="light"] {
+  --bg: #e9dfc8;
+  --bg-2: #f3ead6;
+  --page: #fbf5e6;
+  --page-ink: #24180c;
+  --page-muted: #6b5638;
+  --ink: #24180c;
+  --muted: #6b5638;
+  --line: #cdb98f;
+  --gold: #8a5d0f;
+  --gold-ink: #fff8e6;
+  --blood: #8f241c;
+  --seal: #9e2a22;
+  --glow: rgba(138, 93, 15, 0.10);
+  color-scheme: light;
+}
+
+/* ── B · Field Guide ────────────────────────────────────────────── */
+[data-dir="B"][data-theme="light"] {
+  --bg: #f3eee2;
+  --card: #fbf8ef;
+  --ink: #1d2820;
+  --muted: #5a685c;
+  --line: #d6cdb6;
+  --forest: #2e5b3a;
+  --forest-soft: #dfe8d9;
+  --clay: #a94d2a;
+  --clay-soft: #f3dfd3;
+  --mustard: #9a6c10;
+  --mustard-soft: #f4e6c2;
+  color-scheme: light;
+}
+[data-dir="B"][data-theme="dark"] {
+  --bg: #111914;
+  --card: #18221b;
+  --ink: #e6e3d4;
+  --muted: #9ba79c;
+  --line: #2b3a30;
+  --forest: #93c49a;
+  --forest-soft: #1f3326;
+  --clay: #e58c64;
+  --clay-soft: #3a2419;
+  --mustard: #e3b85c;
+  --mustard-soft: #352a12;
+  color-scheme: dark;
+}
+
+/* ── C · Player Board ───────────────────────────────────────────── */
+[data-dir="C"][data-theme="light"] {
+  --bg: #e7e5de;
+  --card: #ffffff;
+  --ink: #121212;
+  --muted: #55534d;
+  --edge: #121212;
+  --shadow: #121212;
+  --red: #d2362d;
+  --blue: #1d4ed8;
+  --yellow: #f2b705;
+  --teal: #0b7f74;
+  --on-accent: #ffffff;
+  color-scheme: light;
+}
+[data-dir="C"][data-theme="dark"] {
+  --bg: #0e0e10;
+  --card: #1c1c20;
+  --ink: #f3f2ec;
+  --muted: #a9a8a1;
+  --edge: #f3f2ec;
+  --shadow: #000000;
+  --red: #ff5f52;
+  --blue: #7c9bff;
+  --yellow: #ffc83d;
+  --teal: #3fd1c0;
+  --on-accent: #0e0e10;
+  color-scheme: dark;
+}
+
+/* Paper grain used by A and B (pure CSS, no images). */
+.grain {
+  background-image:
+    radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px),
+    radial-gradient(rgba(0,0,0,.025) 1px, transparent 1px);
+  background-size: 3px 3px, 7px 7px;
+  background-position: 0 0, 1px 2px;
+}
+[data-theme="dark"] .grain {
+  background-image:
+    radial-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    radial-gradient(rgba(255,255,255,.018) 1px, transparent 1px);
+}
+
+@keyframes caret { 50% { opacity: 0; } }
+.caret::after { content: ""; display: inline-block; width: .5em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: currentColor; animation: caret 1s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
