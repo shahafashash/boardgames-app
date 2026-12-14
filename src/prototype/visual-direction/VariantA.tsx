@@ -136,7 +136,7 @@ function StatBlock() {
   return (
     <div className="rounded-sm p-4 shadow-[0_10px_30px_rgba(0,0,0,.35)] grain" style={{ background: "var(--page)", color: "var(--page-ink)" }}>
       <div className="font-[family-name:var(--font-tome-sc)] text-[26px] font-bold leading-none text-[var(--blood)]">Root</div>
-      <div className="font-[family-name:var(--font-tome)] italic text-[15px] text-[var(--page-muted)]">A woodland war of might and right</div>
+      <div className="font-[family-name:var(--font-tome)] italic text-[15px] text-[var(--page-muted)]">A Game of Woodland Might and Right</div>
       <TaperRule />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-[family-name:var(--font-tome-sans)] text-[15px]">
         {rows.map(([k, v]) => (
@@ -164,11 +164,11 @@ function GameA() {
     <Shell active="library" title="Root">
       <div className="mx-auto max-w-5xl px-4 lg:px-10 pt-5 lg:pt-10">
         <a className="hidden lg:inline-flex items-center gap-1 font-[family-name:var(--font-tome-sc)] text-[var(--muted)]"><ChevronLeft size={16} /> The Library</a>
-        <div className="mt-2 flex items-end gap-4">
+        <div className="mt-2 flex items-center gap-4">
           <Crest g={root} size={84} />
           <div>
             <h1 className="font-[family-name:var(--font-tome-sc)] text-[40px] lg:text-[56px] font-bold leading-none tracking-wide">Root</h1>
-            <button className="mt-3 h-11 rounded-full bg-[var(--seal)] px-4 font-[family-name:var(--font-tome-sc)] text-[15px] tracking-wide text-[#f8e3cc]">We&rsquo;re playing this</button>
+            <div className="mt-2 font-[family-name:var(--font-tome)] italic text-[17px] text-[var(--muted)]">A Game of Woodland Might and Right</div>
           </div>
         </div>
 
@@ -179,10 +179,12 @@ function GameA() {
               <h2 className="font-[family-name:var(--font-tome-sc)] text-[20px] tracking-wide text-[var(--gold)]">Chronicle of rulings</h2>
               <ul className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]">
                 {rootChats.map((c) => (
-                  <li key={c.title} className="flex items-baseline gap-3 py-3.5">
-                    <span className="shrink-0 rounded-sm bg-[var(--seal)] px-2 py-0.5 font-[family-name:var(--font-tome-sc)] text-[13px] font-bold tracking-wide text-[#f8e3cc]">{c.verdict}</span>
-                    <span className="min-w-0 flex-1 font-[family-name:var(--font-tome)] text-[17px] leading-snug">{c.title}</span>
-                    <span className="shrink-0 font-[family-name:var(--font-tome-sans)] text-[13px] text-[var(--muted)]">{c.by} · {c.when}</span>
+                  <li key={c.title} className="py-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="rounded-sm bg-[var(--seal)] px-2 py-0.5 font-[family-name:var(--font-tome-sc)] text-[13px] font-bold tracking-wide text-[#f8e3cc]">{c.verdict}</span>
+                      <span className="font-[family-name:var(--font-tome-sans)] text-[13px] text-[var(--muted)]">{c.by} · {c.when}</span>
+                    </div>
+                    <p className="mt-1.5 font-[family-name:var(--font-tome)] text-[17px] leading-snug">{c.title}</p>
                   </li>
                 ))}
               </ul>
