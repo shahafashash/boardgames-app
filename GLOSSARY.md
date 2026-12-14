@@ -30,42 +30,54 @@ _Avoid_: Section, chunk
 Something a **Member** asks about a **Game** and the **Expansions** in play; its answer cites the **Rules** it rests on, or says the **Rulebook** doesn't cover it.
 _Avoid_: Query, prompt
 
-**Thread**:
-A **Question** and the follow-up **Questions** that build on it, kept for every **Member** to read or continue on a later **Game Night**.
-_Avoid_: Conversation, chat, session
+**Verdict**:
+The answer to a **Question** in a few words, shown before the explanation, and only when the **Rulebook** settles it (never for a gap in the rules, a **Question** outside them, or a question back).
+_Avoid_: Ruling, summary, TL;DR
+
+**Caption**:
+The line an answer leads with when the **Member** asked to be shown something (a **Sketch** or what a term means) and nothing is being ruled on; it names what is shown, in place of a **Verdict**.
+_Avoid_: Title, heading
+
+**Chat**:
+A conversation with the app about one **Game** (and the **Expansions** in play), holding any number of **Questions** on any topics, kept for every **Member** to read or continue on a later **Game Night**.
+_Avoid_: Thread, conversation, session
 
 **Tutorial**:
 A guided path for learning a **Game**.
 _Avoid_: Walkthrough, guide
 
 **Sketch**:
-A picture drawn into an answer in a **Thread** when the conversation calls for one (a flowchart, a scene of the table, the parts of a component, or a comparison), illustrating the **Rules** that answer cites.
+A picture drawn into an answer in a **Chat** when the conversation calls for one (a flowchart, a scene of the table, the parts of a component, or a comparison), illustrating the **Rules** that answer cites.
 _Avoid_: Illustration, diagram, chart
 
 ### The group
 
 **Member**:
-One of the friends in the group, identified by name alone; **present** on a **Game Night** once they have picked their name (or someone has marked them present).
+One of the friends in the group, registered with a name and a PIN and signed in on their own phone.
 _Avoid_: User, account, player profile
 
 **Game Night**:
-One evening of play; a **Member** who has picked their name stays known for the rest of it.
+One evening of play at the **Host**'s home.
 _Avoid_: Session, event, meetup
 
 **Host**:
-The **Member** whose home every **Game Night** happens at, and who starts the app for it.
+The **Member** whose home every **Game Night** happens at, who starts the app for it and can reset a **Member**'s forgotten PIN.
 _Avoid_: Admin, server owner
 
 **Library**:
 The **Games** the group has, held in common, and only those; a **Game** can be in the Library with or without a **Rulebook**.
 _Avoid_: Collection, shelf, catalogue
 
+**Now Playing**:
+The **Game**, with the **Expansions** in play, that the group is playing right now on a **Game Night**; the same for every **Member**.
+_Avoid_: Current game, active game
+
 **Pick**:
-The group deciding which **Game** to play next on a **Game Night**: present **Members** nominate candidates, then a **Wheel** or a **Vote** chooses one.
+The group deciding which **Game** to play next on a **Game Night**: **Members** say how many are playing and shortlist candidates, then a **Wheel** or a **Vote** chooses one.
 _Avoid_: Selection, choice, poll
 
 **Vote**:
-The ranked way to run a **Pick**: each present **Member** ranks their top three candidates.
+The way to run a **Pick** by voting, ranked (each **Member** ranks their top three) or unranked (one vote each); each voter locks their choice, and the results are revealed to everyone when the **Member** who started the **Pick** says so.
 _Avoid_: Poll, ballot
 
 **Wheel**:
