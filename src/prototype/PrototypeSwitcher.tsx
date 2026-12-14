@@ -107,7 +107,7 @@ export function PrototypeSwitcher({
         const i = g.values.findIndex((v) => v.key === cur);
         const next = g.values[(i + 1) % g.values.length];
         return (
-          <button key={g.key} className={`${btn} bg-white/10 whitespace-nowrap`} onClick={() => set({ [g.key]: next.key })}>
+          <button key={g.key} className={`${btn} bg-white/10 whitespace-nowrap shrink-0 text-[12px]`} onClick={() => set({ [g.key]: next.key })}>
             {g.values[i]?.label ?? cur}
           </button>
         );

@@ -38,7 +38,7 @@ export function ChatPrototype() {
         variantParam="option"
         screenParam="state"
         top
-        toggles={[{ key: "order", values: [{ key: "early", label: "Ruling early" }, { key: "late", label: "Ruling last" }], when: (s) => s === "wait" }]}
+        toggles={[{ key: "order", values: [{ key: "early", label: "Early" }, { key: "late", label: "Late" }], when: (s) => s === "wait" }]}
       />
     </MotionConfig>
   );
