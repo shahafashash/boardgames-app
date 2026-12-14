@@ -5,7 +5,8 @@
 // word-for-word quote the real answer opens with (#9).
 
 export type Cite = { label: string; book: string; heading?: string; page?: number; gist: string };
-export type Kind = "ruling" | "gap" | "outside" | "ask";
+export type Kind = "ruling" | "shown" | "gap" | "outside" | "ask" | "failed";
+export type Shape = "flowchart" | "scene" | "anatomy" | "comparison" | "term";
 
 export type Exchange = {
   id: string;
@@ -21,7 +22,19 @@ export type Exchange = {
   offBook?: string; // the "Not from the Rulebook" block (outside Questions only)
   cites: Cite[];
   followsUp?: string; // id of the exchange it continues
-  sketch?: "clearing";
+  sketch?: "clearing" | "round" | "card";
+  /* Caption: the headline for answers with nothing to rule on (kind "shown"). */
+  title?: string;
+  shape?: Shape;
+  /* Short line under any headline (overrides the default note for non-rulings). */
+  headNote?: string;
+  /* Body forms, beyond plain text. */
+  steps?: string[];
+  sum?: { line: string; value: string }[];
+  branches?: { when: string; then: string }[];
+  table?: { cols: string[]; rows: string[][] };
+  sides?: { base: { cite: string; text: string }; exp: { cite: string; text: string } };
+  placeholder?: string; // no test-set row behind it: says so on screen
   flagged?: { by: string; note: string };
   stale?: string;
 };

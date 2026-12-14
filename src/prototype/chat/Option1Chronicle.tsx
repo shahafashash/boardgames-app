@@ -7,14 +7,16 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Feather, Send, X, CornerDownRight, ListOrdered, Flag, TriangleAlert, Square, BookmarkCheck, Clock, ArrowUpRight, ChevronDown } from "lucide-react";
 import { Seal, TaperRule } from "../visual-direction/VariantA";
-import { ChatShell, Avatar, PagePeek, ClearingSketch, mark, useWait, waitLabel, f, root, wingspan } from "./parts";
+import { ChatShell, Avatar, PagePeek, mark, useWait, waitLabel, f, root, wingspan, headline, ShapeIcon, Forms, Placeholder, SketchFor, CaseLabel } from "./parts";
+import { catalogue } from "./catalogue";
 import { rootChat, wingspanChat, asking, queued, found, typingRepeat, typingOtherGame, expansionsInPlay, isDivider, type Exchange, type Item } from "./content";
 
 export const name1 = "Chronicle";
 
-function MiniSeal({ kind }: { kind: Exchange["kind"] }) {
+function MiniSeal({ kind, shape }: { kind: Exchange["kind"]; shape?: Exchange["shape"] }) {
+  if (kind === "shown") return <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-[1.5px] border-[var(--page-ink)] text-[var(--page-ink)]" aria-hidden><ShapeIcon shape={shape} size={14} /></span>;
   const bg = kind === "ruling" ? "var(--seal)" : kind === "ask" ? "var(--gold)" : "#6b6155";
-  const ch = kind === "ruling" ? "§" : kind === "ask" ? "?" : "—";
+  const ch = kind === "ruling" ? "§" : kind === "ask" ? "?" : kind === "failed" ? "!" : "—";
   return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${f.serif} text-[15px] font-bold`} style={{ background: bg, color: kind === "ask" ? "var(--gold-ink)" : "#fbe5cf" }} aria-hidden>{ch}</span>;
 }
 
@@ -30,8 +32,16 @@ function BrokenSeal({ ch }: { ch: string }) {
   );
 }
 
-const headerFor = (e: Exchange) =>
-  e.kind === "ask" ? "A question back" : e.kind === "gap" ? "Not in the Rulebook" : e.kind === "outside" ? "Not in the Rulebook" : e.verdict!;
+const headerFor = (e: Exchange) => headline(e).text;
+
+/* A Caption's mark: an open ink frame with the kind of picture, never a seal. */
+function TitleMark({ e }: { e: Exchange }) {
+  return (
+    <div className="grid h-[62px] w-[62px] shrink-0 place-items-center rounded-full border-2 border-[var(--page-ink)]/70 text-[var(--page-ink)]" aria-hidden>
+      <div className="grid h-[50px] w-[50px] place-items-center rounded-full border border-dashed border-[var(--page-ink)]/50"><ShapeIcon shape={e.shape} size={24} /></div>
+    </div>
+  );
+}
 
 function Exchange1({ e, items, live }: { e: Exchange; items: Item[]; live?: React.ReactNode }) {
   const parent = e.followsUp ? (items.find((i) => !isDivider(i) && i.id === e.followsUp) as Exchange | undefined) : undefined;
@@ -51,10 +61,10 @@ function Exchange1({ e, items, live }: { e: Exchange; items: Item[]; live?: Reac
       {live ?? (
         <>
           <div className="mt-4 flex items-center gap-3.5">
-            {e.kind === "ruling" ? <Seal text="§" /> : <BrokenSeal ch={e.kind === "ask" ? "?" : "—"} />}
+            {e.kind === "ruling" ? <Seal text="§" /> : e.kind === "shown" ? <TitleMark e={e} /> : <BrokenSeal ch={e.kind === "ask" ? "?" : e.kind === "failed" ? "!" : "—"} />}
             <div>
-              <div className={`${f.sc} text-[30px] font-extrabold leading-[0.95] ${e.kind === "ruling" ? "text-[var(--blood)]" : e.kind === "ask" ? "text-[#8a5d0f]" : "text-[var(--page-muted)]"}`}>{headerFor(e)}{e.kind === "ruling" ? "." : ""}</div>
-              {e.verdictNote && <div className={`${f.serif} mt-1 text-[16px] italic text-[var(--page-muted)]`}>{e.verdictNote}</div>}
+              <div className={`${f.sc} ${e.kind === "shown" ? "text-[25px] font-bold" : "text-[30px] font-extrabold"} leading-[0.95] ${e.kind === "ruling" ? "text-[var(--blood)]" : e.kind === "ask" ? "text-[#8a5d0f]" : e.kind === "shown" ? "text-[var(--page-ink)]" : "text-[var(--page-muted)]"}`}>{headerFor(e)}{e.kind === "ruling" ? "." : ""}</div>
+              {headline(e).note && <div className={`${f.serif} mt-1 text-[16px] italic text-[var(--page-muted)]`}>{e.kind === "shown" && <span className={`${f.sans} not-italic mr-1.5 rounded-sm border border-[var(--page-muted)]/50 px-1.5 py-px text-[11px] font-semibold uppercase tracking-wider`}>No ruling</span>}{headline(e).note}</div>}
             </div>
           </div>
           <TaperRule />
@@ -83,8 +93,12 @@ function Body({ e }: { e: Exchange }) {
           <PagePeek c={e.cites.find((c) => c.label === e.quote!.cite) ?? e.cites[0]} w={44} />
         </blockquote>
       )}
-      <p className={`${f.serif} text-[18px] leading-relaxed`}>{e.answer}</p>
-      {e.sketch && <div className="my-3 rounded-sm border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><ClearingSketch /></div>}
+      <Placeholder e={e} />
+      {e.kind === "shown" && e.sketch && <div className="mb-3 rounded-sm border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><SketchFor e={e} /></div>}
+      <p className={`${f.serif} text-[18px] leading-relaxed ${e.kind === "failed" ? "opacity-60" : ""}`}>{e.answer}</p>
+      {e.kind === "failed" && <button className={`mt-2 h-11 rounded-full bg-[var(--blood)] px-5 ${f.sc} text-[16px] font-bold text-[#fbe5cf]`}>Ask again</button>}
+      <Forms e={e} />
+      {e.kind !== "shown" && e.sketch && <div className="my-3 rounded-sm border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><SketchFor e={e} /></div>}
       {e.offBook && (
         <div className="mt-3 rounded-sm border border-dashed border-[var(--page-muted)]/70 px-3.5 py-3" style={{ background: "color-mix(in srgb, var(--page) 80%, #8a7a60)" }}>
           <div className={`flex items-center gap-1.5 ${f.sc} text-[14px] font-bold tracking-wider text-[var(--page-muted)]`}><Feather size={14} /> Not from the Rulebook</div>
@@ -113,9 +127,9 @@ function Body({ e }: { e: Exchange }) {
 function FoldedRow({ e, onOpen }: { e: Exchange; onOpen: () => void }) {
   return (
     <button onClick={onOpen} className="flex w-full items-center gap-3 border-b border-[var(--page-muted)]/25 py-2.5 text-left">
-      <MiniSeal kind={e.kind} />
+      <MiniSeal kind={e.kind} shape={e.shape} />
       <div className="min-w-0 flex-1">
-        <div className={`${f.sc} text-[16px] font-bold leading-tight ${e.kind === "ruling" ? "text-[var(--blood)]" : "text-[var(--page-muted)]"}`}>{headerFor(e)}</div>
+        <div className={`${f.sc} text-[16px] font-bold leading-tight ${e.kind === "ruling" ? "text-[var(--blood)]" : e.kind === "shown" ? "text-[var(--page-ink)]" : "text-[var(--page-muted)]"}`}>{headerFor(e)}</div>
         <div className={`${f.serif} truncate text-[15px] italic`}>{e.question}</div>
       </div>
       <span className={`${f.sans} shrink-0 text-[12px] text-[var(--page-muted)]`}>{e.by}<br />{e.at}</span>
@@ -424,7 +438,36 @@ function SavedState() {
   );
 }
 
+/* Every kind of answer, one after another, plus how they all look folded. */
+function AnswersState() {
+  const all = catalogue.flatMap((g) => g.cases);
+  return (
+    <ChatShell game={root} title="Every kind of answer" sub="Catalogue · 17 cases · not a real Chat">
+      <div className="pb-10">
+        <div className="relative mt-5 rounded-sm px-4 pt-5 pb-4 sm:px-7 shadow-[0_18px_50px_rgba(0,0,0,.45)] grain" style={{ background: "var(--page)", color: "var(--page-ink)" }}>
+          <div className={`mb-1 ${f.sc} text-[13px] tracking-[.14em] text-[var(--page-muted)]`}>Folded, as in a long Chat</div>
+          {all.map((c) => <FoldedRow key={c.e.id + c.n} e={c.e} onOpen={() => document.getElementById("case-" + c.e.id)?.scrollIntoView({ behavior: "smooth" })} />)}
+        </div>
+        {catalogue.map((g) => (
+          <section key={g.title} className="mt-10">
+            <h2 className={`${f.sc} text-[22px] font-bold tracking-wide text-[var(--gold)]`}>{g.title}</h2>
+            <p className={`${f.serif} italic text-[var(--muted)]`}>{g.blurb}</p>
+            {g.cases.map((c) => (
+              <div key={c.e.id + c.n} id={"case-" + c.e.id} className="mt-4 scroll-mt-20 rounded-sm px-4 pt-4 pb-5 sm:px-7 shadow-[0_18px_50px_rgba(0,0,0,.45)] grain" style={{ background: "var(--page)", color: "var(--page-ink)" }}>
+                <CaseLabel n={c.n} name={c.name} row={c.e.row} tone="page" />
+                <Exchange1 e={{ ...c.e, followsUp: undefined }} items={[]} />
+              </div>
+            ))}
+          </section>
+        ))}
+        <p className={`mt-8 ${f.serif} italic text-[var(--muted)]`}>Case 16, a Question about another Game, is the “Another Game” screen.</p>
+      </div>
+    </ChatShell>
+  );
+}
+
 export function Option1({ state }: { state: string }) {
+  if (state === "answers") return <AnswersState />;
   if (state === "start") return <StartState />;
   if (state === "typing") return <TypingState />;
   if (state === "nudge") return <NudgeState />;

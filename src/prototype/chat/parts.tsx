@@ -2,10 +2,10 @@
 // PROTOTYPE — pieces shared by the three Chat options (#78). Throwaway.
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, Library, Dices, Swords } from "lucide-react";
+import { ChevronLeft, Library, Dices, Swords, Workflow, Map as MapIcon, LayoutTemplate, Columns3, BookOpen } from "lucide-react";
 import { Crest } from "../visual-direction/VariantA";
 import { games } from "../visual-direction/data";
-import type { Cite, Exchange } from "./content";
+import type { Cite, Exchange, Shape } from "./content";
 
 export const root = games.find((g) => g.id === "root")!;
 export const wingspan = games.find((g) => g.id === "wingspan")!;
@@ -178,3 +178,178 @@ export function BackChevron() {
 
 /** How a citation is marked: § clause for numbered Rules, page for heading-scoped ones. */
 export const mark = (c: { label: string; page?: number }) => (c.page ? `p. ${c.page}` : `§ ${c.label}`);
+
+/* ── Headlines: one per answer, four kinds (+ "stopped"). ── */
+export function headline(e: Exchange): { text: string; note?: string } {
+  switch (e.kind) {
+    case "ruling": return { text: e.verdict!, note: e.verdictNote };
+    case "shown": return { text: e.title!, note: e.headNote ?? shapeName[e.shape ?? "flowchart"] };
+    case "ask": return { text: "A question back", note: e.headNote ?? `Answer ${e.by} and the ruling follows` };
+    case "gap": return { text: "Not in the Rulebook", note: e.headNote ?? "The table decides" };
+    case "outside": return { text: "Not in the Rulebook", note: e.headNote ?? "A suggestion follows" };
+    case "failed": return { text: "The answer stopped", note: e.headNote };
+  }
+}
+export const shapeName: Record<Shape, string> = {
+  flowchart: "A flowchart", scene: "A table scene", anatomy: "The parts of a component", comparison: "A comparison", term: "A term explained",
+};
+export function ShapeIcon({ shape, size = 18 }: { shape?: Shape; size?: number }) {
+  const I = shape === "scene" ? MapIcon : shape === "anatomy" ? LayoutTemplate : shape === "comparison" ? Columns3 : shape === "term" ? BookOpen : Workflow;
+  return <I size={size} strokeWidth={1.7} aria-hidden />;
+}
+
+/* ── Body forms beyond plain text: steps, a worked sum, branches, a table, base vs Expansion. ── */
+export function Forms({ e, tone = "page" }: { e: Exchange; tone?: "page" | "dark" }) {
+  const ink = tone === "page" ? "var(--page-ink)" : "var(--ink)";
+  const muted = tone === "page" ? "var(--page-muted)" : "var(--muted)";
+  const line = tone === "page" ? "color-mix(in srgb, var(--page-muted) 35%, transparent)" : "var(--line)";
+  return (
+    <>
+      {e.steps && (
+        <ol className="mt-3 space-y-2" style={{ color: ink }}>
+          {e.steps.map((s, i) => (
+            <li key={i} className="flex gap-3">
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${f.sc} text-[15px] font-bold`} style={{ border: `1.5px solid var(--blood)`, color: "var(--blood)" }}>{i + 1}</span>
+              <span className={`${f.serif} pt-0.5 text-[17px] leading-snug`}>{s}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {e.sum && (
+        <div className="mt-3 rounded-sm px-3 py-2" style={{ border: `1px solid ${line}`, color: ink }}>
+          {e.sum.map((r, i) => (
+            <div key={i} className="flex items-baseline gap-3 py-1" style={{ borderTop: i ? `1px dashed ${line}` : undefined }}>
+              <span className={`${f.serif} flex-1 text-[17px] ${r.value ? "" : "italic"}`} style={{ color: r.value ? ink : muted }}>{r.line}</span>
+              {r.value && <span className={`${f.sc} text-[18px] font-bold`} style={{ color: i === e.sum!.length - 2 || i === e.sum!.length - 1 ? "var(--blood)" : ink }}>= {r.value}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {e.branches && (
+        <div className="mt-3 space-y-2">
+          {e.branches.map((b, i) => (
+            <div key={i} className="rounded-sm px-3 py-2" style={{ borderLeft: "3px solid var(--blood)", background: tone === "page" ? "rgba(0,0,0,.035)" : "var(--bg-2)", color: ink }}>
+              <div className={`${f.sc} text-[15px] font-bold tracking-wide`} style={{ color: "var(--blood)" }}>{b.when}</div>
+              <div className={`${f.serif} text-[17px] leading-snug`}>{b.then}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {e.table && (
+        <table className={`mt-3 w-full border-collapse ${f.serif} text-[17px]`} style={{ color: ink }}>
+          <thead>
+            <tr>{e.table.cols.map((c) => <th key={c} className={`${f.sc} py-1.5 text-left text-[14px] tracking-wider`} style={{ color: muted, borderBottom: `1.5px solid var(--blood)` }}>{c}</th>)}</tr>
+          </thead>
+          <tbody>
+            {e.table.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={`py-1.5 ${j === 0 ? "pr-3" : ""}`} style={{ borderBottom: `1px solid ${line}` }}>{c}</td>)}</tr>)}
+          </tbody>
+        </table>
+      )}
+      {e.sides && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {([["Base game", e.sides.base, false], ["Expansion · applies now", e.sides.exp, true]] as const).map(([label, s, now]) => (
+            <div key={label} className="rounded-sm px-3 py-2" style={{ border: now ? "1.5px solid var(--blood)" : `1px dashed ${line}`, color: ink, opacity: now ? 1 : 0.75 }}>
+              <div className={`${f.sc} text-[13px] font-bold tracking-wider`} style={{ color: now ? "var(--blood)" : muted }}>{label}</div>
+              <div className={`${f.serif} text-[16px] italic leading-snug ${now ? "" : "line-through decoration-1"}`}>{s.text}</div>
+              <div className={`${f.sans} mt-1 text-[12px]`} style={{ color: muted }}>{s.cite}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Placeholder({ e, tone = "page" }: { e: Exchange; tone?: "page" | "dark" }) {
+  if (!e.placeholder) return null;
+  return (
+    <div className={`mb-2 rounded-sm px-2.5 py-1.5 ${f.sans} text-[12px] leading-snug`} style={{ border: "1px dashed #b5893a", color: tone === "page" ? "#7a5410" : "#d9a441" }}>
+      Prototype note: {e.placeholder}
+    </div>
+  );
+}
+
+export function SketchFor({ e }: { e: Exchange }) {
+  if (e.sketch === "clearing") return <ClearingSketch />;
+  if (e.sketch === "round") return <RoundSketch />;
+  if (e.sketch === "card") return <CardSketch />;
+  return null;
+}
+
+/* ── K1 Sketch: the combat round as a flowchart (Slay the Spire, p12–13). ── */
+export function RoundSketch() {
+  const ink = "var(--page-ink)", muted = "var(--page-muted)", blood = "#b23a2f";
+  const you = ["Reset Energy to 3, Block to 0", "Draw 5 cards", "Roll the die", "Start-of-turn abilities", "Play cards", "End-of-turn abilities", "Discard your hand"];
+  const them = ["Remove enemy Block", "Enemies act: top row first, left to right, Bosses last", "Move the cube"];
+  const box = (x: number, y: number, w: number, t: string, k: string, c = ink) => (
+    <g key={k}>
+      <rect x={x} y={y} width={w} height="26" rx="3" fill="rgba(255,255,255,.35)" stroke={c} strokeWidth="1.3" />
+      <text x={x + w / 2} y={y + 17} textAnchor="middle" fontSize="11.5" fill={ink} fontFamily="var(--font-alegreya-sans)">{t}</text>
+    </g>
+  );
+  return (
+    <figure className="w-full">
+      <svg viewBox="0 0 330 420" className="w-full" role="img" aria-label="A combat round: your turn (reset energy and block, draw 5, roll the die, start-of-turn abilities, play cards, end-of-turn abilities, discard your hand), then the enemy turn (remove enemy block, enemies act, move the cube), then repeat.">
+        <text x="10" y="16" fontSize="13" fontWeight="700" fill={blood} fontFamily="var(--font-alegreya-sc)">YOUR TURN</text>
+        {you.map((t, i) => box(10, 24 + i * 34, 220, t, "y" + i, i === 4 ? blood : ink))}
+        {you.slice(1).map((_, i) => <path key={"a" + i} d={`M120 ${50 + i * 34}v8`} stroke={muted} strokeWidth="1.3" markerEnd="url(#ar)" />)}
+        <text x="10" y={24 + 7 * 34 + 20} fontSize="13" fontWeight="700" fill={blood} fontFamily="var(--font-alegreya-sc)">ENEMY TURN</text>
+        {them.map((t, i) => box(10, 24 + 7 * 34 + 28 + i * 34, 300, t, "t" + i))}
+        <path d={`M120 ${24 + 6 * 34 + 26}v24`} stroke={muted} strokeWidth="1.3" markerEnd="url(#ar)" />
+        {them.slice(1).map((_, i) => <path key={"b" + i} d={`M160 ${24 + 7 * 34 + 54 + i * 34}v8`} stroke={muted} strokeWidth="1.3" markerEnd="url(#ar)" />)}
+        <path d={`M310 ${24 + 7 * 34 + 28 + 2 * 34 + 13} h12 V37 H236`} fill="none" stroke={blood} strokeWidth="1.5" strokeDasharray="4 3" markerEnd="url(#arB)" />
+        <text x="318" y="200" fontSize="11" fill={blood} fontFamily="var(--font-alegreya)" fontStyle="italic" transform="rotate(90 318 200)" textAnchor="middle">repeat</text>
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill={muted} /></marker>
+          <marker id="arB" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill={blood} /></marker>
+        </defs>
+      </svg>
+    </figure>
+  );
+}
+
+/* ── K3 Sketch: a player card with its parts labelled (shapes only, no real card art). ── */
+export function CardSketch() {
+  const ink = "var(--page-ink)", muted = "var(--page-muted)", blood = "#b23a2f";
+  const label = (x: number, y: number, tx: number, ty: number, t: string, sub: string, anchor: "start" | "end") => (
+    <g>
+      <path d={`M${x} ${y} L${tx} ${ty}`} stroke={blood} strokeWidth="1.2" />
+      <circle cx={x} cy={y} r="3" fill={blood} />
+      <text x={tx + (anchor === "start" ? 4 : -4)} y={ty - 2} textAnchor={anchor} fontSize="12.5" fontWeight="700" fill={ink} fontFamily="var(--font-alegreya-sans)">{t}</text>
+      <text x={tx + (anchor === "start" ? 4 : -4)} y={ty + 12} textAnchor={anchor} fontSize="10.5" fill={muted} fontFamily="var(--font-alegreya-sans)">{sub}</text>
+    </g>
+  );
+  return (
+    <figure className="w-full">
+      <svg viewBox="0 0 360 230" className="w-full" role="img" aria-label="A player card: energy cost at top left, the name on a banner whose colour shows rarity, the card type, and the effect text.">
+        <rect x="115" y="15" width="110" height="160" rx="8" fill="#e9dcc0" stroke={ink} strokeWidth="1.5" />
+        <rect x="123" y="58" width="94" height="52" rx="2" fill="rgba(60,40,20,.15)" />
+        <path d="M108 42h124l-6 9 6 9H108l6-9z" fill="#8a8a8a" stroke={ink} strokeWidth="1" />
+        <circle cx="118" cy="22" r="13" fill="#c9672a" stroke={ink} strokeWidth="1.3" />
+        <text x="118" y="27" textAnchor="middle" fontSize="14" fontWeight="700" fill="#fff" fontFamily="var(--font-alegreya-sans)">1</text>
+        <rect x="150" y="112" width="40" height="11" rx="2" fill="rgba(60,40,20,.25)" />
+        {[0, 1, 2].map((i) => <rect key={i} x="128" y={132 + i * 11} width={i === 2 ? 50 : 84} height="5" rx="2" fill="rgba(60,40,20,.3)" />)}
+        {label(108, 22, 70, 22, "Energy cost", "top left", "end")}
+        {label(230, 51, 262, 44, "Name banner", "colour = rarity", "start")}
+        {label(170, 117, 262, 110, "Card type", "Attack · Skill · Power", "start")}
+        {label(130, 143, 112, 172, "Effect text", "green when upgraded", "end")}
+        <g fontFamily="var(--font-alegreya-sans)" fontSize="11">
+          {[["#8a8a8a", "Common"], ["#3d6fa8", "Uncommon"], ["#c99a2a", "Rare"]].map(([c, t], i) => (
+            <g key={t} transform={`translate(${60 + i * 90} 205)`}><rect width="14" height="10" rx="2" fill={c} /><text x="18" y="9" fill={ink}>{t}</text></g>
+          ))}
+        </g>
+      </svg>
+    </figure>
+  );
+}
+
+/* ── Small label above each catalogue case. ── */
+export function CaseLabel({ n, name, row, tone = "dark" }: { n: string; name: string; row: string; tone?: "page" | "dark" }) {
+  return (
+    <div className={`mb-2 flex items-center gap-2 ${f.sans} text-[12px] font-semibold uppercase tracking-[.12em]`} style={{ color: tone === "page" ? "var(--page-muted)" : "var(--muted)" }}>
+      <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5" style={{ background: "var(--gold)", color: "var(--gold-ink)" }}>Case {n}</span>
+      <span className="truncate">{name}</span>
+      <span className="ml-auto shrink-0 normal-case tracking-normal opacity-80">{row === "—" ? "no test-set row" : `test set ${row}`}</span>
+    </div>
+  );
+}

@@ -8,7 +8,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { Feather, Send, Flag, TriangleAlert, Square, ChevronDown, ChevronRight, BookOpen, History, ArrowRight } from "lucide-react";
-import { ChatShell, Avatar, PagePeek, ClearingSketch, mark, useWait, waitLabel, f, root, wingspan } from "./parts";
+import { ChatShell, Avatar, PagePeek, mark, useWait, waitLabel, f, root, wingspan, headline, ShapeIcon, Forms, Placeholder, SketchFor, CaseLabel } from "./parts";
+import { catalogue } from "./catalogue";
 import { rootChat, wingspanChat, asking, queued, found, earlier, typingRepeat, typingOtherGame, expansionsInPlay, isDivider, type Exchange, type Item, type Divider } from "./content";
 
 export const name3 = "Chapters";
@@ -29,6 +30,8 @@ function chapters(items: Item[]): Chapter[] {
 function Tag({ e, big }: { e: Exchange; big?: boolean }) {
   const s = big ? "text-[15px] px-2.5 py-1" : "text-[13px] px-2 py-0.5";
   if (e.kind === "ruling") return <span className={`inline-block rounded-sm bg-[var(--seal)] ${s} ${f.sc} font-bold tracking-wide text-[#f8e3cc]`}>{e.verdict}</span>;
+  if (e.kind === "shown") return <span className={`inline-flex items-center gap-1.5 border-b-2 border-dotted border-[var(--ink)]/60 ${big ? "text-[15px] py-1" : "text-[13px] py-0.5"} ${f.sc} font-bold tracking-wide text-[var(--ink)]`}><ShapeIcon shape={e.shape} size={big ? 15 : 13} />{e.title}</span>;
+  if (e.kind === "failed") return <span className={`inline-block rounded-sm border border-dashed border-[#e0816f] ${s} ${f.sc} font-bold tracking-wide text-[#e0816f]`}>The answer stopped</span>;
   if (e.kind === "ask") return <span className={`inline-block rounded-sm border border-[var(--gold)] ${s} ${f.sc} font-bold tracking-wide text-[var(--gold)]`}>Question back</span>;
   return <span className={`inline-block rounded-sm border border-[var(--muted)]/70 ${s} ${f.sc} font-bold tracking-wide text-[var(--muted)]`}>Not in the Rulebook</span>;
 }
@@ -51,7 +54,7 @@ function Entry({ e, first }: { e: Exchange; first: boolean }) {
     <article id={e.id} className={`grid gap-x-6 gap-y-3 lg:grid-cols-[1fr_230px] ${first ? "" : "mt-7 border-l-2 border-[var(--gold)]/40 pl-4 lg:ml-1"}`}>
       <div className="min-w-0">
         <Tag e={e} big />
-        {e.verdictNote && <span className={`ml-2 ${f.serif} text-[15px] italic text-[var(--muted)]`}>{e.verdictNote}</span>}
+        {headline(e).note && <span className={`ml-2 ${f.serif} text-[15px] italic text-[var(--muted)]`}>{e.kind === "shown" ? "no ruling · " : ""}{headline(e).note}</span>}
         <div className={`mt-2 flex items-center gap-2 ${f.sans} text-[13px] text-[var(--muted)]`}><Avatar name={e.by} size={20} /> {e.by} · {e.at}{!first && " · follow-up"}</div>
         <p className={`mt-1 ${f.serif} text-[20px] font-medium italic leading-snug`}>{e.question}</p>
         {e.stale && (
@@ -60,8 +63,12 @@ function Entry({ e, first }: { e: Exchange; first: boolean }) {
           </div>
         )}
         {e.quote && <p className={`mt-3 border-l-2 border-[var(--blood)] pl-3 ${f.serif} text-[17px] italic leading-snug text-[var(--muted)]`}>{e.quote.text} <span className={`${f.sc} not-italic font-bold text-[var(--blood)]`}>{mark(e.cites.find((c) => c.label === e.quote!.cite) ?? { label: e.quote.cite })}</span></p>}
-        <p className={`mt-3 ${f.serif} text-[18px] leading-relaxed`}>{e.answer}</p>
-        {e.sketch && <div className="mt-3 rounded-sm p-2 grain" style={{ background: "var(--page)" }}><ClearingSketch /></div>}
+        <div className="mt-3"><Placeholder e={e} tone="dark" /></div>
+        {e.kind === "shown" && e.sketch && <div className="mt-3 rounded-sm p-2 grain" style={{ background: "var(--page)" }}><SketchFor e={e} /></div>}
+        <p className={`mt-3 ${f.serif} text-[18px] leading-relaxed ${e.kind === "failed" ? "opacity-60" : ""}`}>{e.answer}</p>
+        {e.kind === "failed" && <button className={`mt-2 h-11 rounded-sm bg-[var(--gold)] px-5 ${f.sc} text-[16px] font-bold text-[var(--gold-ink)]`}>Ask again</button>}
+        <Forms e={e} tone="dark" />
+        {e.kind !== "shown" && e.sketch && <div className="mt-3 rounded-sm p-2 grain" style={{ background: "var(--page)" }}><SketchFor e={e} /></div>}
         {e.offBook && (
           <aside className="mt-3 rounded-sm border border-dashed border-[var(--muted)]/60 px-3.5 py-3">
             <div className={`flex items-center gap-1.5 ${f.sc} text-[14px] font-bold tracking-wider text-[var(--muted)]`}><Feather size={14} /> Not from the Rulebook</div>
@@ -375,7 +382,43 @@ function StartState() {
   );
 }
 
+/* Every kind of answer as its own entry, with the contents lines (tag + Question) at the top. */
+function AnswersState() {
+  const all = catalogue.flatMap((g) => g.cases);
+  return (
+    <ChatShell game={root} title="Every kind of answer" sub="Catalogue · 17 cases · not a real Chat" wide>
+      <div className="mx-auto max-w-[900px] pb-10">
+        <div className={`mt-5 ${f.sc} text-[14px] tracking-[.14em] text-[var(--gold)]`}>Contents, as in a long Chat</div>
+        <ol className="mt-1">
+          {all.map((c) => (
+            <li key={c.e.id + c.n}>
+              <a href={"#" + c.e.id} className="block border-b border-[var(--line)] py-2.5">
+                <Tag e={c.e} />
+                <div className={`mt-1 ${f.serif} truncate text-[16px] italic`}>{c.e.question}</div>
+              </a>
+            </li>
+          ))}
+        </ol>
+        {catalogue.map((g) => (
+          <section key={g.title} className="mt-10">
+            <h2 className={`${f.sc} text-[22px] font-bold tracking-wide text-[var(--gold)]`}>{g.title}</h2>
+            <p className={`${f.serif} italic text-[var(--muted)]`}>{g.blurb}</p>
+            {g.cases.map((c) => (
+              <div key={c.e.id + c.n} className="mt-6 scroll-mt-20 border-t border-[var(--line)] pt-4">
+                <CaseLabel n={c.n} name={c.name} row={c.e.row} />
+                <Entry e={{ ...c.e, followsUp: undefined }} first />
+              </div>
+            ))}
+          </section>
+        ))}
+        <p className={`mt-8 ${f.serif} italic text-[var(--muted)]`}>Case 16, a Question about another Game, is the “Another Game” screen.</p>
+      </div>
+    </ChatShell>
+  );
+}
+
 export function Option3({ state }: { state: string }) {
+  if (state === "answers") return <AnswersState />;
   if (state === "start") return <StartState />;
   if (state === "typing") return <TypingState />;
   if (state === "nudge") return <NudgeState />;

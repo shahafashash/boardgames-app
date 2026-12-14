@@ -7,17 +7,23 @@ import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Feather, Send, CornerDownRight, Flag, TriangleAlert, Square, Plus, ChevronLeft, ChevronRight, Hourglass, ArrowUpRight, History, X } from "lucide-react";
 import { Seal } from "../visual-direction/VariantA";
-import { ChatShell, Avatar, PagePeek, ClearingSketch, mark, useWait, waitLabel, f, root, wingspan } from "./parts";
+import { ChatShell, Avatar, PagePeek, mark, useWait, waitLabel, f, root, wingspan, headline, ShapeIcon, Forms, Placeholder, SketchFor, CaseLabel } from "./parts";
+import { catalogue } from "./catalogue";
 import { Crest } from "../visual-direction/VariantA";
 import { rootChat, wingspanChat, asking, queued, found, earlier, typingRepeat, typingOtherGame, expansionsInPlay, isDivider, type Exchange, type Item } from "./content";
 
 export const name2 = "Deck of Rulings";
 
-const ribbon = (e: Exchange) =>
-  e.kind === "ruling" ? { text: e.verdict!, bg: "var(--seal)", fg: "#fbe5cf", sub: e.verdictNote }
-  : e.kind === "ask" ? { text: "A question back", bg: "#b5893a", fg: "#1a1208", sub: `Answer ${e.by} and the ruling follows` }
-  : e.kind === "gap" ? { text: "Not in the Rulebook", bg: "#5f574c", fg: "#f1e6cc", sub: "The table decides" }
-  : { text: "Not in the Rulebook", bg: "#5f574c", fg: "#f1e6cc", sub: "A suggestion follows" };
+/* Ribbon colours by headline kind: oxblood ruling, ink-blue Caption (no ruling), gold question back, grey not covered / stopped. */
+const ribbon = (e: Exchange) => {
+  const h = headline(e);
+  const c = e.kind === "ruling" ? { bg: "var(--seal)", fg: "#fbe5cf" }
+    : e.kind === "shown" ? { bg: "#24384a", fg: "#e6eef2" }
+    : e.kind === "ask" ? { bg: "#b5893a", fg: "#1a1208" }
+    : e.kind === "failed" ? { bg: "#3b342c", fg: "#f1e6cc" }
+    : { bg: "#5f574c", fg: "#f1e6cc" };
+  return { text: h.text, sub: h.note, ...c };
+};
 
 const exOf = (items: Item[]) => items.filter((i) => !isDivider(i)) as Exchange[];
 
@@ -48,7 +54,8 @@ function Strip({ items, current, extra }: { items: Item[]; current: string; extr
                 <span className={`${f.sc} truncate text-[14px] font-bold leading-tight lg:pl-2 ${e.kind !== "ruling" ? "opacity-75" : ""}`}>
                   {e.flagged && <Flag size={11} className="mr-1 inline text-[var(--blood)]" />}
                   {e.stale && <TriangleAlert size={11} className="mr-1 inline text-[#b5893a]" />}
-                  {e.kind === "ruling" ? e.verdict : e.kind === "ask" ? "Question back" : "Not in Rulebook"}
+                  {e.kind === "shown" && <span className="mr-1 inline-block align-[-2px]"><ShapeIcon shape={e.shape} size={12} /></span>}
+                  {e.kind === "ruling" || e.kind === "shown" ? headline(e).text : e.kind === "ask" ? "Question back" : e.kind === "failed" ? "Stopped" : "Not in Rulebook"}
                 </span>
               </a>
             </li>
@@ -69,8 +76,8 @@ function Card({ e, items, footer = true }: { e: Exchange; items: Item[]; footer?
     <motion.article id={e.id} initial={{ opacity: 0, y: 24, rotate: 1.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 160, damping: 20 }}
       className="relative rounded-lg shadow-[0_22px_60px_rgba(0,0,0,.5)] grain" style={{ background: "var(--page)", color: "var(--page-ink)" }}>
       <div className="relative rounded-t-lg px-5 pt-4 pb-3.5 pr-20" style={{ background: r.bg, color: r.fg }}>
-        <div className={`${f.sc} text-[30px] font-extrabold leading-none tracking-wide`}>{r.text}</div>
-        {r.sub && <div className={`${f.serif} mt-1 text-[16px] italic opacity-85`}>{r.sub}</div>}
+        <div className={`${f.sc} ${e.kind === "shown" ? "flex items-center gap-2 text-[25px] font-bold" : "text-[30px] font-extrabold"} leading-none tracking-wide`}>{e.kind === "shown" && <ShapeIcon shape={e.shape} size={22} />}{r.text}</div>
+        {r.sub && <div className={`${f.serif} mt-1 text-[16px] italic opacity-85`}>{e.kind === "shown" && <span className={`${f.sans} not-italic mr-1.5 rounded-sm border border-current/50 px-1.5 py-px text-[11px] font-semibold uppercase tracking-wider`}>No ruling</span>}{r.sub}</div>}
         <div className="absolute -bottom-6 right-3 z-10">{e.kind === "ruling" ? <Seal text="§" /> : null}</div>
       </div>
       <div className="px-5 pt-4 pb-4">
@@ -107,8 +114,12 @@ function Card({ e, items, footer = true }: { e: Exchange; items: Item[]; footer?
             </div>
           </div>
         )}
-        <p className={`${f.serif} text-[18px] leading-relaxed`}>{e.answer}</p>
-        {e.sketch && <div className="my-3 rounded-md border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><ClearingSketch /></div>}
+        <Placeholder e={e} />
+        {e.kind === "shown" && e.sketch && <div className="mb-3 rounded-md border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><SketchFor e={e} /></div>}
+        <p className={`${f.serif} text-[18px] leading-relaxed ${e.kind === "failed" ? "opacity-60" : ""}`}>{e.answer}</p>
+        {e.kind === "failed" && <button className={`mt-2 h-11 rounded-md bg-[var(--blood)] px-5 ${f.sc} text-[16px] font-bold text-[#fbe5cf]`}>Ask again</button>}
+        <Forms e={e} />
+        {e.kind !== "shown" && e.sketch && <div className="my-3 rounded-md border border-[var(--page-muted)]/30 bg-black/[.03] p-2"><SketchFor e={e} /></div>}
         {e.offBook && (
           <div className="relative mt-4 -mx-5 px-5 pt-5 pb-3" style={{ background: "color-mix(in srgb, var(--page) 78%, #7a6a50)" }}>
             <svg className="absolute inset-x-0 -top-2 h-3 w-full" preserveAspectRatio="none" viewBox="0 0 100 4" aria-hidden><path d="M0 4 L3 1 L6 3 L9 0 L12 3 L15 1 L18 3 L21 0 L24 2 L27 1 L30 3 L33 0 L36 2 L39 1 L42 3 L45 0 L48 2 L51 1 L54 3 L57 0 L60 2 L63 1 L66 3 L69 0 L72 2 L75 1 L78 3 L81 0 L84 2 L87 1 L90 3 L93 0 L96 2 L100 1 L100 4Z" fill="color-mix(in srgb, var(--page) 78%, #7a6a50)" /></svg>
@@ -378,7 +389,36 @@ function StartState() {
   );
 }
 
+/* Every kind of answer as a card, with the deck strip showing them all side by side. */
+function AnswersState() {
+  const all = catalogue.flatMap((g) => g.cases);
+  const items = all.map((c) => ({ ...c.e, followsUp: undefined }));
+  return (
+    <ChatShell game={root} title="Every kind of answer" sub="Catalogue · 17 cards · not a real Chat" wide>
+      <div className="lg:grid lg:grid-cols-[200px_1fr] lg:gap-8">
+        <div className="sticky top-[63px] z-10 -mx-4 px-4 lg:mx-0 lg:px-0 lg:top-24 lg:self-start" style={{ background: "var(--bg)" }}><Strip items={items} current={items[0].id} /></div>
+        <div className="min-w-0 pb-10">
+          {catalogue.map((g) => (
+            <section key={g.title} className="mt-8">
+              <h2 className={`${f.sc} text-[22px] font-bold tracking-wide text-[var(--gold)]`}>{g.title}</h2>
+              <p className={`${f.serif} italic text-[var(--muted)]`}>{g.blurb}</p>
+              {g.cases.map((c) => (
+                <div key={c.e.id + c.n} className="mt-5 scroll-mt-40">
+                  <CaseLabel n={c.n} name={c.name} row={c.e.row} />
+                  <Card e={{ ...c.e, followsUp: undefined }} items={items} />
+                </div>
+              ))}
+            </section>
+          ))}
+          <p className={`mt-8 ${f.serif} italic text-[var(--muted)]`}>Case 16, a Question about another Game, is the “Another Game” screen.</p>
+        </div>
+      </div>
+    </ChatShell>
+  );
+}
+
 export function Option2({ state }: { state: string }) {
+  if (state === "answers") return <AnswersState />;
   if (state === "start") return <StartState />;
   if (state === "typing") return <TypingState />;
   if (state === "nudge") return <NudgeState />;

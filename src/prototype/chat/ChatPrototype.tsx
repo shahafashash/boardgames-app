@@ -19,6 +19,7 @@ const states = [
   { key: "wait", label: "4 · The 30 s wait" },
   { key: "chat", label: "5 · A long Chat" },
   { key: "saved", label: "6 · Reopened Chat" },
+  { key: "answers", label: "7 · Every kind of answer" },
 ];
 
 export function ChatPrototype() {
