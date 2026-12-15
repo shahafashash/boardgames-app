@@ -1,11 +1,10 @@
 // Runs the app: the API and the Next pages on one port. `npm start`, or `npm run dev`.
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import next from "next";
 import { startServer } from "./app.ts";
+import { dataDirFrom } from "./data-dir.ts";
 
-const dataDir = process.env.GAMENIGHT_DATA_DIR || join(homedir(), "Library", "Application Support", "gamenight");
+const dataDir = dataDirFrom(process.env);
 const port = Number(process.env.PORT ?? 3000);
 
 const pages = next({ dev: process.env.NODE_ENV !== "production", dir: fileURLToPath(new URL("../..", import.meta.url)) });
