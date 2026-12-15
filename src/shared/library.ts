@@ -22,6 +22,22 @@ export type GameDetails = {
 /** A Game in the Library. `version` goes up with each change, so nobody overwrites another's. */
 export type Game = GameDetails & { id: number; version: number };
 
+/**
+ * A Game as the offline list has it. Nulls are what the list doesn't say. `expansions` are names
+ * only. `inLibrary` is the Library's Game when the group already has it.
+ */
+export type ListedGame = Omit<GameDetails, "minPlayers" | "maxPlayers"> & {
+  id: number;
+  year: number | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  expansions: string[];
+  inLibrary: number | null;
+};
+
+/** `total` is how many Games the list holds; null when there is no list. */
+export type ListAnswer = { total: number | null; games: ListedGame[] };
+
 export type LibraryProblem =
   | { problem: "game-exists"; game: Game }
   | { problem: "game-changed"; by: string; game: Game }

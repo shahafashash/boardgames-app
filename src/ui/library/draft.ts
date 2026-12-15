@@ -1,11 +1,11 @@
 // A Game's details while they are being typed.
-import { MODES, type Game, type GameDetails, type Mode } from "@/shared/library";
+import { MODES, type Game, type GameDetails, type ListedGame, type Mode } from "@/shared/library";
 
 export type Draft = { name: string; minPlayers: string; maxPlayers: string; bestWith: string; time: string; weight: string; modes: Mode[] };
 
 export const emptyDraft: Draft = { name: "", minPlayers: "", maxPlayers: "", bestWith: "", time: "", weight: "", modes: [] };
 
-export const draftOf = (game: Game): Draft => ({
+export const draftOf = (game: GameDetails): Draft => ({
   name: game.name,
   minPlayers: String(game.minPlayers),
   maxPlayers: String(game.maxPlayers),
@@ -13,6 +13,15 @@ export const draftOf = (game: Game): Draft => ({
   time: !game.time ? "" : game.time.min === game.time.max ? String(game.time.min) : `${game.time.min}–${game.time.max}`,
   weight: game.weight === null ? "" : String(game.weight),
   modes: game.modes,
+});
+
+const filled = (value: number | null) => (value === null ? "" : String(value));
+
+/** The list's details, ready to change. What it doesn't say is left blank. */
+export const draftFromList = (game: ListedGame): Draft => ({
+  ...draftOf({ ...game, minPlayers: game.minPlayers ?? 0, maxPlayers: game.maxPlayers ?? 0 }),
+  minPlayers: filled(game.minPlayers),
+  maxPlayers: filled(game.maxPlayers),
 });
 
 const players = (text: string) => (/^\s*\d{1,3}\s*$/.test(text) && Number(text) >= 1 ? Number(text) : null);

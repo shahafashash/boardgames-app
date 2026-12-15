@@ -14,9 +14,13 @@ function networkAddress() {
 }
 
 /** Each test gets the app on a free port, over an empty data folder. */
-export const test = base.extend<{ baseURL: string }>({
-  baseURL: async ({}, use) => {
+export const test = base.extend<{ baseURL: string; dataDir: string }>({
+  dataDir: async ({}, use) => {
     const dataDir = await mkdtemp(join(tmpdir(), "gamenight-browser-"));
+    await use(dataDir);
+    await rm(dataDir, { recursive: true, force: true });
+  },
+  baseURL: async ({ dataDir }, use) => {
     const app = spawn(process.execPath, ["src/server/main.ts"], {
       env: { ...process.env, NODE_ENV: "production", PORT: "0", GAMENIGHT_DATA_DIR: dataDir },
       stdio: ["ignore", "pipe", "inherit"],
@@ -33,7 +37,6 @@ export const test = base.extend<{ baseURL: string }>({
     await use(`http://${networkAddress()}:${port}`);
     app.kill("SIGTERM");
     await exited;
-    await rm(dataDir, { recursive: true, force: true });
   },
 });
 
