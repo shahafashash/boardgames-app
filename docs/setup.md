@@ -28,6 +28,12 @@ Needs an Apple silicon Mac with 16 GB of memory and about 20 GB free. The intern
    npm run game-list
    ```
 
+5. To read Rulebooks, install [uv](https://docs.astral.sh/uv/), then (about 2 GB):
+
+   ```sh
+   npm run setup:docling
+   ```
+
 Keep the folder where it is: `gamenight` runs from it.
 
 ## Each Game Night

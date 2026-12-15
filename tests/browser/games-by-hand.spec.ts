@@ -31,6 +31,7 @@ test("a Game is added by hand, corrected and removed", async ({ page, browser, b
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("4");
     await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Not now" }).tap();
 
     await expect(page.getByRole("status").filter({ hasText: "Root is in the Library" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Root.*2–4 pl · time not set · weight not set/ })).toBeVisible();
@@ -116,6 +117,7 @@ test("a laptop adds a Game and reads it from the table", async ({ browser, baseU
   await page.getByLabel("Fewest players").fill("2");
   await page.getByLabel("Most players").fill("4");
   await page.getByLabel("Name").press("Enter");
+  await page.getByRole("button", { name: "Not now" }).tap();
 
   await expect(page.getByRole("cell", { name: "2–4" })).toBeVisible();
   await page.getByLabel("Search the Library").fill("catan");

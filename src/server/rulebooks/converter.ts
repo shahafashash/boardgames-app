@@ -1,0 +1,38 @@
+// The process that turns a PDF into Docling's JSON (tools/convert.py). The process is the boundary:
+// tests put their own command here. It prints a JSON object a line and writes the JSON to a file.
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import type { ReadingProblem } from "../../shared/rules.ts";
+
+const tools = (path: string) => fileURLToPath(new URL(`../../../tools/${path}`, import.meta.url));
+
+export const projectDocling = [tools(".venv/bin/python"), tools("convert.py")];
+
+export function convert(command: string[], pdf: string, out: string, onPages: (pages: number) => void) {
+  const [program, ...args] = command;
+  const child = spawn(program!, [...args, pdf, out], { stdio: ["ignore", "pipe", "pipe"] });
+  let problem: ReadingProblem = "damaged";
+  let complaints = "";
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    let said: { pages?: unknown; error?: unknown };
+    try {
+      said = JSON.parse(line) ?? {};
+    } catch {
+      return; // A library talking to itself.
+    }
+    if (typeof said.pages === "number") onPages(said.pages);
+    if (said.error === "locked") problem = "locked";
+  });
+  child.stderr.on("data", (chunk) => (complaints = (complaints + chunk).slice(-2000)));
+  const done = new Promise<{ ok: true } | { problem: ReadingProblem }>((resolve) => {
+    // Not there at all: the laptop was never set up (`npm run setup:docling`).
+    child.on("error", () => resolve({ problem: "no-reader" }));
+    child.on("close", (code) => {
+      if (code === 0) return resolve({ ok: true });
+      if (complaints) console.error(complaints);
+      resolve({ problem });
+    });
+  });
+  return { done, stop: () => void child.kill("SIGKILL") };
+}

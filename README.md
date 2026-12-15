@@ -8,6 +8,8 @@ On the Host's laptop, `gamenight` starts everything: see [docs/setup.md](docs/se
 
 Needs Node 24 or later. After `npm install`, the browser flow needs `npx playwright install webkit` once.
 
+Reading Rulebooks needs Docling, which is Python: install [uv](https://docs.astral.sh/uv/) and run `npm run setup:docling` once, with internet (about 2 GB into `tools/.venv` and `tools/models`). Tests don't need it.
+
 | To | Run |
 |---|---|
 | Work on it (port 3000, throwaway data) | `npm run dev` |
@@ -31,6 +33,7 @@ src/server/gamenight/  the `gamenight` command (bin/gamenight.js)
 src/server/model/      the one way to Ollama
 src/server/laptop.ts   tells the laptop's own connections from a phone's
 src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API
+tools/                 the Python beside it: convert.py turns a PDF into Docling's JSON
 src/shared/            types and rules both sides use
 src/app/, src/ui/      pages and components; they reach the server only through /api
 tests/api/             tests acting as phones
@@ -42,6 +45,6 @@ tests/fakes/           the fake model and fake Mac programs
 - **Routes** need a sign-in unless marked `open`. A handler gets `me` (the signed-in Member) and `req` (for the connection's real address).
 - **Saved data** is one SQLite database, through Node's built-in `node:sqlite`. A migration that has been released is never edited; add another.
 - **Server code** runs straight from TypeScript with no build step, so it imports with `.ts` extensions and relative paths, and uses no enums or parameter properties.
-- **Testability:** the clock is passed in. Pass randomness in the same way, and fake Ollama, Docling and the reranker at their own process boundary.
+- **Testability:** the clock is passed in. Pass randomness in the same way, and fake Ollama, Docling and the reranker at their own process boundary. A fake process is a small script in `tests/fakes/`; the app is told its command (`startServer({ docling })`, or `GAMENIGHT_DOCLING` as a JSON array for the browser flows), and the test says what it should do through the input it gives.
 - **Mutation targets:** 80% overall, and 90% for the guards that check the model's work, which live in `src/server/guards/`.
 - **Looks:** colour and font tokens are in `src/app/globals.css` (`bg-bg-2`, `text-gold`, `font-sc`, ...). Vellum is the default; `data-theme="candlelit"` on `<html>` is the other. Wording follows the `states?screen=voice` screen of the `prototype/visual-direction` branch.

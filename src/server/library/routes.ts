@@ -10,7 +10,8 @@ const exists = (game: Game) => turnedAway(409, { problem: "game-exists", game })
 const gone = () => turnedAway(404, { problem: "game-gone" });
 const notUnderstood = () => refused(400, { problem: "not-understood" });
 
-export function libraryRoutes(library: Library): Route[] {
+/** `removed` tells whoever keeps things about a Game that one is gone. */
+export function libraryRoutes(library: Library, removed: () => void = () => {}): Route[] {
   return [
     {
       method: "GET",
@@ -41,6 +42,14 @@ export function libraryRoutes(library: Library): Route[] {
         return "exists" in result ? exists(result.exists) : { status: 200, body: { game: result.edited } };
       },
     },
-    { method: "POST", path: "/api/games/remove", handle: ({ body }) => (library.remove(Number(body.id)) ? { status: 200 } : gone()) },
+    {
+      method: "POST",
+      path: "/api/games/remove",
+      handle: ({ body }) => {
+        if (!library.remove(Number(body.id))) return gone();
+        removed();
+        return { status: 200 };
+      },
+    },
   ];
 }
