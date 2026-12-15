@@ -1,6 +1,6 @@
 "use client";
-// Adding a Game, in the step flow: find it in the list, then its details. Expansions and the Rulebook
-// become further steps after these, sharing the draft. Without a list, it starts at the details.
+// Adding a Game, in the step flow: find it in the list, its details, then its Expansions. The Rulebook
+// becomes a further step after these, sharing the draft. Without a list, it starts at the details.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Game, ListedGame } from "@/shared/library";
@@ -10,10 +10,11 @@ import { useSignIn } from "../signed-in";
 import { DetailsFields } from "./details-fields";
 import { draftFromList, emptyDraft, readDraft } from "./draft";
 import { AlreadyThere } from "./exists";
+import { ExpansionPicker, useExpansionPick } from "./expansion-picker";
 import { FindInList, useGameList } from "./game-list";
 import { sameName, sendGame, useGames } from "./games";
 
-const steps = ["Find it", "Details"];
+const steps = ["Find it", "Details", "Expansions"];
 
 export function AddGame() {
   const router = useRouter();
@@ -21,7 +22,8 @@ export function AddGame() {
   const { games } = useGames();
   const [typed, setTyped] = useState("");
   const answer = useGameList(typed);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState<0 | 1 | 2>(0);
+  const pick = useExpansionPick();
   const [picked, setPicked] = useState<ListedGame>();
   /** The list row the details came from; undefined when they are typed. */
   const [from, setFrom] = useState<ListedGame>();
@@ -35,9 +37,12 @@ export function AddGame() {
   if (!answer) return null;
   const listed = answer.total !== null;
   const finding = listed && at === 0;
+  const onExpansions = at === 2;
 
   function toDetails(game: ListedGame | undefined) {
     // Coming back to the same choice keeps what was changed.
+    // Another row has other Expansions.
+    if (game?.id !== from?.id) pick.reset();
     if (game) {
       if (game.id !== from?.id) setDraft(draftFromList(game));
     } else if (from) setDraft({ ...emptyDraft, name: typed.trim() });
@@ -57,21 +62,31 @@ export function AddGame() {
   const library = Array.isArray(games) ? games : [];
   const existing = sameName(library, draft.name) ?? taken;
 
-  async function add() {
+  function toExpansions() {
     if (existing) return setProblem(undefined);
     const read = readDraft(draft);
     if ("wrong" in read) return setProblem(read.wrong);
+    setProblem(undefined);
+    setAt(2);
+  }
+
+  async function add(expansions: string[]) {
+    const read = readDraft(draft);
+    if (busy || "wrong" in read) return;
     setBusy(true);
     setProblem(undefined);
     try {
-      const { status, body } = await sendGame("/api/games", { ...read.details, listId: from?.id });
+      const { status, body } = await sendGame("/api/games", { ...read.details, listId: from?.id, expansions });
       if (status === 201) {
         say(`${body.game!.name} is in the Library`);
         return router.replace("/library");
       }
       // A 401 has raised the sign-in sheet, which says why; what was typed stays.
       if (status === 401) setProblem(undefined);
-      else if (body.problem === "game-exists") setTaken(body.game);
+      else if (body.problem === "game-exists") {
+        setTaken(body.game);
+        setAt(1);
+      }
       else setProblem("The laptop didn't take that. Check the details and try again.");
     } catch {
       setProblem(CANT_REACH);
@@ -82,17 +97,23 @@ export function AddGame() {
   return (
     <Flow
       title="Add a Game"
-      steps={listed ? steps : ["Details"]}
-      at={listed ? at : 0}
+      steps={listed ? steps : steps.slice(1)}
+      at={listed ? at : onExpansions ? 1 : 0}
       closeLabel="Close without adding"
       onClose={close}
-      onBack={listed && at === 1 ? () => (setProblem(undefined), setAt(0)) : undefined}
-      next={!finding ? "Add a Game" : picked || answer.games.length ? "Next" : "Type its details"}
-      onNext={finding ? next : add}
+      onBack={onExpansions ? () => (setProblem(undefined), setAt(1)) : listed && at === 1 ? () => (setProblem(undefined), setAt(0)) : undefined}
+      skip={onExpansions ? { label: "None", onSkip: () => add([]) } : undefined}
+      next={onExpansions ? "Add a Game" : !finding || picked || answer.games.length ? "Next" : "Type its details"}
+      onNext={onExpansions ? () => add(pick.chosen()) : finding ? next : toExpansions}
       busy={busy}
       problem={problem}
     >
-      {finding ? (
+      {onExpansions ? (
+        <>
+          <StepHeading sub="Tick the ones the group has. You can add more later.">Which Expansions?</StepHeading>
+          <ExpansionPicker pick={pick} names={from?.expansions ?? []} />
+        </>
+      ) : finding ? (
         <>
           <StepHeading sub="Search the game list. It's on this laptop, so no internet needed.">Which Game?</StepHeading>
           <FindInList

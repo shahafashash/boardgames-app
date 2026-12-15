@@ -58,6 +58,7 @@ test("a Member adds a Game from the list", async ({ page, baseURL, dataDir }) =>
     await page.getByRole("button", { name: "Next" }).tap();
     await expect(page.getByLabel("Most players")).toHaveValue("5");
     await page.getByRole("button", { name: "Competitive" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
     await page.getByRole("button", { name: "Add a Game" }).tap();
     await expect(page.getByRole("status").filter({ hasText: "Lantern Vale is in the Library" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Lantern Vale.*1–5 pl · 30–90 min · 2\.9/ })).toBeVisible();
@@ -76,7 +77,8 @@ test("a Member adds a Game from the list", async ({ page, baseURL, dataDir }) =>
     await expect(page.getByLabel("Name")).toHaveValue("Twisted Cryptids");
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("5");
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await page.getByRole("button", { name: "None" }).tap();
     await expect(page.getByRole("status").filter({ hasText: "Twisted Cryptids is in the Library" })).toBeVisible();
   });
 

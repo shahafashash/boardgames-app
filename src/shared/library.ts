@@ -1,4 +1,5 @@
 // What phones and the laptop both need to know about the Library.
+import type { Expansion } from "./expansions.ts";
 
 /** In the order they are always shown. */
 export const MODES = ["competitive", "coop", "solo"] as const;
@@ -20,7 +21,7 @@ export type GameDetails = {
 };
 
 /** A Game in the Library. `version` goes up with each change, so nobody overwrites another's. */
-export type Game = GameDetails & { id: number; version: number };
+export type Game = GameDetails & { id: number; version: number; expansions: Expansion[] };
 
 /**
  * A Game as the offline list has it. Nulls are what the list doesn't say. `expansions` are names

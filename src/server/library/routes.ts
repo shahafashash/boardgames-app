@@ -1,6 +1,7 @@
 import type { Game, LibraryProblem } from "../../shared/library.ts";
 import { refused, type Reply, type Route } from "../http.ts";
-import { readDetails } from "./details.ts";
+import { readDetails, readExpansionNames } from "./details.ts";
+import { expansionRoutes } from "./expansion-routes.ts";
 import type { openLibrary } from "./index.ts";
 
 type Library = ReturnType<typeof openLibrary>;
@@ -12,6 +13,7 @@ const notUnderstood = () => refused(400, { problem: "not-understood" });
 
 export function libraryRoutes(library: Library): Route[] {
   return [
+    ...expansionRoutes(library),
     {
       method: "GET",
       path: "/api/game-list",
@@ -23,9 +25,10 @@ export function libraryRoutes(library: Library): Route[] {
       path: "/api/games",
       handle: ({ body, me }) => {
         const details = readDetails(body);
-        if (!details) return notUnderstood();
+        const expansions = readExpansionNames(body.expansions);
+        if (!details || !expansions) return notUnderstood();
         const listId = Number.isSafeInteger(body.listId) && (body.listId as number) > 0 ? (body.listId as number) : null;
-        const result = library.add(details, me.member.name, listId);
+        const result = library.add(details, me.member.name, listId, expansions);
         return "exists" in result ? exists(result.exists) : { status: 201, body: { game: result.added } };
       },
     },
