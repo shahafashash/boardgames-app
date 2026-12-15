@@ -33,7 +33,9 @@ export function EditGame({ game, games }: { game: Game; games: Game[] }) {
     try {
       const { status, body } = await sendGame("/api/games/edit", { ...read.details, id: seen.id, version: seen.version });
       if (status === 200) return back();
-      if (body.problem === "game-changed") {
+      // A 401 has raised the sign-in sheet, which says why; what was typed stays.
+      if (status === 401) setProblem(undefined);
+      else if (body.problem === "game-changed") {
         setSeen(body.game!);
         setDraft(draftOf(body.game!));
         setProblem(`${body.by} just changed this too. Here's the newest version.`);

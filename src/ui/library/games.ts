@@ -4,18 +4,25 @@ import { useCallback, useEffect, useState } from "react";
 import type { Game, GameDetails, LibraryProblem, Mode } from "@/shared/library";
 import { nameKey, type Problem } from "@/shared/members";
 import { call } from "../api";
+import { useSignIn } from "../signed-in";
 
 /** Every Game, A to Z; undefined while loading. */
 export function useGames() {
+  const { me } = useSignIn();
   const [games, setGames] = useState<Game[] | "unreachable">();
-  const load = useCallback(() => {
-    setGames(undefined);
+  const fetchGames = useCallback(() => {
     call<{ games: Game[] }>("GET", "/api/games").then(
-      ({ status, body }) => setGames(status === 200 ? body.games : "unreachable"),
+      // A 401 raises the sign-in sheet; the screen underneath stays as it was.
+      ({ status, body }) => status !== 401 && setGames(status === 200 ? body.games : "unreachable"),
       () => setGames("unreachable"),
     );
   }, []);
-  useEffect(load, [load]);
+  // Again after signing in once more.
+  useEffect(fetchGames, [fetchGames, me.until]);
+  const load = () => {
+    setGames(undefined);
+    fetchGames();
+  };
   return { games, load };
 }
 

@@ -37,7 +37,9 @@ export function AddGame() {
         say(`${body.game!.name} is in the Library`);
         return router.replace("/library");
       }
-      if (body.problem === "game-exists") setTaken(body.game);
+      // A 401 has raised the sign-in sheet, which says why; what was typed stays.
+      if (status === 401) setProblem(undefined);
+      else if (body.problem === "game-exists") setTaken(body.game);
       else setProblem("The laptop didn't take that. Check the details and try again.");
     } catch {
       setProblem(CANT_REACH);

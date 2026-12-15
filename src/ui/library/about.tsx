@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
-import { ConfirmSheet } from "../confirm-sheet";
+import { Sheet } from "../sheet";
 import { useSignIn } from "../signed-in";
 import { MODE_LABEL, NOT_SET, playersText, sendGame, timeText, weightText } from "./games";
 
@@ -70,6 +70,11 @@ function RemoveGame({ game }: { game: Game }) {
   // What goes with it. Expansions, Rulebooks, Chats and Tutorials join this list as the app gains them.
   const goesWith = ["Its details: players, time, weight and Modes"];
 
+  function cancel() {
+    setAsking(false);
+    setProblem(undefined);
+  }
+
   async function remove() {
     if (busy) return;
     setBusy(true);
@@ -80,7 +85,8 @@ function RemoveGame({ game }: { game: Game }) {
         say(`${game.name} is no longer in the Library`);
         return router.replace("/library");
       }
-      setProblem("The laptop didn't remove it. Try again.");
+      // A 401 has raised the sign-in sheet, which says why.
+      if (status !== 401) setProblem("The laptop didn't remove it. Try again.");
     } catch {
       setProblem(CANT_REACH);
     }
@@ -93,17 +99,25 @@ function RemoveGame({ game }: { game: Game }) {
         <Trash2 size={17} aria-hidden /> Remove from the Library
       </button>
       {asking && (
-        <ConfirmSheet
+        <Sheet
           title={`Remove ${game.name}?`}
           sub="It leaves the Library on every phone."
-          confirm="Remove for everyone"
-          onConfirm={remove}
-          onCancel={() => {
-            setAsking(false);
-            setProblem(undefined);
-          }}
-          busy={busy}
-          problem={problem}
+          onClose={cancel}
+          footer={
+            <>
+              <div role="alert" className="font-sans text-[15px] text-blood not-empty:pb-2.5">
+                {problem}
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={cancel} className="h-12 flex-1 rounded-md border border-line font-sc text-[16px]">
+                  Cancel
+                </button>
+                <button type="button" onClick={remove} aria-disabled={busy || undefined} className="h-12 flex-[2] rounded-md bg-blood font-sc text-[17px] font-bold text-on-seal aria-disabled:opacity-60">
+                  Remove for everyone
+                </button>
+              </div>
+            </>
+          }
         >
           <p className="font-sans text-[15px] text-muted">This goes with it:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 font-sans text-[15px] leading-snug">
@@ -111,7 +125,7 @@ function RemoveGame({ game }: { game: Game }) {
               <li key={item}>{item}</li>
             ))}
           </ul>
-        </ConfirmSheet>
+        </Sheet>
       )}
     </div>
   );

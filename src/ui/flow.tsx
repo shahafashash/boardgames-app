@@ -2,7 +2,7 @@
 // The full-screen step flow over the tabs: one question per screen, Back and Next at the thumb.
 import { motion } from "motion/react";
 import { ChevronLeft, X } from "lucide-react";
-import { useModal } from "./modal";
+import { Sheet } from "./sheet";
 
 const quiet = "flex h-12 flex-1 items-center justify-center gap-1 rounded-md border border-line font-sc text-[17px]";
 
@@ -37,10 +37,10 @@ export function Flow({
   children: React.ReactNode;
 }) {
   return (
-    <dialog {...useModal(onClose)} aria-label={title} className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-bg p-0 text-ink outline-none">
+    <Sheet full title={title} onClose={onClose}>
       <form
         noValidate
-        className="flex min-h-full flex-col"
+        className="flex min-h-full w-full shrink-0 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           if (!busy) onNext();
@@ -91,7 +91,7 @@ export function Flow({
           </div>
         </footer>
       </form>
-    </dialog>
+    </Sheet>
   );
 }
 
