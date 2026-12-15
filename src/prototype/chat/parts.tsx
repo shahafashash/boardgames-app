@@ -18,9 +18,9 @@ export const f = {
 
 /* ── Page frame: laptop sidebar, phone header; the Chat is a pushed screen so phone tabs hide. ── */
 export function ChatShell({
-  title, sub, game, children, dock, right, wide,
+  title, sub, game, children, dock, right, wide, member = "Shahaf", backLabel,
 }: {
-  title: string; sub: string; game: typeof root; children: React.ReactNode; dock?: React.ReactNode; right?: React.ReactNode; wide?: boolean;
+  title: string; sub: string; game: typeof root; children: React.ReactNode; dock?: React.ReactNode; right?: React.ReactNode; wide?: boolean; member?: string; backLabel?: string;
 }) {
   const nav = [
     { k: "library", label: "Library", icon: Library },
@@ -38,14 +38,14 @@ export function ChatShell({
           </a>
         ))}
         <div className="mt-auto flex items-center gap-3 border-t border-[var(--line)] pt-4">
-          <Avatar name="Shahaf" size={36} />
-          <div className={`${f.sans} text-sm`}>Shahaf<div className="text-[var(--muted)] text-xs">Signed in · 7 h left</div></div>
+          <Avatar name={member} size={36} />
+          <div className={`${f.sans} text-sm`}>{member}<div className="text-[var(--muted)] text-xs">Signed in · 7 h left</div></div>
         </div>
       </aside>
 
       <div className="min-w-0 flex flex-col min-h-dvh">
         <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--line)] px-2 lg:px-8 pt-[calc(env(safe-area-inset-top)+8px)] pb-2 backdrop-blur" style={{ background: "color-mix(in srgb, var(--bg) 90%, transparent)" }}>
-          <button aria-label="Back to the Game" className="grid h-11 w-11 place-items-center rounded-full text-[var(--muted)] lg:hidden"><ChevronLeft size={22} /></button>
+          <button aria-label={`Back to ${backLabel ?? "the Game"}`} className="grid h-11 w-11 place-items-center rounded-full text-[var(--muted)] lg:hidden"><ChevronLeft size={22} /></button>
           <Crest g={game} size={30} />
           <div className="min-w-0 flex-1 pl-1">
             <div className={`${f.sc} truncate text-[18px] font-bold leading-tight tracking-wide`}>{title}</div>

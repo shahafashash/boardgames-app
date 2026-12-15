@@ -43,7 +43,7 @@ function TitleMark({ e }: { e: Exchange }) {
   );
 }
 
-function Exchange1({ e, items, live }: { e: Exchange; items: Item[]; live?: React.ReactNode }) {
+export function Exchange1({ e, items, live }: { e: Exchange; items: Item[]; live?: React.ReactNode }) {
   const parent = e.followsUp ? (items.find((i) => !isDivider(i) && i.id === e.followsUp) as Exchange | undefined) : undefined;
   return (
     <article id={e.id} className="scroll-mt-24">
@@ -149,7 +149,7 @@ function DividerRow({ text, at }: { text: string; at: string }) {
 }
 
 /* The whole Chat as one page: older exchanges folded to Verdict rows, the last two open. */
-function Page({ items, openLast = 2, live }: { items: Item[]; openLast?: number; live?: React.ReactNode }) {
+export function Page({ items, openLast = 2, live }: { items: Item[]; openLast?: number; live?: React.ReactNode }) {
   const ex = items.filter((i) => !isDivider(i)) as Exchange[];
   const firstOpen = items.indexOf(ex[Math.max(0, ex.length - openLast)]);
   const before = items.slice(0, firstOpen);
@@ -179,7 +179,7 @@ function Page({ items, openLast = 2, live }: { items: Item[]; openLast?: number;
   );
 }
 
-function Index({ items }: { items: Item[] }) {
+export function Index({ items }: { items: Item[] }) {
   return (
     <nav aria-label="Index of rulings" className="hidden xl:block sticky top-24 mt-5 w-[220px] shrink-0 self-start max-h-[calc(100dvh-8rem)] overflow-y-auto">
       <div className={`${f.sc} text-[14px] tracking-[.14em] text-[var(--gold)]`}>Index</div>
@@ -203,7 +203,7 @@ function Index({ items }: { items: Item[] }) {
   );
 }
 
-function AskBar({ text, chip, placeholder = "Ask about Root…", children }: { text?: string; chip?: React.ReactNode; placeholder?: string; children?: React.ReactNode }) {
+export function AskBar({ text, chip, placeholder = "Ask about Root…", children }: { text?: string; chip?: React.ReactNode; placeholder?: string; children?: React.ReactNode }) {
   return (
     <div>
       {children}
@@ -217,7 +217,7 @@ function AskBar({ text, chip, placeholder = "Ask about Root…", children }: { t
   );
 }
 
-function FollowChip({ e }: { e: Exchange }) {
+export function FollowChip({ e }: { e: Exchange }) {
   const [on, setOn] = useState(true);
   if (!on) return null;
   return (
