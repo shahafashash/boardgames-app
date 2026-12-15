@@ -22,6 +22,12 @@ Needs an Apple silicon Mac with 16 GB of memory and about 20 GB free. The intern
    npm link        # puts the `gamenight` command on your PATH
    ```
 
+4. Make the offline game list, which is what "Add a Game" searches (a download of about 110 MB; BoardGameGeek's data, for non-commercial use):
+
+   ```sh
+   npm run game-list
+   ```
+
 Keep the folder where it is: `gamenight` runs from it.
 
 ## Each Game Night

@@ -16,6 +16,7 @@ Needs Node 24 or later. After `npm install`, the browser flow needs `npx playwri
 | Mutation test the server | `npm run test:mutation` |
 | Check types | `npm run typecheck` |
 | Build | `npm run build` |
+| Make the offline game list (once; `-- path/to/the.csv` uses a copy already downloaded) | `npm run game-list` |
 | Run the built app | `npm start` |
 | Run it as on Game Night (port 80, loads the model) | `npm run build && node bin/gamenight.js` |
 
