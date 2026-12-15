@@ -1,0 +1,43 @@
+"use client";
+// Ask, Rules and Learn on a Game's page, by how far its Rulebook has come.
+import { motion } from "motion/react";
+import type { Game } from "@/shared/library";
+import { NoRulebook } from "../library/no-rulebook";
+import { Contents } from "./contents";
+import { useDocuments } from "./documents";
+import { Reading } from "./reading";
+
+/** Asking (#105) and the Tutorial (#113) take these places. */
+const notYet = {
+  ask: { title: "The Rulebook is read", body: "Asking about it isn't ready yet. Browse its Rules for now." },
+  learn: { title: "No Tutorial yet", body: "Writing one isn't ready yet. Browse the Rules for now." },
+};
+
+export function RulebookSection({ section, game }: { section: "ask" | "rules" | "learn"; game: Game }) {
+  const documents = useDocuments(game.id);
+  if (!documents) return null;
+  if (documents.length === 0) return <NoRulebook section={section} name={game.name} gameId={game.id} />;
+
+  const ready = documents.filter((document) => document.state === "ready");
+  const others = documents.filter((document) => document.state !== "ready");
+  return (
+    <motion.div key={section} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+      {others.length > 0 && (
+        <div className="mx-auto max-w-xl space-y-2">
+          {others.map((document) => (
+            <Reading key={document.id} document={document} />
+          ))}
+        </div>
+      )}
+      {ready.length > 0 &&
+        (section === "rules" ? (
+          <Contents gameId={game.id} ready={ready.map((document) => document.id).join()} />
+        ) : (
+          <div className="mx-auto max-w-md text-center">
+            <h2 className="font-sc text-[27px] font-bold leading-tight tracking-wide">{notYet[section].title}</h2>
+            <p className="mt-2 font-serif text-[18px] leading-snug text-muted">{notYet[section].body}</p>
+          </div>
+        ))}
+    </motion.div>
+  );
+}
