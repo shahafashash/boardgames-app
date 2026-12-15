@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
+import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 
@@ -13,14 +14,16 @@ export type ServerOptions = {
   now?: () => Date;
   host?: string;
   port?: number;
+  /** The addresses that are this laptop. Tests set their own, to be another device. */
+  laptopAddresses?: () => string[];
   /** Serves the pages. Left out, only the API is there. */
   pages?: (req: IncomingMessage, res: ServerResponse) => void;
 };
 
-export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages }: ServerOptions) {
+export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages, laptopAddresses = ownAddresses }: ServerOptions) {
   const db = openDatabase(dataDir, [...membersMigrations]);
   const members = openMembers(db, now);
-  const serveApi = api([...memberRoutes(members)], whoIs(members));
+  const serveApi = api([...memberRoutes(members, connectionIsFrom(laptopAddresses))], whoIs(members));
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;
