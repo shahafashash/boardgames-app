@@ -46,7 +46,7 @@ export function FlagButton({ tone = "page" }: { tone?: "page" | "dark" }) {
   const [on, setOn] = useState(false);
   return (
     <button onClick={() => setOn(!on)} aria-pressed={on} className={`inline-flex min-h-9 items-center gap-1.5 px-1 ${f.sans} text-[13px] ${on ? "text-[var(--blood)]" : tone === "page" ? "text-[var(--page-muted)]" : "text-[var(--muted)]"}`}>
-      <Flag size={14} fill={on ? "currentColor" : "none"} /> {on ? "Flagged as wrong" : "Wrong?"}
+      <Flag size={14} fill={on ? "currentColor" : "none"} /> {on ? "Flagged as wrong" : "Flag as wrong"}
     </button>
   );
 }

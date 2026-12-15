@@ -17,7 +17,8 @@ export const name3 = "Now Playing ribbon";
 type Tab = "library" | "pick" | "chats";
 
 /* What's on the table; defaults to tonight's Root · Riverfolk. The Pick prototype (#82) passes its winner. */
-export type OnTable = { g: LibGame; ex?: string; fresh?: boolean };
+/* off: the laptop can't be reached, so asking is paused (#85). */
+export type OnTable = { g: LibGame; ex?: string; fresh?: boolean; off?: boolean };
 const rootOnTable: OnTable = { g: rootG, ex: "Riverfolk" };
 
 function Ribbon({ t = rootOnTable }: { t?: OnTable }) {
@@ -28,7 +29,9 @@ function Ribbon({ t = rootOnTable }: { t?: OnTable }) {
         <span className={`block ${f.sc} text-[12px] tracking-[.16em] text-[var(--page-muted)]`}>{t.fresh ? "Just put on the table" : "On the table"}</span>
         <span className={`block truncate ${f.serif} text-[18px] font-bold leading-tight`}>{t.g.name}{t.ex && <span className="font-normal italic text-[var(--page-muted)]"> · {t.ex}</span>}</span>
       </span>
-      <span className={`flex h-11 items-center gap-1.5 rounded-full bg-[var(--blood)] px-4 ${f.sc} text-[15px] font-bold text-[#fbe5cf]`}><Feather size={16} /> Ask</span>
+      {!t.g.docs
+        ? <span className={`flex h-11 items-center gap-1.5 rounded-full border border-[var(--blood)] px-3.5 ${f.sc} text-[14px] font-bold text-[var(--blood)]`}><ScrollText size={15} /> Add Rulebook</span>
+        : <span aria-disabled={t.off || undefined} className={`flex h-11 items-center gap-1.5 rounded-full px-4 ${f.sc} text-[15px] font-bold ${t.off ? "border border-dashed border-[var(--page-muted)] text-[var(--page-muted)]" : "bg-[var(--blood)] text-[#fbe5cf]"}`}><Feather size={16} /> Ask</span>}
     </motion.a>
   );
 }
@@ -39,7 +42,7 @@ function useDockCollapsed() {
   useEffect(() => { setC(localStorage.getItem("dock-collapsed") === "1"); }, []);
   return [c, (v: boolean) => { setC(v); localStorage.setItem("dock-collapsed", v ? "1" : "0"); }] as const;
 }
-function Dock({ chat, t = rootOnTable }: { chat?: boolean; t?: OnTable }) {
+function Dock({ chat, t = rootOnTable, body, dock }: { chat?: boolean; t?: OnTable; body?: React.ReactNode; dock?: React.ReactNode }) {
   const isRoot = t.g.id === rootG.id;
   const [collapsed, setCollapsed] = useDockCollapsed();
   if (collapsed && !chat) return (
@@ -62,20 +65,20 @@ function Dock({ chat, t = rootOnTable }: { chat?: boolean; t?: OnTable }) {
         {!chat && <button onClick={() => setCollapsed(true)} aria-label="Collapse the panel" className="-mr-2 grid h-11 w-11 place-items-center rounded-full text-[var(--muted)] hover:text-[var(--gold)]"><PanelRightClose size={20} /></button>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-        {!isRoot ? <div className={`pt-4 ${f.serif} italic text-[16px] text-[var(--muted)]`}>No Questions about {t.g.name} tonight yet.</div> : chat ? <ChronicleExcerpt /> : (
+        {body ?? (!isRoot ? <div className={`pt-4 ${f.serif} italic text-[16px] text-[var(--muted)]`}>{t.g.docs ? `No Questions about ${t.g.name} tonight yet.` : `${t.g.name} has no Rulebook yet, so it can't be asked about.`}</div> : chat ? <ChronicleExcerpt /> : (
           <div className="pt-4 space-y-4">
             <div className={`${f.sc} text-[15px] tracking-wide text-[var(--gold)]`}>Tonight&apos;s Chat · 7 Questions</div>
             <ChatRows limit={1} dense />
             <a className={`block ${f.sans} text-[14px] text-[var(--gold)] underline underline-offset-2`}>Open the whole Chat</a>
           </div>
-        )}
+        ))}
       </div>
-      <div className="border-t border-[var(--line)] p-4">{chat ? <ChronicleDock /> : <AskBar placeholder={`Ask about ${t.g.name}…`} />}</div>
+      <div className="border-t border-[var(--line)] p-4">{dock ?? (chat ? <ChronicleDock /> : !t.g.docs ? <button className={`flex h-12 w-full items-center justify-center gap-2 rounded-md border border-[var(--gold)] ${f.sc} text-[16px] font-bold text-[var(--gold)]`}><ScrollText size={17} /> Add its Rulebook</button> : <div className={t.off ? "pointer-events-none opacity-50" : ""}><AskBar placeholder={t.off ? "Asking waits for the laptop" : `Ask about ${t.g.name}…`} /></div>)}</div>
     </aside>
   );
 }
 
-export function Shell({ tab, title, children, chat, toast, back, onTable, action, member = "Maya", until = "03:48", settings }: { tab: Tab; title: string; children: React.ReactNode; chat?: boolean; toast?: string; back?: string; onTable?: OnTable | null; action?: React.ReactNode; member?: string; until?: string; settings?: boolean }) {
+export function Shell({ tab, title, children, chat, toast, back, onTable, action, member = "Maya", until = "03:48", settings, banner, chatBody, chatDock }: { banner?: React.ReactNode; chatBody?: React.ReactNode; chatDock?: React.ReactNode; tab: Tab; title: string; children: React.ReactNode; chat?: boolean; toast?: string; back?: string; onTable?: OnTable | null; action?: React.ReactNode; member?: string; until?: string; settings?: boolean }) {
   const nav: { k: Tab; label: string; icon: React.ReactNode }[] = [
     { k: "library", label: "Library", icon: <Library size={22} strokeWidth={1.6} /> },
     { k: "pick", label: "Pick", icon: <Dices size={22} strokeWidth={1.6} /> },
@@ -109,11 +112,12 @@ export function Shell({ tab, title, children, chat, toast, back, onTable, action
             </>
           )}
         </header>
+        {banner}
         {back && <a className={`hidden lg:inline-flex items-center gap-1 px-8 pt-8 ${f.sc} text-[16px] text-[var(--muted)]`}><ChevronLeft size={17} /> {back}</a>}
         <div className={`mx-auto max-w-5xl px-4 pt-5 lg:px-8 ${back ? "lg:pt-4" : "lg:pt-10"}`}>{children}{action && <div className="mt-6 hidden lg:block max-w-md">{action}</div>}</div>
       </div>
 
-      {onTable !== null && <Dock chat={chat} t={onTable} />}
+      {onTable !== null && <Dock chat={chat} t={onTable} body={chatBody} dock={chatDock} />}
 
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-30">
         <AnimatePresence>
@@ -335,21 +339,21 @@ function GameScreen() {
 }
 
 /* ── A Chat open: the ribbon rises into a sheet over the tabs ─── */
-export function ChatScreen() {
+export function ChatScreen({ body, dock, sub = "Root · Riverfolk in play · 7 Questions" }: { body?: React.ReactNode; dock?: React.ReactNode; sub?: string }) {
   return (
     <div className="relative">
       <div className="lg:hidden" aria-hidden><LibraryScreen /></div>
-      <div className="hidden lg:block"><Shell tab="library" title="Library" chat><LibraryInner /></Shell></div>
+      <div className="hidden lg:block"><Shell tab="library" title="Library" chat chatBody={body} chatDock={dock}><LibraryInner /></Shell></div>
       <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} transition={{ type: "spring", damping: 32, stiffness: 300 }}
         className="lg:hidden fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+14px)] z-50 flex flex-col rounded-t-2xl border-t border-[var(--line)] shadow-[0_-20px_60px_rgba(0,0,0,.6)]" style={{ background: "var(--bg)", color: "var(--ink)" }} role="dialog" aria-label="Tonight's Chat">
         <button className="flex flex-col items-center pt-2" aria-label="Pull down to close the Chat"><span className="h-1.5 w-10 rounded-full bg-[var(--line)]" /></button>
         <div className="flex items-center gap-3 border-b border-[var(--line)] px-4 pb-2.5 pt-1.5">
           <Crest g={rootG} size={30} />
-          <div className="min-w-0 flex-1"><div className={`${f.sc} text-[18px] font-bold leading-tight`}>Tonight&apos;s Chat</div><div className={`${f.sans} text-[13px] text-[var(--muted)]`}>Root · Riverfolk in play · 7 Questions</div></div>
+          <div className="min-w-0 flex-1"><div className={`${f.sc} text-[18px] font-bold leading-tight`}>Tonight&apos;s Chat</div><div className={`${f.sans} text-[13px] text-[var(--muted)]`}>{sub}</div></div>
           <button aria-label="Close the Chat" className="grid h-11 w-11 place-items-center rounded-full text-[var(--muted)]"><ChevronDown size={24} /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4"><ChronicleExcerpt /></div>
-        <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2"><ChronicleDock /></div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{body ?? <ChronicleExcerpt />}</div>
+        <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2">{dock ?? <ChronicleDock />}</div>
       </motion.div>
     </div>
   );

@@ -20,7 +20,7 @@ function MiniSeal({ kind, shape }: { kind: Exchange["kind"]; shape?: Exchange["s
   return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${f.serif} text-[15px] font-bold`} style={{ background: bg, color: kind === "ask" ? "var(--gold-ink)" : "#fbe5cf" }} aria-hidden>{ch}</span>;
 }
 
-function BrokenSeal({ ch }: { ch: string }) {
+export function BrokenSeal({ ch }: { ch: string }) {
   return (
     <div className="relative grid h-[62px] w-[62px] shrink-0 place-items-center rotate-[6deg]" aria-hidden>
       <svg viewBox="0 0 100 100" className="absolute inset-0">
@@ -124,7 +124,7 @@ function Body({ e }: { e: Exchange }) {
   );
 }
 
-function FoldedRow({ e, onOpen }: { e: Exchange; onOpen: () => void }) {
+export function FoldedRow({ e, onOpen }: { e: Exchange; onOpen: () => void }) {
   return (
     <button onClick={onOpen} className="flex w-full items-center gap-3 border-b border-[var(--page-muted)]/25 py-2.5 text-left">
       <MiniSeal kind={e.kind} shape={e.shape} />
@@ -296,7 +296,7 @@ function Live() {
   );
 }
 
-function Queued() {
+export function Queued() {
   return (
     <div className={`mt-6 flex items-center gap-3 rounded-sm border border-dashed border-[var(--page-muted)]/50 p-3 ${f.sans}`}>
       <Avatar name={queued.by} size={24} />
@@ -362,7 +362,7 @@ function TypingState() {
               <div className={`mt-1 ${f.sans} text-[12px] text-[var(--page-muted)]`}>Same Game, same Expansions in play</div>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button className={`h-11 rounded-md bg-[var(--gold)] ${f.sc} text-[15px] font-bold tracking-wide text-[var(--gold-ink)]`}>Open that ruling</button>
+              <button className={`h-11 rounded-md bg-[var(--gold)] ${f.sc} text-[15px] font-bold tracking-wide text-[var(--gold-ink)]`}>Open that answer</button>
               <button className={`h-11 rounded-md border border-[var(--line)] ${f.sc} text-[15px] tracking-wide`}>Ask anyway · ~30 s</button>
             </div>
           </SuggestPanel>

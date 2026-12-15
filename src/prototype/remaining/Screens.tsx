@@ -226,7 +226,7 @@ function MembersScreen({ confirm, done }: { confirm?: boolean; done?: boolean })
       </div>
       {confirm && (
         <Sheet title="Reset Noa's PIN?" sub="Noa chooses a new PIN the next time they sign in."
-          footer={<div className="flex gap-3"><button className={`h-12 flex-1 rounded-md border border-[var(--line)] ${f.sc} text-[16px]`}>Keep it</button><PrimaryButton tone="blood" className="flex-[2]"><KeyRound size={17} /> Reset Noa&apos;s PIN</PrimaryButton></div>}>
+          footer={<div className="flex gap-3"><button className={`h-12 flex-1 rounded-md border border-[var(--line)] ${f.sc} text-[16px]`}>Cancel</button><PrimaryButton tone="blood" className="flex-[2]"><KeyRound size={17} /> Reset Noa&apos;s PIN</PrimaryButton></div>}>
           <div className="flex items-center gap-3 pt-1"><Avatar name="Noa" size={44} /><div><div className={`${f.serif} text-[20px] font-bold`}>Noa</div><div className={`${f.sans} text-[13px] text-[var(--muted)]`}>Last signed in Thursday</div></div></div>
           <ul className={`mt-4 space-y-2 ${f.sans} text-[15px] leading-snug`}>
             <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" /> Noa&apos;s Chats and Questions stay.</li>

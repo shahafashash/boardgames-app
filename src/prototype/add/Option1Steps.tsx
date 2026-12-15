@@ -13,7 +13,7 @@ import { f, SearchBox, ListRow, NotListed, DetailsFields, ExpansionPicker, Expan
 
 export const name1 = "Steps";
 
-function Flow({ title, steps, at, children, next = "Next", back = true, skip }: { title: string; steps: string[]; at: number; children: React.ReactNode; next?: string; back?: boolean; skip?: string }) {
+export function Flow({ title, steps, at, children, next = "Next", back = true, skip }: { title: string; steps: string[]; at: number; children: React.ReactNode; next?: string; back?: boolean; skip?: string }) {
   return (
     <div className="flex min-h-dvh flex-col" style={bg}>
       <header className="sticky top-0 z-20 border-b border-[var(--line)] px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-3 backdrop-blur" style={{ background: "color-mix(in srgb, var(--bg) 92%, transparent)" }}>

@@ -11,7 +11,7 @@ import { motion } from "motion/react";
 import { SlidersHorizontal, Plus, Search, MessagesSquare, BookOpen, GraduationCap, Info, Swords, ChevronDown, Check } from "lucide-react";
 import { library, rootG, nowPlaying, fits, byId, type LibGame } from "./data";
 import { f, Chip, SectionTitle, Stepper, Field, PrimaryButton, Sheet, ExpansionToggles, AskBar, ChatRows, StatBlock, Crest } from "./kit";
-import { Shell, SignIn, Ledger, ChatScreen } from "./Option3Ribbon";
+import { Shell, SignIn, Ledger, ChatScreen, type OnTable } from "./Option3Ribbon";
 import { Pending } from "./Option1Tabs";
 import { useState } from "react";
 
@@ -98,7 +98,7 @@ function ChangeExpansions() {
 }
 
 /* ── A Game's page: option 1's, inside the ribbon shell ── */
-export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn, about }: { g?: LibGame; sheet?: "expansions" | "put"; seg0?: string; rules?: React.ReactNode; learn?: React.ReactNode; about?: React.ReactNode }) {
+export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn, about, ask, onTable }: { ask?: React.ReactNode; onTable?: OnTable; g?: LibGame; sheet?: "expansions" | "put"; seg0?: string; rules?: React.ReactNode; learn?: React.ReactNode; about?: React.ReactNode }) {
   const segs = [
     { k: "ask", label: "Ask", icon: <MessagesSquare size={16} /> },
     { k: "rules", label: "Rules", icon: <BookOpen size={16} /> },
@@ -106,17 +106,17 @@ export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn, about
     { k: "about", label: "About", icon: <Info size={16} /> },
   ];
   const [seg, setSeg] = useState(seg0);
-  const playing = g.id === rootG.id;
+  const playing = g.id === (onTable?.g ?? rootG).id;
   return (
-    <Shell tab="library" title={g.name} back="Library">
+    <Shell tab="library" title={g.name} back="Library" onTable={onTable}>
       <div className="flex items-center gap-4">
         <Crest g={g} size={72} />
         <div className="min-w-0">
           <h1 className={`${f.sc} text-[36px] lg:text-[48px] font-bold leading-none tracking-wide`}>{g.name}</h1>
           {g.sub && <div className={`mt-1 ${f.serif} italic text-[16px] text-[var(--muted)]`}>{g.sub}</div>}
           {playing ? (
-            <button className={`mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--gold)]/15 px-3 ${f.sc} text-[13px] tracking-wider text-[var(--gold)]`} aria-label="Now Playing with Riverfolk. Change Expansions in play">
-              <span className="h-2 w-2 rounded-full bg-[var(--gold)]" /> Now Playing · with Riverfolk <ChevronDown size={14} />
+            <button className={`mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--gold)]/15 px-3 ${f.sc} text-[13px] tracking-wider text-[var(--gold)]`} aria-label="On the table. Change Expansions in play">
+              <span className="h-2 w-2 rounded-full bg-[var(--gold)]" /> {g.id === rootG.id ? <>On the table · with Riverfolk <ChevronDown size={14} /></> : "On the table"}
             </button>
           ) : (
             <button className={`mt-2 inline-flex h-11 items-center gap-2 rounded-full border border-[var(--gold)] px-4 ${f.sc} text-[15px] tracking-wide text-[var(--gold)]`}><Swords size={16} /> Put on the table</button>
@@ -135,7 +135,8 @@ export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn, about
       </div>
 
       <div className="mt-5">
-        {seg === "ask" && (
+        {seg === "ask" && ask}
+        {seg === "ask" && !ask && (
           <div className="space-y-5">
             <AskBar placeholder={`Ask about ${g.name}…`} />
             <SectionTitle right={<span className={`${f.sans} text-[13px] text-[var(--muted)]`}>{g.chats ?? 0} Chat{g.chats === 1 ? "" : "s"}</span>}>Chats</SectionTitle>
