@@ -1,0 +1,3 @@
+# Our own HTTP server around Next
+
+The app is served by a Node HTTP server of ours (`src/server/app.ts`), which answers `/api` itself and hands every other request to Next for the pages. We don't use Next route handlers, because they don't expose the connection's real address, which Members & PINs needs to tell the laptop from a phone (`x-forwarded-for` can be faked by the sender). The same server also lets API tests run without building Next, puts server code in one process where Stryker can measure it, and leaves live updates and the port in our hands. The cost: no `next start`, and Next's standalone output can't be used.

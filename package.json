@@ -1,0 +1,40 @@
+{
+  "name": "game-night-companion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "5.3.1",
+    "@fontsource/alegreya-sans": "5.3.1",
+    "@fontsource/alegreya-sc": "5.3.1",
+    "lucide-react": "1.92.0",
+    "motion": "15.0.2",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "scripts": {
+    "dev": "GAMENIGHT_DATA_DIR=\"${GAMENIGHT_DATA_DIR:-${TMPDIR:-/tmp}/gamenight-dev}\" node src/server/main.ts",
+    "build": "next build",
+    "start": "NODE_ENV=production node src/server/main.ts",
+    "typecheck": "next typegen && tsc",
+    "test": "vitest run",
+    "test:browser": "next build && playwright test",
+    "test:mutation": "stryker run && node scripts/guard-score.mjs"
+  }
+}

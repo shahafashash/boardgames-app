@@ -1,1 +1,39 @@
 # boardgames-app
+
+Game Night Companion: a private app for one group's weekly board game nights. It runs on the Host's laptop and friends use it on their phones over the home Wi-Fi. What it does and why: issue #87. Terms: `GLOSSARY.md`.
+
+## Development
+
+Needs Node 24 or later. After `npm install`, the browser flow needs `npx playwright install webkit` once.
+
+| To | Run |
+|---|---|
+| Work on it (port 3000, throwaway data) | `npm run dev` |
+| Test the server API | `npm test` |
+| Run the browser flows (builds first; needs a network connection) | `npm run test:browser` |
+| Mutation test the server | `npm run test:mutation` |
+| Check types | `npm run typecheck` |
+| Build | `npm run build` |
+| Run the built app | `npm start` |
+
+`GAMENIGHT_DATA_DIR` is the folder all saved data lives in (default `~/Library/Application Support/gamenight`; `npm run dev` uses a temporary one). `PORT` sets the port.
+
+## How it fits together
+
+```
+src/server/app.ts      one HTTP server: /api is ours, the rest goes to the Next pages
+src/server/main.ts     the entry point
+src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API
+src/shared/            types and rules both sides use
+src/app/, src/ui/      pages and components; they reach the server only through /api
+tests/api/             tests acting as phones
+tests/browser/         whole flows in WebKit at iPhone size, over the network address
+```
+
+- **A module** is deep: it owns its tables and rules, and `openX(db, now)` returns the few things others may do. Nothing outside reads its tables. To add one, list its migrations and routes in `app.ts`.
+- **Routes** need a sign-in unless marked `open`. A handler gets `me` (the signed-in Member) and `req` (for the connection's real address).
+- **Saved data** is one SQLite database, through Node's built-in `node:sqlite`. A migration that has been released is never edited; add another.
+- **Server code** runs straight from TypeScript with no build step, so it imports with `.ts` extensions and relative paths, and uses no enums or parameter properties.
+- **Testability:** the clock is passed in. Pass randomness in the same way, and fake Ollama, Docling and the reranker at their own process boundary.
+- **Mutation targets:** 80% overall, and 90% for the guards that check the model's work, which live in `src/server/guards/`.
+- **Looks:** colour and font tokens are in `src/app/globals.css` (`bg-bg-2`, `text-gold`, `font-sc`, ...). Vellum is the default; `data-theme="candlelit"` on `<html>` is the other. Wording follows the `states?screen=voice` screen of the `prototype/visual-direction` branch.
