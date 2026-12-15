@@ -2,6 +2,18 @@
 
 export type Member = { id: number; name: string };
 
+/** As the sign-in screen lists them. `newPin`: their PIN was reset, and they choose the next one. */
+export type ListedMember = Member & { newPin?: boolean };
+
+/** As Members & PINs shows them. Times are ISO; `devices` and `until` count sign-ins that haven't ended. */
+export type RosterMember = Member & {
+  joinedAt: string | null;
+  lastSignedInAt: string | null;
+  devices: number;
+  until: string | null;
+  newPin: boolean;
+};
+
 /** `until` is when this sign-in ends, as an ISO time. */
 export type Me = { member: Member; until: string };
 
@@ -21,4 +33,7 @@ export type Problem =
   | { problem: "name-taken"; name: string }
   | { problem: "wrong-pin" }
   | { problem: "signed-out" }
+  | { problem: "pin-reset" }
+  | { problem: "pin-chosen" }
+  | { problem: "not-the-laptop" }
   | { problem: "not-understood" };

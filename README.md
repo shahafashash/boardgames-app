@@ -23,6 +23,7 @@ Needs Node 24 or later. After `npm install`, the browser flow needs `npx playwri
 ```
 src/server/app.ts      one HTTP server: /api is ours, the rest goes to the Next pages
 src/server/main.ts     the entry point
+src/server/laptop.ts   tells the laptop's own connections from a phone's
 src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API
 src/shared/            types and rules both sides use
 src/app/, src/ui/      pages and components; they reach the server only through /api
