@@ -12,7 +12,10 @@ const pages = next({ dev: process.env.NODE_ENV !== "production", dir: fileURLToP
 await pages.prepare();
 const handle = pages.getRequestHandler();
 
-const server = await startServer({ dataDir, port, pages: (req, res) => void handle(req, res) });
+// Another command in Docling's place, for tests of the whole app.
+const docling = process.env.GAMENIGHT_DOCLING ? (JSON.parse(process.env.GAMENIGHT_DOCLING) as string[]) : undefined;
+
+const server = await startServer({ dataDir, port, docling, pages: (req, res) => void handle(req, res) });
 console.log(`Game Night is on port ${server.port}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

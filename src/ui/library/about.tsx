@@ -6,6 +6,8 @@ import { useState } from "react";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
+import { AddDocumentCard, Documents } from "../rules/about-documents";
+import { useDocuments } from "../rules/documents";
 import { Sheet } from "../sheet";
 import { useSignIn } from "../signed-in";
 import { MODE_LABEL, NOT_SET, playersText, sendGame, timeText, weightText } from "./games";
@@ -36,9 +38,11 @@ function StatBlock({ game }: { game: Game }) {
 }
 
 export function About({ game }: { game: Game }) {
+  const documents = useDocuments(game.id) ?? [];
   return (
     <div className="space-y-6">
       <StatBlock game={game} />
+      <Documents documents={documents} />
       <section>
         <h2 className="font-sc text-[19px] tracking-wide text-gold">Change {game.name}</h2>
         <ul className="mt-2 grid gap-2 lg:grid-cols-3">
@@ -52,15 +56,18 @@ export function About({ game }: { game: Game }) {
               <ChevronRight size={18} className="text-muted lg:hidden" aria-hidden />
             </Link>
           </li>
+          <li>
+            <AddDocumentCard gameId={game.id} />
+          </li>
         </ul>
         <p className="mt-2 font-sans text-[13px] text-muted">Any Member can change any Game.</p>
       </section>
-      <RemoveGame game={game} />
+      <RemoveGame game={game} documents={documents.map((document) => document.name)} />
     </div>
   );
 }
 
-function RemoveGame({ game }: { game: Game }) {
+function RemoveGame({ game, documents }: { game: Game; documents: string[] }) {
   const router = useRouter();
   const { say } = useSignIn();
   const [asking, setAsking] = useState(false);
@@ -69,6 +76,7 @@ function RemoveGame({ game }: { game: Game }) {
 
   // What goes with it. Expansions, Rulebooks, Chats and Tutorials join this list as the app gains them.
   const goesWith = ["Its details: players, time, weight and Modes"];
+  if (documents.length > 0) goesWith.push(`Its Rulebook: ${documents.join(", ")}`);
 
   function cancel() {
     setAsking(false);

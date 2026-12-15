@@ -6,9 +6,14 @@ export type Reply = { status: number; body?: unknown; headers?: Record<string, s
 type Ask = { req: IncomingMessage; body: Record<string, unknown> };
 
 /** A route needs a sign-in unless it says it is open. */
-export type Route = { method: "GET" | "POST"; path: string } & (
-  | { open: true; handle: (ask: Ask) => Reply }
-  | { open?: false; handle: (ask: Ask & { me: Me }) => Reply }
+export type Route = {
+  method: "GET" | "POST";
+  path: string;
+  /** A file of this type instead of JSON: the body is left unread for the handler. */
+  upload?: string;
+} & (
+  | { open: true; handle: (ask: Ask) => Reply | Promise<Reply> }
+  | { open?: false; handle: (ask: Ask & { me: Me }) => Reply | Promise<Reply> }
 );
 
 export const refused = (status: number, body: Problem): Reply => ({ status, body });
@@ -16,8 +21,9 @@ export const refused = (status: number, body: Problem): Reply => ({ status, body
 const BODY_MAX = 64 * 1024;
 
 /** The JSON object a phone sent, or the status that says why not. */
-async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | number> {
+async function readBody(req: IncomingMessage, upload?: string): Promise<Record<string, unknown> | number> {
   if (req.method === "GET") return {};
+  if (upload) return req.headers["content-type"] === upload ? {} : 415;
   // Asking for JSON by name also stops another site's form posting here.
   if (!req.headers["content-type"]?.startsWith("application/json")) return 415;
   let text = "";
@@ -55,10 +61,12 @@ export function api(routes: Route[], whoIs: (req: IncomingMessage) => Me | null)
   async function answer(req: IncomingMessage, path: string): Promise<Reply> {
     const route = routes.find((r) => r.path === path && r.method === req.method);
     if (!route) return { status: 404 };
-    const body = await readBody(req);
+    const body = await readBody(req, route.upload);
     if (typeof body === "number") return refused(body, { problem: "not-understood" });
     if (route.open) return route.handle({ req, body });
     const me = whoIs(req);
-    return me ? route.handle({ req, body, me }) : refused(401, { problem: "signed-out" });
+    if (me) return route.handle({ req, body, me });
+    req.resume(); // An upload nobody will read.
+    return refused(401, { problem: "signed-out" });
   }
 }

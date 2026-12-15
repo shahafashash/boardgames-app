@@ -9,6 +9,9 @@ import { openGameList } from "./library/list/index.ts";
 import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
+import { projectDocling } from "./rulebooks/converter.ts";
+import { openRulebooks, rulebooksMigrations } from "./rulebooks/index.ts";
+import { rulebookRoutes } from "./rulebooks/routes.ts";
 
 export type ServerOptions = {
   /** Where all saved data lives, apart from the app's code. */
@@ -21,13 +24,22 @@ export type ServerOptions = {
   laptopAddresses?: () => string[];
   /** Serves the pages. Left out, only the API is there. */
   pages?: (req: IncomingMessage, res: ServerResponse) => void;
+  /** The command that turns a PDF into Docling's JSON. Tests set a fake one. */
+  docling?: string[];
+  /** The largest PDF taken. */
+  pdfMaxBytes?: number;
 };
 
-export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages, laptopAddresses = ownAddresses }: ServerOptions) {
-  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations]);
+export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages, laptopAddresses = ownAddresses, docling = projectDocling, pdfMaxBytes }: ServerOptions) {
+  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations]);
   const members = openMembers(db, now);
   const library = openLibrary(db, openGameList(dataDir));
-  const serveApi = api([...memberRoutes(members, connectionIsFrom(laptopAddresses)), ...libraryRoutes(library)], whoIs(members));
+  const rulebooks = openRulebooks(db, now, { dataDir, docling });
+  const hasGame = (id: number) => library.list().some((game) => game.id === id);
+  const serveApi = api(
+    [...memberRoutes(members, connectionIsFrom(laptopAddresses)), ...libraryRoutes(library, rulebooks.sweep), ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes)],
+    whoIs(members),
+  );
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;
@@ -40,6 +52,7 @@ export async function startServer({ dataDir, now = () => new Date(), host = "0.0
   let closed: Promise<void> | undefined;
 
   async function stop() {
+    rulebooks.close();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     db.close();
