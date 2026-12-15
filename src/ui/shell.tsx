@@ -21,6 +21,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const current = tabs.find((tab) => path.startsWith(tab.href));
   const [settings, setSettings] = useState(false);
 
+  // A page under a tab (a Game's) brings its own header, with the way back.
+  const under = path.split("/").length > 2 && !path.endsWith("/add");
+
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-1 border-r border-line px-5 py-8 lg:flex">
@@ -60,23 +63,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+96px)] lg:pb-16">
-        <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
-          {path === "/members" ? (
-            <>
-              <Link href="/library" className="-ml-2 flex h-11 items-center gap-0.5 pr-2 font-sc text-[16px] text-gold">
-                <ChevronLeft size={22} aria-hidden /> Library
-              </Link>
-              <span className="min-w-0 flex-1 truncate pr-12 pb-1.5 text-center font-sc text-[20px] font-bold tracking-wide">Members &amp; PINs</span>
-            </>
-          ) : (
-            <>
-              <span className="pb-1.5 font-sc text-[21px] font-bold tracking-wide">{current?.label}</span>
-              <button type="button" onClick={() => setSettings(true)} aria-label={`Settings (signed in as ${me.member.name})`} className="grid h-11 w-11 place-items-center">
-                <Avatar {...me.member} size={32} />
-              </button>
-            </>
-          )}
-        </header>
+        {!under && (
+          <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
+            {path === "/members" ? (
+              <>
+                <Link href="/library" className="-ml-2 flex h-11 items-center gap-0.5 pr-2 font-sc text-[16px] text-gold">
+                  <ChevronLeft size={22} aria-hidden /> Library
+                </Link>
+                <span className="min-w-0 flex-1 truncate pr-12 pb-1.5 text-center font-sc text-[20px] font-bold tracking-wide">Members &amp; PINs</span>
+              </>
+            ) : (
+              <>
+                <span className="pb-1.5 font-sc text-[21px] font-bold tracking-wide">{current?.label}</span>
+                <button type="button" onClick={() => setSettings(true)} aria-label={`Settings (signed in as ${me.member.name})`} className="grid h-11 w-11 place-items-center">
+                  <Avatar {...me.member} size={32} />
+                </button>
+              </>
+            )}
+          </header>
+        )}
         {path === "/members" && (
           <Link href="/library" className="hidden items-center gap-1 px-8 pt-8 font-sc text-[16px] text-muted lg:inline-flex">
             <ChevronLeft size={17} aria-hidden /> Library
