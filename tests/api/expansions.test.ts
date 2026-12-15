@@ -81,6 +81,13 @@ describe("adding an Expansion to a Game in the Library", () => {
     expect(await addExpansion(game.id, { name: "Homeland", maxPlayers: 6 })).toMatchObject({ ...noChange, maxPlayers: 6 });
   });
 
+  it("can change just the fewest players", async () => {
+    const { add, addExpansion } = await library();
+    const game = await add(root);
+
+    expect(await addExpansion(game.id, { name: "Homeland", minPlayers: 1 })).toMatchObject({ ...noChange, minPlayers: 1 });
+  });
+
   it("offers the Expansion that has the name already", async () => {
     const { add, addExpansion, maya } = await library();
     const game = await add(root);
