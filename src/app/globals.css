@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+/* Candlelit Tome. Vellum is the default look; Candlelit is <html data-theme="candlelit">. */
+:root {
+  --bg: #e9dfc8;
+  --bg-2: #f3ead6;
+  --page: #fbf5e6;
+  --page-ink: #24180c;
+  --page-muted: #6b5638;
+  --ink: #24180c;
+  --muted: #6b5638;
+  --line: #cdb98f;
+  --gold: #8a5d0f;
+  --gold-ink: #fff8e6;
+  --blood: #8f241c;
+  --seal: #9e2a22;
+  --on-seal: #fbe5cf;
+  --glow: rgba(138, 93, 15, 0.1);
+  color-scheme: light;
+}
+:root[data-theme="candlelit"] {
+  --bg: #13100d;
+  --bg-2: #1b1612;
+  --page: #f1e6cc;
+  --page-ink: #2a1d10;
+  --page-muted: #6e5a40;
+  --ink: #efe3c8;
+  --muted: #a99a7f;
+  --line: #3a2f24;
+  --gold: #d9ab4f;
+  --gold-ink: #1a1208;
+  --blood: #b23a2f;
+  --seal: #9e2a22;
+  --glow: rgba(217, 171, 79, 0.16);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-page: var(--page);
+  --color-page-ink: var(--page-ink);
+  --color-page-muted: var(--page-muted);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-blood: var(--blood);
+  --color-seal: var(--seal);
+  --color-on-seal: var(--on-seal);
+  --font-serif: "Alegreya", serif;
+  --font-sans: "Alegreya Sans", sans-serif;
+  --font-sc: "Alegreya SC", serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% -10%, var(--glow), transparent 60%), var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

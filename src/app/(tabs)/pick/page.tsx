@@ -1,0 +1,22 @@
+import { Plus } from "lucide-react";
+import { BigButton, Empty, PageTitle } from "@/ui/kit";
+import { EmptyShelf } from "@/ui/plates";
+
+export default function PickPage() {
+  return (
+    <>
+      <PageTitle>Pick</PageTitle>
+      <Empty
+        plate={<EmptyShelf />}
+        title="Nothing to pick from"
+        action={
+          <BigButton>
+            <Plus size={20} aria-hidden /> Add a Game
+          </BigButton>
+        }
+      >
+        A Pick chooses between Games in the Library. Add two or more and start one here.
+      </Empty>
+    </>
+  );
+}

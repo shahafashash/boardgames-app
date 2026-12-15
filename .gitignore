@@ -11,3 +11,12 @@ skills-lock.json
 
 # Rulebooks (copyrighted; kept locally only)
 *.pdf
+
+# Dependencies, builds and test output
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+reports/
+test-results/
+.stryker-tmp/
