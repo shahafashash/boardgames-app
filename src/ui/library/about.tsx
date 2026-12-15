@@ -1,0 +1,118 @@
+"use client";
+// About: the stat block, what any Member can change, and at the bottom, apart, removing the Game.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
+import type { Game } from "@/shared/library";
+import { CANT_REACH } from "../api";
+import { ConfirmSheet } from "../confirm-sheet";
+import { useSignIn } from "../signed-in";
+import { MODE_LABEL, NOT_SET, playersText, sendGame, timeText, weightText } from "./games";
+
+const taperRule = <div className="my-2 h-[3px] bg-linear-to-r from-blood to-transparent" />;
+
+function StatBlock({ game }: { game: Game }) {
+  const rows: [string, string][] = [
+    ["Players", `${playersText(game)} (best ${game.bestWith ?? NOT_SET})`],
+    ["Time", timeText(game) ?? NOT_SET],
+    ["Weight", game.weight === null ? NOT_SET : `${weightText(game)} / 5`],
+    ["Modes", game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || NOT_SET],
+  ];
+  return (
+    <div className="grain rounded-sm bg-page p-4 text-page-ink shadow-[0_10px_30px_rgba(0,0,0,.35)]">
+      <div className="break-words font-sc text-[24px] font-bold leading-none text-[#8f241c]">{game.name}</div>
+      {taperRule}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-sans text-[15px]">
+        {rows.map(([term, value]) => (
+          <div key={term}>
+            <dt className="inline font-bold text-[#8f241c]">{term} </dt>
+            <dd className="inline">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+export function About({ game }: { game: Game }) {
+  return (
+    <div className="space-y-6">
+      <StatBlock game={game} />
+      <section>
+        <h2 className="font-sc text-[19px] tracking-wide text-gold">Change {game.name}</h2>
+        <ul className="mt-2 grid gap-2 lg:grid-cols-3">
+          <li>
+            <Link href={`/library/${game.id}/edit`} className="flex min-h-16 items-center gap-3 rounded-lg border border-line bg-bg-2 px-3.5 py-2.5 hover:border-gold/60">
+              <Pencil size={18} className="text-gold" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-sc text-[16px] font-bold">Edit details</span>
+                <span className="block font-sans text-[13px] text-muted">Players, time, weight, Modes</span>
+              </span>
+              <ChevronRight size={18} className="text-muted lg:hidden" aria-hidden />
+            </Link>
+          </li>
+        </ul>
+        <p className="mt-2 font-sans text-[13px] text-muted">Any Member can change any Game.</p>
+      </section>
+      <RemoveGame game={game} />
+    </div>
+  );
+}
+
+function RemoveGame({ game }: { game: Game }) {
+  const router = useRouter();
+  const { say } = useSignIn();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+
+  // What goes with it. Expansions, Rulebooks, Chats and Tutorials join this list as the app gains them.
+  const goesWith = ["Its details: players, time, weight and Modes"];
+
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { status, body } = await sendGame("/api/games/remove", { id: game.id });
+      // Gone already is as good as removed.
+      if (status === 200 || body.problem === "game-gone") {
+        say(`${game.name} is no longer in the Library`);
+        return router.replace("/library");
+      }
+      setProblem("The laptop didn't remove it. Try again.");
+    } catch {
+      setProblem(CANT_REACH);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="border-t border-line pt-8 pb-2">
+      <button type="button" onClick={() => setAsking(true)} className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-blood font-sc text-[17px] font-bold text-blood sm:w-auto sm:px-6">
+        <Trash2 size={17} aria-hidden /> Remove from the Library
+      </button>
+      {asking && (
+        <ConfirmSheet
+          title={`Remove ${game.name}?`}
+          sub="It leaves the Library on every phone."
+          confirm="Remove for everyone"
+          onConfirm={remove}
+          onCancel={() => {
+            setAsking(false);
+            setProblem(undefined);
+          }}
+          busy={busy}
+          problem={problem}
+        >
+          <p className="font-sans text-[15px] text-muted">This goes with it:</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 font-sans text-[15px] leading-snug">
+            {goesWith.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </ConfirmSheet>
+      )}
+    </div>
+  );
+}

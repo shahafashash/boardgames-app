@@ -10,7 +10,7 @@ import { SignIn } from "./sign-in";
 /** A confirmation that fades. Problems never do; don't put them here. */
 type Toast = string | null;
 
-const SignInContext = createContext<{ me: Me; toast: Toast } | null>(null);
+const SignInContext = createContext<{ me: Me; toast: Toast; say: (line: string) => void } | null>(null);
 
 export function useSignIn() {
   const signIn = useContext(SignInContext);
@@ -56,7 +56,7 @@ export function SignedIn({ children }: { children: React.ReactNode }) {
           }}
         />
       ) : (
-        <SignInContext value={{ me, toast }}>{children}</SignInContext>
+        <SignInContext value={{ me, toast, say: setToast }}>{children}</SignInContext>
       )}
     </MotionConfig>
   );

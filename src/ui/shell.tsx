@@ -18,6 +18,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { me, toast } = useSignIn();
   const current = tabs.find((tab) => path.startsWith(tab.href));
 
+  // A page under a tab (a Game's) brings its own header, with the way back.
+  const under = path.split("/").length > 2 && !path.endsWith("/add");
+
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col gap-1 border-r border-line px-5 py-8 lg:flex">
@@ -48,12 +51,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+96px)] lg:pb-16">
-        <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
+        {!under && <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
           <span className="pb-1.5 font-sc text-[21px] font-bold tracking-wide">{current?.label}</span>
           <span className="grid h-11 w-11 place-items-center" role="img" aria-label={`Signed in as ${me.member.name}`}>
             <Avatar {...me.member} size={32} />
           </span>
-        </header>
+        </header>}
         <main className="mx-auto max-w-5xl px-4 pt-5 lg:px-8 lg:pt-10">{children}</main>
       </div>
 

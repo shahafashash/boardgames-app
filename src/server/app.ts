@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
+import { libraryMigrations, openLibrary } from "./library/index.ts";
+import { libraryRoutes } from "./library/routes.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 
@@ -18,9 +20,10 @@ export type ServerOptions = {
 };
 
 export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages }: ServerOptions) {
-  const db = openDatabase(dataDir, [...membersMigrations]);
+  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations]);
   const members = openMembers(db, now);
-  const serveApi = api([...memberRoutes(members)], whoIs(members));
+  const library = openLibrary(db);
+  const serveApi = api([...memberRoutes(members), ...libraryRoutes(library)], whoIs(members));
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;
