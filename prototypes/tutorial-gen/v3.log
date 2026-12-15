@@ -1,0 +1,9 @@
+plan {'secs': 45.3, 'prompt_tokens': 2571, 'out_tokens': 526, 'cut_whitespace': False, 'prompt_secs': 22.3, 'gen_secs': 22.9}
+The Journey and Victory {'secs': 28.8, 'prompt_tokens': 451, 'out_tokens': 348, 'cut_whitespace': False, 'prompt_secs': 4.7, 'gen_secs': 24.1}
+Setting the Stage {'secs': 46.0, 'prompt_tokens': 806, 'out_tokens': 495, 'cut_whitespace': False, 'prompt_secs': 7.8, 'gen_secs': 38.1}
+The Map and Encounters {'secs': 36.4, 'prompt_tokens': 1196, 'out_tokens': 374, 'cut_whitespace': False, 'prompt_secs': 11.1, 'gen_secs': 25.3}
+The Player Turn {'secs': 48.3, 'prompt_tokens': 1309, 'out_tokens': 445, 'cut_whitespace': False, 'prompt_secs': 14.7, 'gen_secs': 33.6}
+The Enemy Turn {'secs': 42.5, 'prompt_tokens': 1085, 'out_tokens': 505, 'cut_whitespace': False, 'prompt_secs': 11.3, 'gen_secs': 31.2}
+Core Mechanics for Success {'secs': 38.1, 'prompt_tokens': 622, 'out_tokens': 387, 'cut_whitespace': False, 'prompt_secs': 5.9, 'gen_secs': 32.2}
+sketch {'secs': 81.2, 'prompt_tokens': 2012, 'out_tokens': 850, 'cut_whitespace': False, 'prompt_secs': 21.8, 'gen_secs': 59.3}
+total 366.6

@@ -1,0 +1,885 @@
+{
+ "model": "gemma4:12b",
+ "game": "Slay the Spire: The Board Game",
+ "goal": "Players are trying to survive the journey and win by successfully navigating the map and defeating enemies while managing their deck and resources.",
+ "lessons": [
+  {
+   "title": "Introduction and Winning",
+   "teaches": "1, 3, 4",
+   "kind": "concept",
+   "rules": [
+    1,
+    3,
+    4
+   ],
+   "steps": [
+    {
+     "say": "Welcome to Slay the Spire! This is a deckbuilding game where you start with a simple deck of cards and improve it by adding and removing cards as you play.",
+     "cites": [
+      1
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "This is also a rogue-like game, which means that when you die, you will start over from the beginning to apply the lessons you learned.",
+     "cites": [
+      1
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "To get started, I recommend choosing either Ironclad or Silent as they are the easiest characters to learn.",
+     "cites": [
+      3
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "The goal of the game is to defeat the final Boss to win.",
+     "cites": [
+      4
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "However, you can choose to stop playing at the end of any Act if you wish.",
+     "cites": [
+      4
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Be careful: if any player's HP is reduced to 0, they are dead and the entire party loses the game.",
+     "cites": [
+      4
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Each player, choose whether they want to play as Ironclad or Silent for our first run.",
+   "check": {
+    "question": "What happens to the party if a single player's HP reaches 0?",
+    "choices": [
+     "Only that player loses",
+     "The entire party loses",
+     "The game continues but that player skips a turn"
+    ],
+    "answer": 1,
+    "why": "Death is permanent and results in an immediate loss for the whole group.",
+    "cites": [
+     4
+    ],
+    "bad_cites": []
+   },
+   "not_covered": "The rules do not specify how many Acts there are or what the specific HP values are."
+  },
+  {
+   "title": "Game Setup",
+   "teaches": "9, 10, 11, 12, 13, 14, 16, 17",
+   "kind": "setup",
+   "rules": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    16,
+    17
+   ],
+   "steps": [
+    {
+     "say": "First, everyone choose a character and take your specific player board, mini, and the three associated decks.",
+     "cites": [
+      9
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Take out the token tray and prepare your player board by placing a cube on your Energy track at 3, your Block track at 0, and your HP track at the highest number.",
+     "cites": [
+      10,
+      11
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Prepare the game decks by shuffling everything except Summons, Daze, and Status cards, and keep the '1st Encounter!' card separate.",
+     "cites": [
+      12
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Set up the Act I board by choosing a random map and placing the shuffled map tokens on the corresponding light and dark spaces.",
+     "cites": [
+      12,
+      13
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Place your character figure on the lowest available space on the map.",
+     "cites": [
+      14
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Each player should draw one card from the Neow's Blessing deck, gain the red reward, and choose one of the three blue rewards.",
+     "cites": [
+      17
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Keep the Player Aid board nearby to help with rules as we play.",
+     "cites": [
+      16
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Everyone, please place your character mini on the starting space of your chosen map.",
+   "check": {
+    "question": "Where should your Energy cube start at the beginning of the game?",
+    "choices": [
+     "0",
+     "3",
+     "Maximum"
+    ],
+    "answer": 2,
+    "why": "The rules specify that the Energy track starts at 3.",
+    "cites": [
+     11
+    ],
+    "bad_cites": []
+   },
+   "not_covered": ""
+  },
+  {
+   "title": "The Map and Encounters",
+   "teaches": "51, 52, 53, 54, 55, 56, 57, 58, 60, 61, 62, 66",
+   "kind": "setup",
+   "rules": [
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    60,
+    61,
+    62,
+    66
+   ],
+   "steps": [
+    {
+     "say": "You begin your journey at the encounter located at the bottom of the map.",
+     "cites": [
+      51
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "When you finish a room, move your meeple up the map along one of the paths to the next room.",
+     "cites": [
+      51
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "For standard encounters, each player draws one encounter card to determine the enemies.",
+     "cites": [
+      52
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Elite encounters require you to draw a card from the specific Elite deck.",
+     "cites": [
+      53
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Events may require you to make a choice; each player makes their own choice and acts once.",
+     "cites": [
+      54
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "At a Campfire, you can choose to either Rest to heal 3 HP or Smith to upgrade a card.",
+     "cites": [
+      55
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "When entering a combat room, place one enemy in each player's row.",
+     "cites": [
+      61
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "If an enemy has a summon icon, place those summons in the same row to the right of the enemy.",
+     "cites": [
+      61
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Everyone, look at the map and identify the starting room at the bottom. Let's practice moving a meeple to an adjacent room.",
+   "check": {
+    "question": "How many enemies are placed in each player's row during a standard encounter?",
+    "choices": [
+     "One",
+     "Two",
+     "Three"
+    ],
+    "answer": 1,
+    "why": "Rule 61 states to place one enemy in each player's row.",
+    "cites": [
+     61
+    ],
+    "bad_cites": []
+   },
+   "not_covered": ""
+  },
+  {
+   "title": "Player Turn and Actions",
+   "teaches": "31, 32, 67, 68, 69, 70, 71, 72, 77, 83",
+   "kind": "turn",
+   "rules": [
+    31,
+    32,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    77,
+    83
+   ],
+   "steps": [
+    {
+     "say": "A combat round is made up of a Player Turn followed by an Enemy Turn.",
+     "cites": [
+      67
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "At the start of your turn, set your Energy to 3 and your Block to 0.",
+     "cites": [
+      69
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Draw 5 cards from your deck. If your deck is empty, shuffle your discard pile to become your new draw pile.",
+     "cites": [
+      69
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Roll the die to determine monster actions and relic abilities for the round.",
+     "cites": [
+      69
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "During the Play phase, you can play cards, use potions, and activate abilities in any order you like.",
+     "cites": [
+      70
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "To play a card, pay the Energy cost, choose your targets, and resolve the effects from top to bottom.",
+     "cites": [
+      71
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "At the end of your turn, trigger any 'End of turn' abilities and discard your entire hand.",
+     "cites": [
+      72
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "You can target any enemy with your cards, but symbols indicating a row affect all enemies in that row and the Boss.",
+     "cites": [
+      83
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Everyone practice the 'Start of Turn' sequence: Set Energy to 3, Block to 0, and draw 5 cards.",
+   "check": {
+    "question": "What happens if your draw pile is empty when you need to draw cards?",
+    "choices": [
+     "You cannot draw any cards.",
+     "Your discard pile becomes the new draw pile and you shuffle it.",
+     "You must skip your turn."
+    ],
+    "answer": 1,
+    "why": "When the draw pile is empty, the discard pile is shuffled to become the new draw pile.",
+    "cites": [
+     69
+    ],
+    "bad_cites": []
+   },
+   "not_covered": ""
+  },
+  {
+   "title": "Enemy Turn and Combat Resolution",
+   "teaches": "73, 74, 80, 84, 76",
+   "kind": "turn",
+   "rules": [
+    73,
+    74,
+    80,
+    84,
+    76
+   ],
+   "steps": [
+    {
+     "say": "First, remove all Block tokens from the enemies.",
+     "cites": [
+      73
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Enemies act in order starting from the highest row, moving left to right, and then the next row down.",
+     "cites": [
+      73
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Bosses and enemies with 'acts last' always take their turn at the very end of the sequence.",
+     "cites": [
+      73
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Enemies target the player in their row unless the action specifically targets all players.",
+     "cites": [
+      74,
+      84
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "If an enemy uses a Cube Action, slide their cube down the track and then repeat the entire combat round.",
+     "cites": [
+      73,
+      74
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "When an enemy gains Strength or Block, those bonuses apply to the enemy, not to you.",
+     "cites": [
+      80
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Combat ends immediately when all monsters are dead or have left combat.",
+     "cites": [
+      76
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Identify which player each enemy in the current row will target and determine the order in which they will act.",
+   "check": {
+    "question": "What happens if an enemy performs a Cube Action?",
+    "choices": [
+     "The turn ends immediately.",
+     "The cube slides down and the combat round repeats.",
+     "The enemy takes an extra action."
+    ],
+    "answer": 1,
+    "why": "The rules state that after a Cube Action, the cube slides down and the combat round repeats.",
+    "cites": [
+     73,
+     74
+    ],
+    "bad_cites": []
+   },
+   "not_covered": ""
+  },
+  {
+   "title": "Rewards and Progression",
+   "teaches": "37, 38, 42, 47, 49, 50",
+   "kind": "concept",
+   "rules": [
+    37,
+    38,
+    42,
+    47,
+    49,
+    50
+   ],
+   "steps": [
+    {
+     "say": "When you win a fight, you will receive rewards, and you can choose to take them in any order you like.",
+     "cites": [
+      38
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "For Card Rewards, look at the top 3 cards of your rewards deck and choose one to add to your deck, or skip it entirely.",
+     "cites": [
+      42
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "For Relics, draw the top card of the relic deck; you can choose to keep it or skip it.",
+     "cites": [
+      47
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Relics should be kept face up in front of you, and any skipped relics go to the bottom of the deck.",
+     "cites": [
+      47
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Gold rewards are tokens you can spend at the Merchant or during Events, and you can even use your gold to help pay for another player's purchase.",
+     "cites": [
+      49
+     ],
+     "bad_cites": []
+    },
+    {
+     "say": "Some rewards change your deck directly: Remove lets you take a card out of your deck, Upgrade lets you flip a card to its stronger side, and Transform replaces a non-Curse card with a random card from your rewards deck.",
+     "cites": [
+      50
+     ],
+     "bad_cites": []
+    }
+   ],
+   "try_it": "Everyone, look at your card rewards deck and practice the 'Card Reward' process by revealing 3 cards and selecting one to keep.",
+   "check": {
+    "question": "If you choose to skip a Relic, where does it go?",
+    "choices": [
+     "The top of the deck",
+     "The bottom of the deck",
+     "The discard pile"
+    ],
+    "answer": 2,
+    "why": "Skipped relics are placed on the bottom of the relic deck.",
+    "cites": [
+     47
+    ],
+    "bad_cites": []
+   },
+   "not_covered": ""
+  }
+ ],
+ "sketch": {
+  "title": "Slay the Spire: The Board Game - Round Flow",
+  "nodes": [
+   {
+    "id": "start",
+    "label": "Start of Round [67] ",
+    "cite": 67
+   },
+   {
+    "id": "player_turn",
+    "label": "Player Turn [68]",
+    "cite": 68
+   },
+   {
+    "id": "start_of_turn",
+    "label": "Start of Turn [69]",
+    "cite": 69
+   },
+   {
+    "id": "play_phase",
+    "label": "Play [70]",
+    "cite": 70
+   },
+   {
+    "id": "play_card",
+    "label": "Play a Card [71]",
+    "cite": 71
+   },
+   {
+    "id": "end_of_turn",
+    "label": "End of Turn [72]",
+    "cite": 72
+   },
+   {
+    "id": "enemy_turn",
+    "label": "Enemy Turn [73]",
+    "cite": 73
+   },
+   {
+    "id": "remove_block",
+    "label": "Remove Enemy Block [73]",
+    "cite": 73
+   },
+   {
+    "id": "enemy_actions",
+    "label": "Enemy Actions [73]",
+    "cite": 73
+   },
+   {
+    "id": "move_cube",
+    "label": "Move Cube Actions [73]",
+    "cite": 73
+   },
+   {
+    "id": "combat_end",
+    "label": "End of Combat [76]",
+    "cite": 76
+   },
+   {
+    "id": "next_round",
+    "label": "Next Round [67]",
+    "cite": 67
+   }
+  ],
+  "edges": [
+   {
+    "from": "start",
+    "to": "player_turn",
+    "label": ""
+   },
+   {
+    "from": "player_turn",
+    "to": "start_of_turn",
+    "label": ""
+   },
+   {
+    "from": "start_of_turn",
+    "to": "play_phase",
+    "label": ""
+   },
+   {
+    "from": "play_phase",
+    "to": "play_card",
+    "label": "Play Card"
+   },
+   {
+    "from": "play_card",
+    "to": "play_phase",
+    "label": "Repeat"
+   },
+   {
+    "from": "play_phase",
+    "to": "end_of_turn",
+    "label": "Done Playing"
+   },
+   {
+    "from": "end_of_turn",
+    "to": "enemy_turn",
+    "label": ""
+   },
+   {
+    "from": "enemy_turn",
+    "to": "remove_block",
+    "label": ""
+   },
+   {
+    "from": "remove_block",
+    "to": "enemy_actions",
+    "label": ""
+   },
+   {
+    "from": "enemy_actions",
+    "to": "move_cube",
+    "label": ""
+   },
+   {
+    "from": "move_cube",
+    "to": "enemy_turn",
+    "label": "Cube Action"
+   },
+   {
+    "from": "move_cube",
+    "to": "combat_end",
+    "label": "No Cube Action"
+   },
+   {
+    "from": "combat_end",
+    "to": "next_round",
+    "label": "Continue"
+   },
+   {
+    "from": "combat_end",
+    "to": "end",
+    "label": "All Dead"
+   }
+  ]
+ },
+ "timing": [
+  [
+   "plan",
+   {
+    "secs": 51.9,
+    "prompt_tokens": 2586,
+    "out_tokens": 598,
+    "cut_whitespace": false,
+    "prompt_secs": 22.1,
+    "gen_secs": 29.7
+   }
+  ],
+  [
+   "Introduction and Winning",
+   {
+    "secs": 31.4,
+    "prompt_tokens": 465,
+    "out_tokens": 345,
+    "cut_whitespace": false,
+    "prompt_secs": 4.4,
+    "gen_secs": 27.0
+   }
+  ],
+  [
+   "Game Setup",
+   {
+    "secs": 33.1,
+    "prompt_tokens": 730,
+    "out_tokens": 356,
+    "cut_whitespace": false,
+    "prompt_secs": 6.2,
+    "gen_secs": 26.9
+   }
+  ],
+  [
+   "The Map and Encounters",
+   {
+    "secs": 55.9,
+    "prompt_tokens": 1378,
+    "out_tokens": 358,
+    "cut_whitespace": false,
+    "prompt_secs": 16.0,
+    "gen_secs": 39.9
+   }
+  ],
+  [
+   "Player Turn and Actions",
+   {
+    "secs": 44.4,
+    "prompt_tokens": 1387,
+    "out_tokens": 418,
+    "cut_whitespace": false,
+    "prompt_secs": 13.4,
+    "gen_secs": 31.0
+   }
+  ],
+  [
+   "Enemy Turn and Combat Resolution",
+   {
+    "secs": 44.8,
+    "prompt_tokens": 1026,
+    "out_tokens": 341,
+    "cut_whitespace": false,
+    "prompt_secs": 11.4,
+    "gen_secs": 33.4
+   }
+  ],
+  [
+   "Rewards and Progression",
+   {
+    "secs": 39.8,
+    "prompt_tokens": 663,
+    "out_tokens": 369,
+    "cut_whitespace": false,
+    "prompt_secs": 6.5,
+    "gen_secs": 33.2
+   }
+  ],
+  [
+   "sketch",
+   {
+    "secs": 65.8,
+    "prompt_tokens": 2012,
+    "out_tokens": 725,
+    "cut_whitespace": false,
+    "prompt_secs": 23.4,
+    "gen_secs": 42.4
+   }
+  ]
+ ],
+ "total_secs": 367.1,
+ "rule_labels": {
+  "1": "p1 › lay pire the The Board Game",
+  "2": "p2 › Playtime",
+  "3": "p2 › Your First Game",
+  "4": "p2 › Winning & Losing",
+  "5": "p3 › Table of Contents › Components",
+  "6": "p3 › 381 Player Cards (including unlocks)",
+  "7": "p3 › Merchant Board/Player Aid",
+  "8": "p3 › 112 Small Cards",
+  "9": "p4 › Setup › Pick a Character",
+  "10": "p4 › Setup › Token Tray",
+  "11": "p4 › Setup › Player Board",
+  "12": "p4 › Setup › Get Decks Ready",
+  "13": "p4 › Setup › Map Tokens",
+  "14": "p4 › Setup › Character Figure",
+  "15": "p4 › Setup › Reveal the Boss",
+  "16": "p4 › Setup › Player Aid / Merchant Board",
+  "17": "p4 › Setup › Neow's Blessing",
+  "18": "p4 › Setup › Solo",
+  "19": "p4 › Setup for Acts II & III › Act Decks",
+  "20": "p4 › Setup for Acts II & III › Board Setup",
+  "21": "p4 › Setup for Acts II & III › Heal",
+  "22": "p4 › Setup for Acts II & III › Shuffle",
+  "23": "p6 › Your Play Area",
+  "24": "p6 › Powers",
+  "25": "p6 › Tokens",
+  "26": "p6 › Exhaust Pile",
+  "27": "p6 › Hit Points (HP)",
+  "28": "p6 › Items",
+  "29": "p6 › Starting Ability",
+  "30": "p7 › Card Types",
+  "31": "p7 › Your Deck › Energy",
+  "32": "p7 › Your Deck › X Cost Cards",
+  "33": "p7 › Your Deck › Banner & Rarity",
+  "34": "p7 › Your Deck › Gold Cost",
+  "35": "p7 › Your Deck › Loaded Die",
+  "36": "p7 › Items",
+  "37": "p8 › Rewards",
+  "38": "p8 › Rewards › Pick Order",
+  "39": "p8 › Rewards › Skip",
+  "40": "p8 › Rewards › Full Knowledge",
+  "41": "p8 › Rewards › Trading",
+  "42": "p8 › Rewards › Card Reward",
+  "43": "p8 › Rewards › Golden Ticket",
+  "44": "p8 › Rewards › Upgraded Card Reward",
+  "45": "p8 › Rewards › Rare Reward",
+  "46": "p8 › Rewards › Potion",
+  "47": "p8 › Rewards › Relic",
+  "48": "p8 › Rewards › Boss Relic",
+  "49": "p8 › Rewards › Gold",
+  "50": "p8 › Remove, Upgrade, Transform",
+  "51": "p9 › The Map",
+  "52": "p9 › Encounter",
+  "53": "p9 › Elite",
+  "54": "p9 › Event",
+  "55": "p9 › Campfire",
+  "56": "p9 › Treasure",
+  "57": "p9 › Merchant",
+  "58": "p9 › Boss",
+  "59": "p9 › Event Card",
+  "60": "p10 › Combat Setup",
+  "61": "p10 › Encounter Setup",
+  "62": "p10 › Enemy Cards",
+  "63": "p10 › 11+ HP",
+  "64": "p10 › Special Abilities",
+  "65": "p11 › Special Abilities › Elites",
+  "66": "p11 › Elite Setup › Boss Setup",
+  "67": "p12 › Combat Round - Player Turn",
+  "68": "p12 › Player Turn",
+  "69": "p12 › · Start of Turn",
+  "70": "p12 › · Play",
+  "71": "p12 › To play a card:",
+  "72": "p12 › · End of Turn",
+  "73": "p13 › Combat Round - Enemy Turn › Enemy Turn",
+  "74": "p13 › Enemy Action Types",
+  "75": "p13 › The Dead",
+  "76": "p13 › End of Combat",
+  "77": "p14 › Actions & Effects",
+  "78": "p14 › Icons on the Back",
+  "79": "p14 › Player Effect Examples",
+  "80": "p14 › Enemy Action Examples",
+  "81": "p14 › Multi-hits",
+  "82": "p14 › Multi-hit Example",
+  "83": "p15 › Targeting for Players",
+  "84": "p15 › Targeting for Enemies",
+  "85": "p15 › Modes",
+  "86": "p16 › The Ironclad",
+  "87": "p16 › The Defect",
+  "88": "p16 › Channel",
+  "89": "p16 › End of Turn",
+  "90": "p16 › Evoke",
+  "91": "p16 › How are Orbs different from the video game?",
+  "92": "p16 › Strength (max 8)",
+  "93": "p16 › Exhaust",
+  "94": "p16 › Extra HP",
+  "95": "p17 › The Silent",
+  "96": "p17 › Poison (max 30)",
+  "97": "p17 › Shivs (max 5)",
+  "98": "p17 › The Watcher",
+  "99": "p17 › Miracles (max 5)",
+  "100": "p17 › Stances",
+  "101": "p18 › FAQs & Random Rules › Is there a maximum hand size?",
+  "102": "p18 › FAQs & Random Rules › Can Block prevent an effect that says \"Lose X HP\"?",
+  "103": "p18 › FAQs & Random Rules › What if we run out of tokens?",
+  "104": "p18 › FAQs & Random Rules › Do cards remember?",
+  "105": "p18 › FAQs & Random Rules › Starter Strike vs \"containing Strike\": what does this mean?",
+  "106": "p18 › FAQs & Random Rules › What happens if I Transform a colorless card?",
+  "107": "p18 › FAQs & Random Rules › Do I remove any Weak , Vulnerable , and Poison tokens at end of round?",
+  "108": "p18 › FAQs & Random Rules › Do Summons leave combat when all other enemies are killed?",
+  "109": "p18 › Specific Card Interactions › Does Buffer prevent all HP loss from a multi-hit?",
+  "110": "p18 › Specific Card Interactions › How do \"play\" effects like Distilled Chaos and Mayhem work with cards when they can't be played like Clash, Signature Move, and Tactician?",
+  "111": "p18 › Specific Card Interactions › I played Corpse Explosion twice. What happens?",
+  "112": "p18 › Specific Card Interactions › How does Dark Embrace work with Ethereal cards?",
+  "113": "p18 › Specific Card Interactions › How do Dark Orbs work with cards like Consume?",
+  "114": "p18 › Specific Card Interactions › Can I use Gambling Chip, The Abacus, or Toolbox at Events?",
+  "115": "p18 › Specific Card Interactions › What happens if you play with a Havoc, Mayhem, or Distilled Chaos?",
+  "116": "p18 › Specific Card Interactions › What happens if Snecko changes the Energy cost of a card, and that conflicts with other cost changes?",
+  "117": "p18 › Specific Card Interactions › How does Tantrum work with Rushdown?",
+  "118": "p18 › Specific Card Interactions › Does Wrist Blade work with cards that temporarily cost 0 Energy?",
+  "119": "p18 › Specific Card Interactions › During the Act IV Elite combat, can you switch into an empty row?",
+  "120": "p19 › Cards from Other Characters",
+  "121": "p19 › Playing Copies",
+  "122": "p19 › Triggered Abilities",
+  "123": "p19 › Triggered Abilities › On death",
+  "124": "p19 › Triggered Abilities › Start of turn",
+  "125": "p19 › Triggered Abilities › Start of combat",
+  "126": "p19 › Triggered Abilities › Start of next round",
+  "127": "p19 › Triggered Abilities › End of turn",
+  "128": "p19 › Triggered Abilities › End of combat",
+  "129": "p19 › Triggered Abilities › Once per combat",
+  "130": "p19 › Triggered Abilities › Once per room",
+  "131": "p19 › Triggered Abilities › Die relic abilities",
+  "132": "p22 › Act IV",
+  "133": "p22 › Quick Start Rules",
+  "134": "p22 › Quick Start Rules › Table",
+  "135": "p22 › Roll the Die",
+  "136": "p23 › Game End - Reset",
+  "137": "p23 › Golden Rule",
+  "138": "p23 › Optional Rules › The Last Stand",
+  "139": "p23 › Choose Your Relic",
+  "140": "p24 › Abilities & Keywords › Area of Effect",
+  "141": "p24 › Abilities & Keywords › ALL Enemies",
+  "142": "p24 › Abilities & Keywords › Block (Max 20 for players)",
+  "143": "p24 › Abilities & Keywords › Daze",
+  "144": "p24 › Abilities & Keywords › Energy (Max 6)",
+  "145": "p24 › Abilities & Keywords › Ethereal",
+  "146": "p24 › Abilities & Keywords › Exhaust",
+  "147": "p24 › Abilities & Keywords › Hit",
+  "148": "p24 › Abilities & Keywords › Retain",
+  "149": "p24 › Abilities & Keywords › Scry X",
+  "150": "p24 › Abilities & Keywords › Status /",
+  "151": "p24 › Abilities & Keywords › Strength (Max 8)",
+  "152": "p24 › Abilities & Keywords › Unplayable",
+  "153": "p24 › Abilities & Keywords › Vulnerable (Max 3)",
+  "154": "p24 › Abilities & Keywords › Weak (Max 3)",
+  "155": "p24 › Abilities & Keywords › Weak vs Vulnerable"
+ }
+}

@@ -1,0 +1,9 @@
+plan {'secs': 51.9, 'prompt_tokens': 2586, 'out_tokens': 598, 'cut_whitespace': False, 'prompt_secs': 22.1, 'gen_secs': 29.7}
+Introduction and Winning {'secs': 31.4, 'prompt_tokens': 465, 'out_tokens': 345, 'cut_whitespace': False, 'prompt_secs': 4.4, 'gen_secs': 27.0}
+Game Setup {'secs': 33.1, 'prompt_tokens': 730, 'out_tokens': 356, 'cut_whitespace': False, 'prompt_secs': 6.2, 'gen_secs': 26.9}
+The Map and Encounters {'secs': 55.9, 'prompt_tokens': 1378, 'out_tokens': 358, 'cut_whitespace': False, 'prompt_secs': 16.0, 'gen_secs': 39.9}
+Player Turn and Actions {'secs': 44.4, 'prompt_tokens': 1387, 'out_tokens': 418, 'cut_whitespace': False, 'prompt_secs': 13.4, 'gen_secs': 31.0}
+Enemy Turn and Combat Resolution {'secs': 44.8, 'prompt_tokens': 1026, 'out_tokens': 341, 'cut_whitespace': False, 'prompt_secs': 11.4, 'gen_secs': 33.4}
+Rewards and Progression {'secs': 39.8, 'prompt_tokens': 663, 'out_tokens': 369, 'cut_whitespace': False, 'prompt_secs': 6.5, 'gen_secs': 33.2}
+sketch {'secs': 65.8, 'prompt_tokens': 2012, 'out_tokens': 725, 'cut_whitespace': False, 'prompt_secs': 23.4, 'gen_secs': 42.4}
+total 367.1

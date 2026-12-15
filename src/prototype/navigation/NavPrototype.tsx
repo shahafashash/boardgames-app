@@ -35,6 +35,7 @@ const mixScreens = [
   { key: "playing", label: "7a · Put Wingspan on the table" },
   { key: "expansions", label: "7b · Change Expansions in play" },
   { key: "chat", label: "8 · A Chat open" },
+  { key: "empty", label: "9 · Nothing on the table" },
 ];
 
 export function NavPrototype() {
