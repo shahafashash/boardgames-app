@@ -18,7 +18,7 @@ import { useState } from "react";
 export const name4 = "Your mix";
 
 /* ── Library: option 3's ledger; chips from 3 plus option 1's sheet ── */
-function LibraryScreen({ quick, all, toast, empty }: { quick?: boolean; all?: boolean; toast?: string; empty?: boolean }) {
+export function LibraryScreen({ quick, all, toast, empty, phoneAdd }: { quick?: boolean; all?: boolean; toast?: string; empty?: boolean; phoneAdd?: React.ReactNode }) {
   const players = quick || all ? 5 : undefined;
   const shown = players ? library.filter((g) => fits(g, players)) : library;
   return (
@@ -27,10 +27,13 @@ function LibraryScreen({ quick, all, toast, empty }: { quick?: boolean; all?: bo
         <h1 className={`${f.sc} text-[42px] font-bold leading-none tracking-wide`}>The Library</h1>
         <button className={`flex h-11 items-center gap-2 rounded-md border border-dashed border-[var(--gold)] px-4 ${f.sc} text-[16px] text-[var(--gold)]`}><Plus size={17} /> Add a Game</button>
       </div>
-      <label className="flex h-12 items-center gap-2.5 rounded-md border border-[var(--line)] px-3.5 lg:mt-5" style={{ background: "var(--bg-2)" }}>
+      <div className="flex gap-2 lg:mt-5">
+      <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-[var(--line)] px-3.5" style={{ background: "var(--bg-2)" }}>
         <Search size={18} className="text-[var(--muted)]" />
         <input aria-label="Search the Library" placeholder="Search 6 Games" className={`min-w-0 flex-1 bg-transparent ${f.serif} text-[18px] outline-none placeholder:text-[var(--muted)]`} />
       </label>
+      {phoneAdd}
+      </div>
       <div className="relative mt-3 flex flex-wrap gap-2">
         <Chip icon={<SlidersHorizontal size={16} />}>{players ? "All filters · 1" : "All filters"}</Chip>
         <Chip on={!!players} caret>{players ? "5 players" : "Players"}</Chip>
@@ -95,7 +98,7 @@ function ChangeExpansions() {
 }
 
 /* ── A Game's page: option 1's, inside the ribbon shell ── */
-export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn }: { g?: LibGame; sheet?: "expansions" | "put"; seg0?: string; rules?: React.ReactNode; learn?: React.ReactNode }) {
+export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn, about }: { g?: LibGame; sheet?: "expansions" | "put"; seg0?: string; rules?: React.ReactNode; learn?: React.ReactNode; about?: React.ReactNode }) {
   const segs = [
     { k: "ask", label: "Ask", icon: <MessagesSquare size={16} /> },
     { k: "rules", label: "Rules", icon: <BookOpen size={16} /> },
@@ -144,6 +147,7 @@ export function GameScreen({ g = rootG, sheet, seg0 = "ask", rules, learn }: { g
         {seg === "learn" && learn}
         {seg === "learn" && !learn && <Pending what={`${g.name}'s Tutorial`} ticket="#83" lines={["Built from the Rulebook by the model"]} />}
         {seg === "about" && <StatBlock g={g} playing={playing ? nowPlaying.expansions : undefined} />}
+        {seg === "about" && about}
       </div>
 
       {sheet === "expansions" && <ChangeExpansions />}

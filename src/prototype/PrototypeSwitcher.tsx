@@ -12,6 +12,7 @@ export function PrototypeSwitcher({
   variantParam = "variant",
   toggles = [],
   top = false,
+  defaultTheme = "dark",
 }: {
   variants: Option[];
   screens: Option[];
@@ -19,13 +20,14 @@ export function PrototypeSwitcher({
   variantParam?: string;
   toggles?: { key: string; values: Option[]; when?: (screen: string) => boolean }[];
   top?: boolean;
+  defaultTheme?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const variant = params.get(variantParam) ?? variants[0].key;
   const screen = params.get(screenParam) ?? screens[0].key;
-  const theme = params.get("theme") ?? "dark";
+  const theme = params.get("theme") ?? defaultTheme;
   const [open, setOpen] = useState(true);
 
   const set = useCallback(

@@ -8,7 +8,7 @@
 // Sign-in: tap your name, then a big on-screen keypad; the 4th digit signs you in.
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronLeft, PanelRightClose, PanelRightOpen, Library, Dices, MessagesSquare, Feather, ChevronDown, MoreHorizontal, BookOpen, GraduationCap, Layers, ScrollText, Search, Plus, Check, Swords, ArrowUpDown } from "lucide-react";
+import { ChevronLeft, PanelRightClose, PanelRightOpen, Library, Dices, MessagesSquare, Feather, ChevronDown, MoreHorizontal, BookOpen, GraduationCap, Layers, ScrollText, Search, Plus, Check, Swords, ArrowUpDown, Settings2 } from "lucide-react";
 import { library, rootG, members, nowPlaying, fits, byId, playersText, timeText, type LibGame } from "./data";
 import { f, bg, Avatar, Crest, Wordmark, Flourish, Chip, ChatRows, SectionTitle, Keypad, Field, TextInput, ChronicleExcerpt, ChronicleDock, HostNote, AskBar, StatBlock } from "./kit";
 
@@ -75,7 +75,7 @@ function Dock({ chat, t = rootOnTable }: { chat?: boolean; t?: OnTable }) {
   );
 }
 
-export function Shell({ tab, title, children, chat, toast, back, onTable, action }: { tab: Tab; title: string; children: React.ReactNode; chat?: boolean; toast?: string; back?: string; onTable?: OnTable | null; action?: React.ReactNode }) {
+export function Shell({ tab, title, children, chat, toast, back, onTable, action, member = "Maya", until = "03:48", settings }: { tab: Tab; title: string; children: React.ReactNode; chat?: boolean; toast?: string; back?: string; onTable?: OnTable | null; action?: React.ReactNode; member?: string; until?: string; settings?: boolean }) {
   const nav: { k: Tab; label: string; icon: React.ReactNode }[] = [
     { k: "library", label: "Library", icon: <Library size={22} strokeWidth={1.6} /> },
     { k: "pick", label: "Pick", icon: <Dices size={22} strokeWidth={1.6} /> },
@@ -89,8 +89,9 @@ export function Shell({ tab, title, children, chat, toast, back, onTable, action
         {nav.map((n) => (
           <a key={n.k} className={`flex min-h-12 items-center gap-3 rounded-md px-3 ${f.sc} text-[17px] tracking-wide ${tab === n.k ? "bg-[var(--bg-2)] text-[var(--gold)] ring-1 ring-[var(--line)]" : "text-[var(--muted)]"}`}>{n.icon}{n.label}</a>
         ))}
-        <div className="mt-auto flex items-center gap-3 border-t border-[var(--line)] pt-4">
-          <Avatar name="Maya" size={36} /><div className={`${f.sans} text-sm`}>Maya<div className="text-xs text-[var(--muted)]">Signed in until 03:48</div></div>
+        <a aria-current={settings ? "page" : undefined} className={`mt-auto flex min-h-12 items-center gap-3 rounded-md px-3 ${f.sc} text-[17px] tracking-wide ${settings ? "bg-[var(--bg-2)] text-[var(--gold)] ring-1 ring-[var(--line)]" : "text-[var(--muted)]"}`}><Settings2 size={22} strokeWidth={1.6} />Settings</a>
+        <div className="mt-2 flex items-center gap-3 border-t border-[var(--line)] pt-4">
+          <Avatar name={member} size={36} /><div className={`${f.sans} text-sm`}>{member}<div className="text-xs text-[var(--muted)]">Signed in until {until}</div></div>
         </div>
       </aside>
 
@@ -104,7 +105,7 @@ export function Shell({ tab, title, children, chat, toast, back, onTable, action
           ) : (
             <>
               <span className={`${f.sc} pb-1.5 text-[21px] font-bold tracking-wide`}>{title}</span>
-              <span className="grid h-11 w-11 place-items-center"><Avatar name="Maya" size={32} /></span>
+              <button aria-label={`Settings (signed in as ${member})`} className="grid h-11 w-11 place-items-center"><Avatar name={member} size={32} /></button>
             </>
           )}
         </header>
