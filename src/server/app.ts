@@ -5,6 +5,7 @@ import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
 import { libraryMigrations, openLibrary } from "./library/index.ts";
 import { libraryRoutes } from "./library/routes.ts";
+import { openGameList } from "./library/list/index.ts";
 import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
@@ -32,7 +33,7 @@ export type ServerOptions = {
 export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, pages, laptopAddresses = ownAddresses, docling = projectDocling, pdfMaxBytes }: ServerOptions) {
   const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations]);
   const members = openMembers(db, now);
-  const library = openLibrary(db);
+  const library = openLibrary(db, openGameList(dataDir));
   const rulebooks = openRulebooks(db, now, { dataDir, docling });
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const serveApi = api(

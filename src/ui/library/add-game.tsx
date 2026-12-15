@@ -1,27 +1,59 @@
 "use client";
-// Adding a Game, in the step flow. Today it is one step; finding it in the list, Expansions and the
-// Rulebook become further steps around it, sharing the draft.
+// Adding a Game, in the step flow: find it in the list, then its details. Expansions and the Rulebook
+// become further steps after these, sharing the draft. Without a list, it starts at the details.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Game } from "@/shared/library";
+import type { Game, ListedGame } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { Flow, StepHeading } from "../flow";
 import { DetailsFields } from "./details-fields";
-import { emptyDraft, readDraft } from "./draft";
+import { draftFromList, emptyDraft, readDraft } from "./draft";
 import { AlreadyThere } from "./exists";
+import { FindInList, useGameList } from "./game-list";
 import { sameName, sendGame, useGames } from "./games";
 
-const steps = ["Details"];
+const steps = ["Find it", "Details"];
 
 export function AddGame() {
   const router = useRouter();
   const { games } = useGames();
+  const [typed, setTyped] = useState("");
+  const answer = useGameList(typed);
+  const [at, setAt] = useState(0);
+  const [picked, setPicked] = useState<ListedGame>();
+  /** The list row the details came from; undefined when they are typed. */
+  const [from, setFrom] = useState<ListedGame>();
   const [draft, setDraft] = useState(emptyDraft);
   const [problem, setProblem] = useState<string>();
   const [taken, setTaken] = useState<Game>();
   const [busy, setBusy] = useState(false);
+  const close = () => router.replace("/library");
 
-  const existing = sameName(Array.isArray(games) ? games : [], draft.name) ?? (taken && sameName([taken], draft.name));
+  // Nothing for the first moment, until the laptop says whether there is a list.
+  if (!answer) return null;
+  const listed = answer.total !== null;
+  const finding = listed && at === 0;
+
+  function toDetails(game: ListedGame | undefined) {
+    // Coming back to the same choice keeps what was changed.
+    if (game) {
+      if (game.id !== from?.id) setDraft(draftFromList(game));
+    } else if (from) setDraft({ ...emptyDraft, name: typed.trim() });
+    else if (!draft.name) setDraft({ ...draft, name: typed.trim() });
+    setFrom(game);
+    setProblem(undefined);
+    setTaken(undefined);
+    setAt(1);
+  }
+
+  function next() {
+    if (picked) return toDetails(picked);
+    if (!answer!.games.length) return toDetails(undefined);
+    setProblem("Tap your Game in the list, or type its details.");
+  }
+
+  const library = Array.isArray(games) ? games : [];
+  const existing = sameName(library, draft.name) ?? taken;
 
   async function add() {
     if (existing) return setProblem(undefined);
@@ -30,7 +62,7 @@ export function AddGame() {
     setBusy(true);
     setProblem(undefined);
     try {
-      const { status, body } = await sendGame("/api/games", read.details);
+      const { status, body } = await sendGame("/api/games", { ...read.details, listId: from?.id });
       // Its Rulebook comes next, or later from its page.
       if (status === 201) return router.replace(`/library/${body.game!.id}/rulebook?new=1`);
       // A 401 has raised the sign-in sheet, which says why; what was typed stays.
@@ -44,9 +76,59 @@ export function AddGame() {
   }
 
   return (
-    <Flow title="Add a Game" steps={steps} at={0} closeLabel="Close without adding" onClose={() => router.replace("/library")} next="Add a Game" onNext={add} busy={busy} problem={problem}>
-      <StepHeading sub="Only the name and player count are required.">Which Game?</StepHeading>
-      <DetailsFields draft={draft} onChange={setDraft} underName={existing && <AlreadyThere game={existing} />} />
+    <Flow
+      title="Add a Game"
+      steps={listed ? steps : ["Details"]}
+      at={listed ? at : 0}
+      closeLabel="Close without adding"
+      onClose={close}
+      onBack={listed && at === 1 ? () => (setProblem(undefined), setAt(0)) : undefined}
+      next={!finding ? "Add a Game" : picked || answer.games.length ? "Next" : "Type its details"}
+      onNext={finding ? next : add}
+      busy={busy}
+      problem={problem}
+    >
+      {finding ? (
+        <>
+          <StepHeading sub="Search the game list. It's on this laptop, so no internet needed.">Which Game?</StepHeading>
+          <FindInList
+            typed={typed}
+            onType={(value) => {
+              setTyped(value);
+              setPicked(undefined);
+              setProblem(undefined);
+            }}
+            answer={answer}
+            picked={picked}
+            onPick={(game) => {
+              setPicked(game);
+              setProblem(undefined);
+            }}
+            onTypeDetails={() => {
+              setPicked(undefined);
+              toDetails(undefined);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          {from ? (
+            <StepHeading
+              sub={
+                <>
+                  Filled in from the list <span className="rounded-sm bg-gold/15 px-1.5 py-0.5 font-sans text-[11px] not-italic text-gold">from the list</span> · change anything
+                </>
+              }
+            >
+              {from.name}
+            </StepHeading>
+          ) : (
+            <StepHeading sub="Only the name and player count are required.">Which Game?</StepHeading>
+          )}
+          {/* A Game that took the name, or this row of the list, while it was being typed. */}
+          <DetailsFields draft={draft} onChange={(next) => (setDraft(next), next.name !== draft.name && setTaken(undefined))} from={from} underName={existing && <AlreadyThere game={existing} />} />
+        </>
+      )}
     </Flow>
   );
 }

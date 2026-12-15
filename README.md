@@ -16,6 +16,7 @@ Reading Rulebooks needs Docling, which is Python: install [uv](https://docs.astr
 | Mutation test the server | `npm run test:mutation` |
 | Check types | `npm run typecheck` |
 | Build | `npm run build` |
+| Make the offline game list (once; `-- path/to/the.csv` uses a copy already downloaded) | `npm run game-list` |
 | Run the built app | `npm start` |
 
 `GAMENIGHT_DATA_DIR` is the folder all saved data lives in (default `~/Library/Application Support/gamenight`; `npm run dev` uses a temporary one). `PORT` sets the port.

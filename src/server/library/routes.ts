@@ -13,6 +13,11 @@ const notUnderstood = () => refused(400, { problem: "not-understood" });
 /** `removed` tells whoever keeps things about a Game that one is gone. */
 export function libraryRoutes(library: Library, removed: () => void = () => {}): Route[] {
   return [
+    {
+      method: "GET",
+      path: "/api/game-list",
+      handle: ({ req }) => ({ status: 200, body: library.searchList(new URL(req.url!, "http://laptop").searchParams.get("q") ?? "") }),
+    },
     { method: "GET", path: "/api/games", handle: () => ({ status: 200, body: { games: library.list() } }) },
     {
       method: "POST",
@@ -20,7 +25,8 @@ export function libraryRoutes(library: Library, removed: () => void = () => {}):
       handle: ({ body, me }) => {
         const details = readDetails(body);
         if (!details) return notUnderstood();
-        const result = library.add(details, me.member.name);
+        const listId = Number.isSafeInteger(body.listId) && (body.listId as number) > 0 ? (body.listId as number) : null;
+        const result = library.add(details, me.member.name, listId);
         return "exists" in result ? exists(result.exists) : { status: 201, body: { game: result.added } };
       },
     },

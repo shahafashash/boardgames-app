@@ -33,6 +33,7 @@
     "build": "next build",
     "start": "NODE_ENV=production node src/server/main.ts",
     "setup:docling": "uv sync --project tools && tools/.venv/bin/docling-tools models download -o tools/models layout tableformer rapidocr",
+    "game-list": "node src/server/library/list/setup.ts",
     "typecheck": "next typegen && tsc",
     "test": "vitest run",
     "test:browser": "next build && playwright test",
