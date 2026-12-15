@@ -76,17 +76,17 @@ test("gamenight opens a page of codes to scan, and Ctrl+C stops everything", asy
     await expect(page.getByLabel("Your name")).toBeVisible();
 
     // Another device (stood in for, as a test can't be one) is told the page is the laptop's.
-    await page.route("**/api/laptop", (route) => route.fulfill({ status: 403, json: {} }));
+    await page.route("**/api/join-codes", (route) => route.fulfill({ status: 403, json: {} }));
     await page.goto(`http://localhost:${port}/laptop`);
     await expect(page.getByRole("heading", { name: "This page is for the laptop" })).toBeVisible();
     await expect(page.getByRole("figure")).toHaveCount(0);
     await shoot(page, "another-device");
 
-    await page.route("**/api/laptop", (route) => route.fulfill({ json: { app: "game-night", name: null, number: null } }));
+    await page.route("**/api/join-codes", (route) => route.fulfill({ json: { app: "game-night", name: null, number: null } }));
     await page.reload();
     await expect(page.getByRole("main").getByRole("alert")).toContainText("The laptop isn't on Wi-Fi.");
     await shoot(page, "no-wifi");
-    await page.unroute("**/api/laptop");
+    await page.unroute("**/api/join-codes");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Scan to join" })).toBeVisible();
 

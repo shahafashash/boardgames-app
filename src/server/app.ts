@@ -4,8 +4,9 @@ import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
-import type { Interfaces } from "./laptop/index.ts";
-import { laptopRoutes } from "./laptop/routes.ts";
+import type { Interfaces } from "./join-codes/index.ts";
+import { joinCodeRoutes } from "./join-codes/routes.ts";
+import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 
@@ -20,14 +21,17 @@ export type ServerOptions = {
   name?: string;
   /** The laptop's network interfaces. Tests set their own. */
   interfaces?: Interfaces;
+  /** The addresses that are this laptop. Tests set their own, to be another device. */
+  laptopAddresses?: () => string[];
   /** Serves the pages. Left out, only the API is there. */
   pages?: (req: IncomingMessage, res: ServerResponse) => void;
 };
 
-export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, name, interfaces = networkInterfaces, pages }: ServerOptions) {
+export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, name, interfaces = networkInterfaces, pages, laptopAddresses = ownAddresses }: ServerOptions) {
   const db = openDatabase(dataDir, [...membersMigrations]);
   const members = openMembers(db, now);
-  const serveApi = api([...memberRoutes(members), ...laptopRoutes({ name, interfaces })], whoIs(members));
+  const fromLaptop = connectionIsFrom(laptopAddresses);
+  const serveApi = api([...memberRoutes(members, fromLaptop), ...joinCodeRoutes({ name, interfaces, fromLaptop })], whoIs(members));
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
 import { Plug } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import type { LaptopPage } from "@/shared/laptop";
+import type { JoinCodes } from "@/shared/join-codes";
 import { call } from "./api";
 import { Flourish, Wordmark } from "./kit";
 import { Candle } from "./plates";
@@ -13,7 +13,7 @@ import { Candle } from "./plates";
 /** How often to ask again, so the codes follow the laptop to a new address. */
 const EVERY_MS = 3000;
 
-type State = LaptopPage | "loading" | "elsewhere" | "stopped";
+type State = JoinCodes | "loading" | "elsewhere" | "stopped";
 
 export function LaptopScreen() {
   const [state, setState] = useState<State>("loading");
@@ -22,7 +22,7 @@ export function LaptopScreen() {
     let next: ReturnType<typeof setTimeout>;
     let left = false;
     async function look() {
-      const found = await call<LaptopPage>("GET", "/api/laptop").then(
+      const found = await call<JoinCodes>("GET", "/api/join-codes").then(
         ({ status, body }) => (status === 200 ? body : status === 403 ? "elsewhere" : "stopped"),
         () => "stopped" as const,
       );
@@ -59,7 +59,7 @@ export function LaptopScreen() {
   );
 }
 
-function Join({ name, number }: LaptopPage) {
+function Join({ name, number }: JoinCodes) {
   return (
     <>
       <Wordmark size={30} />

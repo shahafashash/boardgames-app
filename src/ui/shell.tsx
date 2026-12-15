@@ -1,10 +1,12 @@
 "use client";
 // The frame of every tab: tabs along the bottom of a phone, a sidebar on a laptop.
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Dices, Library, MessagesSquare } from "lucide-react";
+import { Check, ChevronLeft, Dices, Library, MessagesSquare, Settings2 } from "lucide-react";
 import { Avatar, Flourish, Wordmark } from "./kit";
+import { Settings } from "./settings";
 import { signedInUntil, useSignIn } from "./signed-in";
 
 const tabs = [
@@ -17,6 +19,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { me, toast } = useSignIn();
   const current = tabs.find((tab) => path.startsWith(tab.href));
+  const [settings, setSettings] = useState(false);
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -38,7 +41,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-3 border-t border-line pt-4">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setSettings(true)}
+          className="mt-auto flex min-h-12 items-center gap-3 rounded-md px-3 font-sc text-[17px] tracking-wide text-muted"
+        >
+          <Settings2 size={22} strokeWidth={1.6} aria-hidden />
+          Settings
+        </button>
+        <div className="mt-2 flex items-center gap-3 border-t border-line pt-4">
           <Avatar {...me.member} />
           <div className="min-w-0 font-sans text-sm">
             <div className="truncate">{me.member.name}</div>
@@ -49,12 +61,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <div className="min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+96px)] lg:pb-16">
         <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
-          <span className="pb-1.5 font-sc text-[21px] font-bold tracking-wide">{current?.label}</span>
-          <span className="grid h-11 w-11 place-items-center" role="img" aria-label={`Signed in as ${me.member.name}`}>
-            <Avatar {...me.member} size={32} />
-          </span>
+          {path === "/members" ? (
+            <>
+              <Link href="/library" className="-ml-2 flex h-11 items-center gap-0.5 pr-2 font-sc text-[16px] text-gold">
+                <ChevronLeft size={22} aria-hidden /> Library
+              </Link>
+              <span className="min-w-0 flex-1 truncate pr-12 pb-1.5 text-center font-sc text-[20px] font-bold tracking-wide">Members &amp; PINs</span>
+            </>
+          ) : (
+            <>
+              <span className="pb-1.5 font-sc text-[21px] font-bold tracking-wide">{current?.label}</span>
+              <button type="button" onClick={() => setSettings(true)} aria-label={`Settings (signed in as ${me.member.name})`} className="grid h-11 w-11 place-items-center">
+                <Avatar {...me.member} size={32} />
+              </button>
+            </>
+          )}
         </header>
-        <main className="mx-auto max-w-5xl px-4 pt-5 lg:px-8 lg:pt-10">{children}</main>
+        {path === "/members" && (
+          <Link href="/library" className="hidden items-center gap-1 px-8 pt-8 font-sc text-[16px] text-muted lg:inline-flex">
+            <ChevronLeft size={17} aria-hidden /> Library
+          </Link>
+        )}
+        <main className={`mx-auto max-w-5xl px-4 pt-5 lg:px-8 ${path === "/members" ? "lg:pt-4" : "lg:pt-10"}`}>{children}</main>
       </div>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-40 flex justify-center px-4 lg:bottom-6" role="status">
@@ -81,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
       </nav>
+      {settings && <Settings onClose={() => setSettings(false)} />}
     </div>
   );
 }

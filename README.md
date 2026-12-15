@@ -28,6 +28,7 @@ src/server/app.ts      one HTTP server: /api is ours, the rest goes to the Next 
 src/server/main.ts     the entry point for development and tests
 src/server/gamenight/  the `gamenight` command (bin/gamenight.js)
 src/server/model/      the one way to Ollama
+src/server/laptop.ts   tells the laptop's own connections from a phone's
 src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API
 src/shared/            types and rules both sides use
 src/app/, src/ui/      pages and components; they reach the server only through /api

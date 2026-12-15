@@ -2,9 +2,10 @@
 // The way in: tap your name and type your PIN, or join.
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
-import { NAME_MAX, nameKey, tidyName, type Me, type Member, type Problem } from "@/shared/members";
+import { NAME_MAX, nameKey, tidyName, type ListedMember, type Me, type Problem } from "@/shared/members";
 import { call, CANT_REACH } from "./api";
 import { Avatar, BigButton, Wordmark } from "./kit";
+import { Bad, PinEntry } from "./pin-entry";
 import { PinPad } from "./pin-pad";
 import { Candle } from "./plates";
 
@@ -12,17 +13,15 @@ type Done = (me: Me, joined: boolean) => void;
 
 const frame = "mx-auto flex min-h-dvh w-full max-w-sm flex-col px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+18px)]";
 
-const Bad = ({ children }: { children: React.ReactNode }) => <b className="text-blood">{children}</b>;
-
 const taken = (name: string) => `There's already a ${name}. Add a letter, like ${name} K.`;
 
 export function SignIn({ onSignedIn }: { onSignedIn: Done }) {
-  const [members, setMembers] = useState<Member[] | "unreachable">();
-  const [who, setWho] = useState<Member | "new">();
+  const [members, setMembers] = useState<ListedMember[] | "unreachable">();
+  const [who, setWho] = useState<ListedMember | "new">();
 
   const load = useCallback(() => {
     setMembers(undefined);
-    call<{ members: Member[] }>("GET", "/api/members").then(
+    call<{ members: ListedMember[] }>("GET", "/api/members").then(
       ({ body }) => setMembers(body.members),
       () => setMembers("unreachable"),
     );
@@ -73,53 +72,22 @@ export function SignIn({ onSignedIn }: { onSignedIn: Done }) {
         <Wordmark />
       </div>
       {chips}
-      {who ? <EnterPin key={who.id} member={who} onSignedIn={onSignedIn} /> : <p className="mt-6 text-center font-serif text-[21px] italic">Tap your name</p>}
-    </div>
-  );
-}
-
-function EnterPin({ member, onSignedIn }: { member: Member; onSignedIn: Done }) {
-  const [refused, setRefused] = useState(0);
-  const [unreachable, setUnreachable] = useState(false);
-
-  async function signIn(pin: string) {
-    setUnreachable(false);
-    try {
-      const { status, body } = await call<Me>("POST", "/api/sign-ins", { memberId: member.id, pin });
-      if (status === 200) onSignedIn(body, false);
-      else setRefused((n) => n + 1);
-    } catch {
-      setUnreachable(true);
-    }
-  }
-
-  return (
-    <div className="flex flex-1 flex-col text-center">
-      <div className="mt-6 font-serif text-[21px] italic">{member.name}, your PIN</div>
-      <PinPad
-        onPin={signIn}
-        shake={refused}
-        message={
-          unreachable ? (
-            <Bad>{CANT_REACH}</Bad>
-          ) : (
-            refused > 0 && (
-              <>
-                <Bad>That isn&apos;t {member.name}&apos;s PIN.</Bad> Try again.
-              </>
-            )
-          )
-        }
-      />
-      <p className="mt-4 text-balance font-sans text-[14px] leading-snug text-muted">
-        Forgot your PIN? The Host can reset it. You stay signed in for 8 hours.
-      </p>
+      {who ? (
+        <PinEntry
+          key={who.id}
+          member={who}
+          note="Forgot your PIN? The Host can reset it. You stay signed in for 8 hours."
+          onSignedIn={(me) => onSignedIn(me, false)}
+        />
+      ) : (
+        <p className="mt-6 text-center font-serif text-[21px] italic">Tap your name</p>
+      )}
     </div>
   );
 }
 
 /** Joining: a name, then a PIN typed twice. With no `chips`, this is the first Member ever. */
-function Join({ members, chips, onSignedIn }: { members: Member[]; chips?: React.ReactNode; onSignedIn: Done }) {
+function Join({ members, chips, onSignedIn }: { members: ListedMember[]; chips?: React.ReactNode; onSignedIn: Done }) {
   const first = !chips;
   const [name, setName] = useState("");
   const [naming, setNaming] = useState(true); // only the first Member names themself on a screen of its own

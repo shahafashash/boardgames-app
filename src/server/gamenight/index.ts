@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { startServer, type ServerOptions } from "../app.ts";
 import type { Env } from "../data-dir.ts";
-import { laptopAddress, type Interfaces } from "../laptop/index.ts";
+import { laptopAddress, type Interfaces } from "../join-codes/index.ts";
 import { modelsFrom, ollamaUrl, openOllama } from "../model/index.ts";
 import { run } from "./child.ts";
 
@@ -47,7 +47,7 @@ const answers = (port: number, host: string) =>
 
 /** Why the port can't be ours: we are running already, or another app has it. */
 async function portTaken(port: number) {
-  const ours = await fetch(`http://127.0.0.1:${port}/api/laptop`, { signal: AbortSignal.timeout(2000) })
+  const ours = await fetch(`http://127.0.0.1:${port}/api/join-codes`, { signal: AbortSignal.timeout(2000) })
     .then((response) => response.json() as Promise<{ app?: string }>)
     .then(
       (body) => body.app === "game-night",
