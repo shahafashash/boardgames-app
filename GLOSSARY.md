@@ -43,7 +43,7 @@ A conversation with the app about one **Game** (and the **Expansions** in play),
 _Avoid_: Thread, conversation, session
 
 **Tutorial**:
-A guided path for learning a **Game**.
+A guided path for learning a **Game** by playing its first round together, written by the app from the **Rulebook**: setup and each turn as steps the table does, each citing its **Rules**, with the rest of the **Game** taught when it comes up.
 _Avoid_: Walkthrough, guide
 
 **Sketch**:
