@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Plus } from "lucide-react";
-import { BigButton, Empty, PageTitle } from "@/ui/kit";
+import { bigButton, Empty, PageTitle } from "@/ui/kit";
 import { EmptyShelf } from "@/ui/plates";
 
 export default function PickPage() {
@@ -10,9 +11,9 @@ export default function PickPage() {
         plate={<EmptyShelf />}
         title="Nothing to pick from"
         action={
-          <BigButton>
+          <Link href="/library/add" className={bigButton}>
             <Plus size={20} aria-hidden /> Add a Game
-          </BigButton>
+          </Link>
         }
       >
         A Pick chooses between Games in the Library. Add two or more and start one here.

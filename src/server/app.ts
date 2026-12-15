@@ -6,6 +6,8 @@ import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
 import type { Interfaces } from "./join-codes/index.ts";
 import { joinCodeRoutes } from "./join-codes/routes.ts";
+import { libraryMigrations, openLibrary } from "./library/index.ts";
+import { libraryRoutes } from "./library/routes.ts";
 import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
@@ -28,10 +30,12 @@ export type ServerOptions = {
 };
 
 export async function startServer({ dataDir, now = () => new Date(), host = "0.0.0.0", port = 0, name, interfaces = networkInterfaces, pages, laptopAddresses = ownAddresses }: ServerOptions) {
-  const db = openDatabase(dataDir, [...membersMigrations]);
+  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations]);
   const members = openMembers(db, now);
+  const library = openLibrary(db);
   const fromLaptop = connectionIsFrom(laptopAddresses);
-  const serveApi = api([...memberRoutes(members, fromLaptop), ...joinCodeRoutes({ name, interfaces, fromLaptop })], whoIs(members));
+  const routes = [...memberRoutes(members, fromLaptop), ...libraryRoutes(library), ...joinCodeRoutes({ name, interfaces, fromLaptop })];
+  const serveApi = api(routes, whoIs(members));
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;
