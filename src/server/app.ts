@@ -37,6 +37,9 @@ export type ServerOptions = {
   pdfMaxBytes?: number;
 };
 
+/** Every module's steps, in the order a database takes them. */
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations];
+
 export async function startServer({
   dataDir,
   now = () => new Date(),
@@ -49,7 +52,7 @@ export async function startServer({
   docling = projectDocling,
   pdfMaxBytes,
 }: ServerOptions) {
-  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations]);
+  const db = openDatabase(dataDir, appMigrations);
   const members = openMembers(db, now);
   const library = openLibrary(db, openGameList(dataDir));
   const rulebooks = openRulebooks(db, now, { dataDir, docling });

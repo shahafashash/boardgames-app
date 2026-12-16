@@ -1,2 +1,2 @@
 #!/usr/bin/env node
-import "../src/server/gamenight/cli.ts";
+import "../src/server/update/launch.ts";

@@ -9,10 +9,10 @@ import { startServer, type ServerOptions } from "../app.ts";
 import type { Env } from "../data-dir.ts";
 import { laptopAddress, type Interfaces } from "../join-codes/index.ts";
 import { modelsFrom, ollamaUrl, openOllama } from "../model/index.ts";
+import { Stop } from "../stop.ts";
 import { run } from "./child.ts";
 
-/** Something the Host has to put right. Its message says what to do. */
-export class Stop extends Error {}
+export { Stop };
 
 export type Options = {
   dataDir: string;
@@ -39,7 +39,7 @@ export function checkBuilt(appDir: string) {
     throw new Stop(`Game Night hasn't been built yet. Run this, then type gamenight again:\n  cd "${appDir}" && npm run build`);
 }
 
-const answers = (port: number, host: string) =>
+export const answers = (port: number, host: string) =>
   new Promise<boolean>((resolve) => {
     const socket = connect({ port, host, timeout: 1000 });
     const done = (yes: boolean) => () => (socket.destroy(), resolve(yes));
