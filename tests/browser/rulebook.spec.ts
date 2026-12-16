@@ -52,7 +52,8 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
     await page.getByLabel("Name").fill("Root");
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("4");
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await page.getByRole("button", { name: "None" }).tap();
     await page.getByRole("button", { name: "Read them" }).tap();
     await expect(page.getByRole("alert").filter({ hasText: "Choose a PDF first." })).toBeVisible();
     await page.getByLabel("Choose the Rulebook PDF").setInputFiles({ name: "Law of Root.pdf", mimeType: "application/pdf", buffer: Buffer.from(rulebook(law, { hold: gate, pages: 32 })) });
