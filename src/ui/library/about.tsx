@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Layers, Pencil } from "lucide-react";
 import type { Game } from "@/shared/library";
+import { AddDocumentCard, Documents } from "../rules/about-documents";
+import { useDocuments } from "../rules/documents";
 import { note, saysLine, shortName } from "./expansion-text";
 import { MODE_LABEL, NOT_SET, playersText, timeText, weightText } from "./games";
 import { RemoveFromLibrary } from "./remove";
@@ -88,10 +90,12 @@ function Expansions({ game }: { game: Game }) {
 }
 
 export function About({ game }: { game: Game }) {
+  const documents = useDocuments(game.id) ?? [];
   return (
     <div className="space-y-6">
       <StatBlock game={game} />
       {game.expansions.length > 0 && <Expansions game={game} />}
+      <Documents documents={documents} />
       <section>
         <h2 className="font-sc text-[19px] tracking-wide text-gold">Change {game.name}</h2>
         <ul className="mt-2 grid gap-2 lg:grid-cols-3">
@@ -101,17 +105,21 @@ export function About({ game }: { game: Game }) {
           <li>
             <Change href={`/library/${game.id}/expansions/add`} icon={<Layers size={18} />} title="Add an Expansion" sub="From the list, or typed in" />
           </li>
+          <li>
+            <AddDocumentCard gameId={game.id} />
+          </li>
         </ul>
         <p className="mt-2 font-sans text-[13px] text-muted">Any Member can change any Game.</p>
       </section>
-      <RemoveGame game={game} />
+      <RemoveGame game={game} documents={documents.map((document) => document.name)} />
     </div>
   );
 }
 
-function RemoveGame({ game }: { game: Game }) {
+function RemoveGame({ game, documents }: { game: Game; documents: string[] }) {
   const router = useRouter();
-  // What goes with it. Rulebooks, Chats and Tutorials join this list as the app gains them.
+  // What goes with it. Chats and Tutorials join this list as the app gains them.
   const goesWith = ["Its details: players, time, weight and Modes", ...game.expansions.map((expansion) => `The Expansion ${expansion.name}`)];
+  if (documents.length > 0) goesWith.push(`Its Rulebook: ${documents.join(", ")}`);
   return <RemoveFromLibrary name={game.name} path="/api/games/remove" id={game.id} goesWith={goesWith} onRemoved={() => router.replace("/library")} />;
 }

@@ -40,6 +40,7 @@ test("a Member ticks Expansions, says what one changes, and removes it", async (
     await page.getByRole("button", { name: "Add", exact: true }).tap();
     await expect(page.getByRole("checkbox", { name: /Harvest/ })).toBeChecked();
     await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Not now" }).tap();
     await expect(page.getByRole("status").filter({ hasText: "Lantern Vale is in the Library" })).toBeVisible();
   });
 

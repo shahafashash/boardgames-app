@@ -1,0 +1,67 @@
+// What phones and the laptop both need to know about reading Rulebooks and their Rules.
+
+export const DOCUMENT_KINDS = ["rulebook", "learn-to-play", "errata"] as const;
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+/** The stages a reading goes through, in order. */
+export const STAGES = ["pages", "clauses", "rules"] as const;
+export type Stage = (typeof STAGES)[number];
+
+/** Why a document couldn't be read. */
+export type ReadingProblem = "locked" | "damaged" | "no-rules" | "no-reader";
+
+/** One PDF of a Game's Rulebook, as far as its reading has come. */
+export type RulebookDocument = {
+  id: number;
+  gameId: number;
+  name: string;
+  fileName: string;
+  kind: DocumentKind;
+  /** "check": read, but its outline needs a look before its Rules open. */
+  state: "waiting" | "reading" | "ready" | "check" | "failed";
+  /** Only while reading. */
+  stage: Stage | null;
+  secondsLeft: number | null;
+  /** How much of it is done, from 0 to 1, by the clock. */
+  progress: number | null;
+  /** Null until the PDF has been opened. */
+  pages: number | null;
+  rules: number;
+  problem: ReadingProblem | null;
+};
+
+/** A place in the book's outline. `rule` is the id of the Rule there; a heading may be one too. */
+export type OutlineNode = { number: string | null; title: string; page: number; rule: number | null; children: OutlineNode[] };
+
+/** A part of a page, as fractions of the page's size from its top left corner. */
+export type Area = { page: number; x0: number; y0: number; x1: number; y1: number };
+
+export type Heading = { number: string | null; title: string };
+
+/** The smallest citable unit of a Rulebook. */
+export type Rule = {
+  id: number;
+  documentId: number;
+  /** The clause number, where the Rulebook numbers it. */
+  number: string | null;
+  title: string;
+  /** The headings it sits under, outermost first. */
+  path: Heading[];
+  page: number;
+  pages: number[];
+  /** Its own words, without its number and title. Paragraphs and table rows are lines. */
+  text: string;
+  /** Sub-clauses, in order; a `mark` is "II", or "b" under the one before. */
+  subs: { mark: string; text: string }[];
+  /** Where it is printed, one for each column of each page. */
+  areas: Area[];
+};
+
+/** One document's Rules, by its own outline. */
+export type Book = { id: number; name: string; kind: DocumentKind; pages: number; rules: number; outline: OutlineNode[] };
+
+export type RuleWithBook = { rule: Rule; book: { id: number; name: string }; gameId: number };
+
+export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" };
+
+export const PDF_MAX_BYTES = 200 * 1024 * 1024;

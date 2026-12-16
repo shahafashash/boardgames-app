@@ -3,16 +3,17 @@
 // The dump's terms are non-commercial: neither it nor the list belongs in the repo.
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
+import { dataDirFrom } from "../../data-dir.ts";
 import { buildGameList } from "./build.ts";
 
 const DUMP = "https://huggingface.co/datasets/mmpa/board_game_analysis/resolve/main/games_detailed_info2025.csv";
 
-const dataDir = process.env.GAMENIGHT_DATA_DIR || join(homedir(), "Library", "Application Support", "gamenight");
+const dataDir = dataDirFrom(process.env);
 
 async function download() {
   const dir = await mkdtemp(join(tmpdir(), "gamenight-dump-"));

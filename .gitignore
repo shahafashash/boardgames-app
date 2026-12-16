@@ -20,3 +20,8 @@ next-env.d.ts
 reports/
 test-results/
 .stryker-tmp/
+
+# Docling's Python environment and models (`npm run setup:docling`)
+tools/.venv/
+tools/models/
+__pycache__/

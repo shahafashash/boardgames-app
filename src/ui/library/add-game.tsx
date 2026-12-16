@@ -1,12 +1,11 @@
 "use client";
 // Adding a Game, in the step flow: find it in the list, its details, then its Expansions. The Rulebook
-// becomes a further step after these, sharing the draft. Without a list, it starts at the details.
+// is the flow that follows once it is added. Without a list, this one starts at the details.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Game, ListedGame } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { Flow, StepHeading } from "../flow";
-import { useSignIn } from "../signed-in";
 import { DetailsFields } from "./details-fields";
 import { draftFromList, emptyDraft, readDraft } from "./draft";
 import { AlreadyThere } from "./exists";
@@ -18,7 +17,6 @@ const steps = ["Find it", "Details", "Expansions"];
 
 export function AddGame() {
   const router = useRouter();
-  const { say } = useSignIn();
   const { games } = useGames();
   const [typed, setTyped] = useState("");
   const answer = useGameList(typed);
@@ -40,8 +38,7 @@ export function AddGame() {
   const onExpansions = at === 2;
 
   function toDetails(game: ListedGame | undefined) {
-    // Coming back to the same choice keeps what was changed.
-    // Another row has other Expansions.
+    // Coming back to the same choice keeps what was changed. Another row has other Expansions.
     if (game?.id !== from?.id) pick.reset();
     if (game) {
       if (game.id !== from?.id) setDraft(draftFromList(game));
@@ -77,10 +74,8 @@ export function AddGame() {
     setProblem(undefined);
     try {
       const { status, body } = await sendGame("/api/games", { ...read.details, listId: from?.id, expansions });
-      if (status === 201) {
-        say(`${body.game!.name} is in the Library`);
-        return router.replace("/library");
-      }
+      // Its Rulebook comes next, or later from its page.
+      if (status === 201) return router.replace(`/library/${body.game!.id}/rulebook?new=1`);
       // A 401 has raised the sign-in sheet, which says why; what was typed stays.
       if (status === 401) setProblem(undefined);
       else if (body.problem === "game-exists") {

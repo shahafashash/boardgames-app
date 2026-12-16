@@ -1,0 +1,14 @@
+# The Python the app needs beside Node: Docling turns a Rulebook's PDF into JSON.
+# `npm run setup:docling` installs it into tools/.venv and fetches its models into tools/models.
+[project]
+name = "game-night-tools"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "docling==2.159.0",
+  "rapidocr==3.10.1",
+  "onnxruntime",
+]
+
+[tool.uv]
+package = false

@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test as base } from "@playwright/test";
 
 function networkAddress() {
@@ -22,7 +23,14 @@ export const test = base.extend<{ baseURL: string; dataDir: string }>({
   },
   baseURL: async ({ dataDir }, use) => {
     const app = spawn(process.execPath, ["src/server/main.ts"], {
-      env: { ...process.env, NODE_ENV: "production", PORT: "0", GAMENIGHT_DATA_DIR: dataDir },
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        PORT: "0",
+        GAMENIGHT_DATA_DIR: dataDir,
+        // Docling's stand-in: the "PDF" a flow attaches says what it should make of it.
+        GAMENIGHT_DOCLING: JSON.stringify([process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))]),
+      },
       stdio: ["ignore", "pipe", "inherit"],
     });
     const exited = new Promise((resolve) => app.once("exit", resolve));

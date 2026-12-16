@@ -7,7 +7,7 @@ import type { Game } from "@/shared/library";
 import { About } from "./about";
 import { BackHeader } from "./back-header";
 import { Crest } from "./crest";
-import { NoRulebook } from "./no-rulebook";
+import { RulebookSection } from "../rules/section";
 
 const sections = [
   { key: "ask", label: "Ask", icon: MessagesSquare },
@@ -49,7 +49,7 @@ export function GamePage({ game }: { game: Game }) {
         ))}
       </div>
       <div role="tabpanel" className="mt-5">
-        {open === "about" ? <About game={game} /> : <NoRulebook section={open} name={game.name} />}
+        {open === "about" ? <About game={game} /> : <RulebookSection section={open} game={game} />}
       </div>
     </>
   );

@@ -1,5 +1,6 @@
 "use client";
 // Ask, Rules and Learn for a Game without a Rulebook.
+import Link from "next/link";
 import { motion } from "motion/react";
 import { ScrollText } from "lucide-react";
 import { bigButton } from "../kit";
@@ -25,16 +26,15 @@ const words = {
   learn: { title: "No Tutorial yet", body: () => "The Tutorial is written from the Rulebook. Add its PDF first." },
 };
 
-export function NoRulebook({ section, name }: { section: keyof typeof words; name: string }) {
+export function NoRulebook({ section, name, gameId }: { section: keyof typeof words; name: string; gameId: number }) {
   return (
     <motion.div key={section} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto flex max-w-md flex-col items-center text-center lg:py-8">
       <ClosedTome />
       <h2 className="mt-2 text-balance font-sc text-[27px] font-bold leading-tight tracking-wide">{words[section].title}</h2>
       <p className="mt-2 text-pretty font-serif text-[18px] leading-snug text-muted">{words[section].body(name)}</p>
-      {/* Attaching the PDF comes with reading Rulebooks (#100). */}
-      <button type="button" className={`${bigButton} mt-4 sm:w-auto`}>
+      <Link href={`/library/${gameId}/rulebook`} className={`${bigButton} mt-4 sm:w-auto`}>
         <ScrollText size={19} aria-hidden /> Add its Rulebook
-      </button>
+      </Link>
     </motion.div>
   );
 }
