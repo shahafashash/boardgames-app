@@ -20,7 +20,7 @@ export function RulebookFlow({ game }: { game: Game }) {
   const isNew = useSearchParams().get("new") === "1";
   const [chosen, setChosen] = useState<File[]>([]);
   const [sent, setSent] = useState<number[]>([]);
-  const documents = useDocuments(game.id, sent.length) ?? [];
+  const documents = useDocuments(game.id) ?? [];
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const reading = sent.length > 0 && chosen.length === 0 && !busy;

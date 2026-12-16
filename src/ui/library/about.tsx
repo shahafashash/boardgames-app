@@ -6,6 +6,7 @@ import { ChevronRight, Layers, Pencil } from "lucide-react";
 import type { Game } from "@/shared/library";
 import { AddDocumentCard, Documents } from "../rules/about-documents";
 import { useDocuments } from "../rules/documents";
+import { useNowPlaying } from "../table/now-playing";
 import { note, saysLine, shortName } from "./expansion-text";
 import { MODE_LABEL, NOT_SET, playersText, timeText, weightText } from "./games";
 import { RemoveFromLibrary } from "./remove";
@@ -118,8 +119,10 @@ export function About({ game }: { game: Game }) {
 
 function RemoveGame({ game, documents }: { game: Game; documents: string[] }) {
   const router = useRouter();
+  const onTable = useNowPlaying()?.game.id === game.id;
   // What goes with it. Chats and Tutorials join this list as the app gains them.
   const goesWith = ["Its details: players, time, weight and Modes", ...game.expansions.map((expansion) => `The Expansion ${expansion.name}`)];
   if (documents.length > 0) goesWith.push(`Its Rulebook: ${documents.join(", ")}`);
+  if (onTable) goesWith.push("Its place on the table, which is cleared for everyone");
   return <RemoveFromLibrary name={game.name} path="/api/games/remove" id={game.id} goesWith={goesWith} onRemoved={() => router.replace("/library")} />;
 }
