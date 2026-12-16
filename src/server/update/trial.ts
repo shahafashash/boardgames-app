@@ -69,6 +69,7 @@ export async function trial(dataDir: string, { appDir, env = process.env }: { ap
   }
 }
 
+// Stryker disable all: entry wiring, only ever run as its own process (the update tests run it).
 if (import.meta.main) {
   Object.assign(process.env, { NODE_ENV: "production" });
   const appDir = fileURLToPath(new URL("../../..", import.meta.url));
@@ -81,3 +82,4 @@ if (import.meta.main) {
     },
   );
 }
+// Stryker restore all

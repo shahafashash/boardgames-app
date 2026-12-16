@@ -77,6 +77,22 @@ describe("gamenight update", { timeout: 60_000 }, () => {
     expect(await current()).toBeUndefined();
   });
 
+  test.each(["0.1.1", "v0.1.10", "v0.10.0", "v10.0.0"])("takes %s for newer than v0.1.0", async (tag) => {
+    const { update, github, current } = await laptop({ saved: false });
+    await github.publish({ tag });
+
+    await update();
+
+    expect(await current()).toBe(tag);
+  });
+
+  test.each(["v0.2.0-rc1", "release-v0.2.0", "latest"])("won't take a release called %s", async (tag) => {
+    const { update, github } = await laptop({ saved: false });
+    github.name(tag);
+
+    await expect(update()).rejects.toThrow(`The newest release is called "${tag}", which isn't a version number.`);
+  });
+
   test("goes from one update to the next, keeping the data from before each", async () => {
     const { update, github, dataDir, options, current, kept } = await laptop();
     await github.publish({ tag: "v0.2.0", edit: converts });
@@ -153,6 +169,7 @@ describe("gamenight update", { timeout: 60_000 }, () => {
     ["the release isn't a version number", async (github: Awaited<ReturnType<typeof fakeGitHub>>) => (github.name("../v9.9.9"), {}), "isn't a version number"],
     ["the download is cut off", async (github: Awaited<ReturnType<typeof fakeGitHub>>) => (await github.publish({ tag: "v0.2.0" }), github.cutDownloads(), {}), "The download didn't finish."],
     ["the download isn't an app", async (github: Awaited<ReturnType<typeof fakeGitHub>>) => (github.name("v0.2.0"), {}), "v0.2.0 couldn't be got ready."],
+    ["GitHub won't give the download", async (github: Awaited<ReturnType<typeof fakeGitHub>>) => (await github.publish({ tag: "v0.2.0" }), github.breakDownloads(), {}), "The download didn't finish."],
   ])("when %s, nothing changes", async (_, arrange, told) => {
     const { update, github, dataDir, current, env } = await laptop();
     const before = await everything(dataDir);

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, onTestFinished, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { trial } from "../../src/server/update/trial.ts";
 import { fakeOllama } from "../fakes/ollama.ts";
 import type { Release } from "../fakes/releases.ts";
@@ -46,13 +46,22 @@ describe("a new version's trial of itself", { timeout: 60_000 }, () => {
     db.close();
   });
 
-  test.each([
-    ["broken" as const, "The new version didn't start."],
-    [500, "The new version didn't start."],
-  ])("fails when its pages are %s", async (pages, told) => {
-    const { run } = await fresh({ pages });
+  /** What went wrong goes to update.log, by way of the console. */
+  const logged = () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => spy.mockRestore());
+    return () => spy.mock.calls.map(([error]) => String(error)).join("\n");
+  };
 
-    await expect(run()).rejects.toThrow(told);
+  test.each([
+    ["broken" as const, "no pages"],
+    [500, "/laptop answered 500"],
+  ])("fails when its pages are %s, and logs why", async (pages, why) => {
+    const { run } = await fresh({ pages });
+    const log = logged();
+
+    await expect(run()).rejects.toThrow("The new version didn't start.");
+    expect(log()).toContain(why);
   });
 
   test("fails when it wasn't built", async () => {
@@ -67,7 +76,10 @@ describe("a new version's trial of itself", { timeout: 60_000 }, () => {
     await writeFile(join(dataDir, "gamenight.db"), "not a database");
     await rm(join(dataDir, "gamenight.db-wal"), { force: true });
 
+    const log = logged();
+
     await expect(run()).rejects.toThrow("The new version couldn't convert your saved data.");
+    expect(log()).toContain("not a database");
   });
 
   test("accepts the models a running Ollama has, and names those it lacks", async () => {

@@ -38,7 +38,7 @@ else if (step === "ci") {
   fs.writeFileSync("node_modules/next/package.json", JSON.stringify({ name: "next", type: "module", exports: "./index.js" }));
   const status = typeof does.pages === "number" ? does.pages : 200;
   const prepare = does.pages === "broken" ? "throw new Error('no pages')" : "";
-  fs.writeFileSync("node_modules/next/index.js", "export default () => ({ prepare: async () => {" + prepare + "}, getRequestHandler: () => (req, res) => res.writeHead(" + status + ").end('page') });");
+  fs.writeFileSync("node_modules/next/index.js", "export default ({ dev, dir }) => dev !== false || !dir ? null : ({ prepare: async () => {" + prepare + "}, getRequestHandler: () => (req, res) => res.writeHead(" + status + ").end('page') });");
 } else if (step === "run build") {
   fs.mkdirSync(".next", { recursive: true });
   fs.writeFileSync(".next/BUILD_ID", "fake");
@@ -82,13 +82,17 @@ export async function fakeGitHub() {
   let latest: { tag: string; packed: Buffer } | undefined;
   let answer: number | undefined;
   let cut = false;
+  let broken = false;
   let held: { path: string; asked: () => void } | undefined;
   const server = createHttpServer((req, res) => {
     if (req.url === held?.path) return held!.asked(); // Never answered.
+    // GitHub refuses a caller that doesn't say who it is.
+    if (req.headers["user-agent"] !== "game-night-companion") return void res.writeHead(403).end("{}");
     if (answer) return void res.writeHead(answer).end("{}");
     if (!latest) return void res.writeHead(404).end("{}");
     if (req.url === "/latest")
       return void res.end(JSON.stringify({ tag_name: latest.tag, tarball_url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/tarball` }));
+    if (broken) return void res.writeHead(500).end(latest.packed);
     if (!cut) return void res.end(latest.packed);
     // The connection drops partway through.
     res.writeHead(200, { "content-length": latest.packed.length });
@@ -105,6 +109,7 @@ export async function fakeGitHub() {
     respond: (status: number) => void (answer = status),
     /** Leaves a path unanswered, and settles when it is asked for. */
     hold: (path: string) => new Promise<void>((asked) => (held = { path, asked })),
+    breakDownloads: () => void (broken = true),
     cutDownloads: () => void (cut = true),
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
   };
