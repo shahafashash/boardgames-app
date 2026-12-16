@@ -40,6 +40,7 @@ async function isPdf(path: string) {
 
 export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => boolean, maxBytes = PDF_MAX_BYTES): Route[] {
   return [
+    { method: "GET", path: "/api/rulebooks/games", handle: () => ({ status: 200, body: { games: rulebooks.gamesWithOne() } }) },
     { method: "GET", path: "/api/rulebooks", handle: ({ req }) => ({ status: 200, body: { documents: rulebooks.list(Number(asked(req).get("game"))) } }) },
     {
       method: "POST",
