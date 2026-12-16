@@ -131,6 +131,18 @@ test("ask from the ribbon, watch the answer come, open a citation and come back"
     await expect(field).toHaveValue("acorn");
   });
 
+  await test.step("pulling the Chat down puts it away", async () => {
+    await page.waitForTimeout(700); // Risen all the way.
+    const header = (await sheet.getByRole("heading", { level: 2 }).boundingBox())!;
+    const [x, y] = [header.x + 20, header.y + 10];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (const dy of [30, 90, 180, 320]) await page.mouse.move(x, y + dy, { steps: 4 });
+    await page.mouse.up();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Look up a Rule" })).toHaveValue("acorn");
+  });
+
   expect(problems).toEqual([]);
 });
 
