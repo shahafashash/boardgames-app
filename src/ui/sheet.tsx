@@ -31,12 +31,18 @@ export function Sheet({ title, sub, footer, children, onClose, full }: Props) {
       tabIndex={-1}
       aria-label={full ? title : undefined}
       aria-labelledby={full ? undefined : titleId}
+      // A sheet over a full screen: its cancelling and closing must not reach the one under it.
       onCancel={(event) => {
+        event.stopPropagation();
         event.preventDefault();
         onClose?.();
       }}
       // A browser may close it anyway on a second Escape.
-      onClose={() => (onClose ? onClose() : open())}
+      onClose={(event) => {
+        event.stopPropagation();
+        if (onClose) onClose();
+        else open();
+      }}
       onClick={(event) => event.target === event.currentTarget && onClose?.()}
       className={`m-0 h-dvh max-h-none w-full max-w-none flex-col text-ink outline-none open:flex ${
         full ? "overflow-y-auto bg-bg p-0" : "justify-end overflow-hidden bg-transparent p-0 backdrop:bg-black/60 lg:items-center lg:justify-center"

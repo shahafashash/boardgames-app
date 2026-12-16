@@ -18,7 +18,7 @@ describe("adding a Game", () => {
     const added = await maya("POST", "/api/games", root);
 
     expect(added.status).toBe(201);
-    expect(added.body.game).toEqual({ id: expect.any(Number), version: 1, ...root, bestWith: null, time: null, weight: null, modes: [] });
+    expect(added.body.game).toEqual({ id: expect.any(Number), version: 1, ...root, bestWith: null, time: null, weight: null, modes: [], expansions: [] });
     const dan = await member(url, "Dan");
     expect((await dan("GET", "/api/games")).body.games).toEqual([added.body.game]);
   });
