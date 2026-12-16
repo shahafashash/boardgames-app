@@ -4,7 +4,7 @@ import type { Cut, CutNode, CutRule } from "./cut.ts";
 import { BACK_MATTER, CONTENTS, NOISE, place } from "./cut.ts";
 import type { Line } from "./docling.ts";
 
-const STARTS = /^((?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2}\s|(?:pages?|pp?\.)\s*\d|Q\d*[.:]|\p{Lu}[^.?!:]{0,44}(?::|\s[-–—]\s))/u;
+const STARTS = /^((?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2}\s|(?:pages?|pp?\.)\s*\d|Q\d*[.:]|\p{Lu}[^.?!:]{0,44}(?::|\s[-–—]\s)|\p{Lu}[^.?!]{6,120}\?)/u;
 /** A note's name: up to a full stop, colon, dash or question mark, but not the stop of "p. 3". */
 const NAME = /^(.{1,60}?)(?<!\b[Pp]{1,2})(?:[.:](?=\s)|(?=\s[-–—]\s)|(?<=\?)(?=\s))/s;
 const TITLE_MAX = 60;
@@ -22,14 +22,17 @@ export function cutErrata(lines: Line[]): Cut {
   const outline: CutNode[] = [];
   let section: CutNode | null = null;
   let note: CutRule | null = null;
+  /** Under a heading such as "Credits", nothing is a note. */
+  let dropping = false;
 
   for (const line of lines) {
     if (line.kind === "heading") {
       note = null;
-      section = BACK_MATTER.test(line.text) || CONTENTS.test(line.text) ? null : { number: null, title: line.text, page: line.area?.page ?? 1, rule: null, children: [] };
+      dropping = BACK_MATTER.test(line.text) || CONTENTS.test(line.text);
+      section = { number: null, title: line.text, page: line.area?.page ?? 1, rule: null, children: [] };
       continue;
     }
-    if (line.kind !== "table" && NOISE.test(line.text)) continue;
+    if (dropping || (line.kind !== "table" && NOISE.test(line.text))) continue;
     if (note && (line.kind === "table" || !STARTS.test(line.text))) {
       texts.at(-1)!.push(line.text);
       place(note, line.area);

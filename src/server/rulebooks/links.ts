@@ -9,7 +9,7 @@ export type LinkBook = { name: string; kind: DocumentKind; rules: LinkRule[] };
 /** "9.2.9", "9.2.9.II" or "4.3.1.IIb". */
 const NUMBER = /(?<![\w.])((?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2})(?:\.([IVX]{1,5})([a-z])?(?!\w))?(?!\w|\.\d)/g;
 /** "section 9", "see G": a bare number is only a reference when said to be one. */
-const SECTION = /\b(?:section|see|§)\s*(\d{1,3}|[A-Z])(?!\w|\.\w)/g;
+const SECTION = /(?:\b(?:section|see)|§)\s*(\d{1,3}|[A-Z])(?!\w|\.\w)/g;
 const PAGE = /\b(?:pages?|pp?\.)\s*(\d{1,3})\b/gi;
 const SEE = /\bsee (?:the )?["“]?/gi;
 
