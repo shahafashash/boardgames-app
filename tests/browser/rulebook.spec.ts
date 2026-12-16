@@ -112,6 +112,13 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
     await expect(page.getByRole("heading", { name: "2.1.2 Digging" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Page 3" })).toBeVisible();
     await order.getByRole("link", { name: /Acorns/ }).tap();
+    // Under the text on a phone, beside it on a laptop.
+    const beside = async () => (await printed.boundingBox())!.x >= (await page.getByRole("article").boundingBox())!.x + (await page.getByRole("article").boundingBox())!.width;
+    expect(await beside()).toBe(false);
+    const phone = page.viewportSize()!;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(beside).toBe(true);
+    await page.setViewportSize(phone);
     await printed.getByRole("link", { name: "1.1 Precedence" }).tap();
     await expect(page.getByRole("heading", { name: "1.1 Precedence" })).toBeVisible();
   });

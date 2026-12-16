@@ -36,21 +36,24 @@ export function RuleScreen({ game }: { game: Game }) {
   return (
     <>
       <BackHeader title={found.rule.number ? `§ ${found.rule.number}` : found.rule.title} {...back} />
-      <div className="mx-auto max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6">
-        <div>
-          <Parchment key={found.rule.id} rule={found.rule} book={found.book.name} />
-          <nav aria-label="Rules in book order" className="mt-3 grid grid-cols-2 gap-2">
-            <Step gameId={game.id} to={found.prev} />
-            <Step gameId={game.id} to={found.next} forward />
-          </nav>
-        </div>
-        <div className="mt-6 space-y-4 lg:sticky lg:top-6 lg:-mx-6 lg:mt-0 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:px-6 lg:pb-6">
-          {found.sheets.map((sheet) => (
-            <PageBeside key={sheet.page} gameId={game.id} book={found.book} sheet={sheet} rule={found.rule.id} />
-          ))}
-          {found.sheets.some((sheet) => sheet.rules.length > 1) && (
-            <p className="font-sans text-[13px] text-muted">Tap another part of the page to read the Rule printed there.</p>
-          )}
+      {/* By the room there is, not the screen's width: a laptop's dock takes some of it. */}
+      <div className="@container">
+        <div className="mx-auto max-w-2xl @xl:grid @xl:max-w-none @xl:grid-cols-[minmax(0,1fr)_min(22rem,40%)] @xl:items-start @xl:gap-6">
+          <div>
+            <Parchment key={found.rule.id} rule={found.rule} book={found.book.name} />
+            <nav aria-label="Rules in book order" className="mt-3 grid grid-cols-2 gap-2">
+              <Step gameId={game.id} to={found.prev} />
+              <Step gameId={game.id} to={found.next} forward />
+            </nav>
+          </div>
+          <div className="mt-6 space-y-4 @xl:sticky @xl:top-6 @xl:-mx-6 @xl:mt-0 @xl:max-h-[calc(100dvh-3rem)] @xl:overflow-y-auto @xl:px-6 @xl:pb-6">
+            {found.sheets.map((sheet) => (
+              <PageBeside key={sheet.page} gameId={game.id} book={found.book} sheet={sheet} rule={found.rule.id} />
+            ))}
+            {found.sheets.some((sheet) => sheet.rules.length > 1) && (
+              <p className="font-sans text-[13px] text-muted">Tap another part of the page to read the Rule printed there.</p>
+            )}
+          </div>
         </div>
       </div>
     </>
