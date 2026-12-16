@@ -2,6 +2,8 @@
 
 Game Night Companion: a private app for one group's weekly board game nights. It runs on the Host's laptop and friends use it on their phones over the home Wi-Fi. What it does and why: issue #87. Terms: `GLOSSARY.md`.
 
+On the Host's laptop, `gamenight` starts everything: see [docs/setup.md](docs/setup.md).
+
 ## Development
 
 Needs Node 24 or later. After `npm install`, the browser flow needs `npx playwright install webkit` once.
@@ -18,6 +20,7 @@ Reading Rulebooks needs Docling, which is Python: install [uv](https://docs.astr
 | Build | `npm run build` |
 | Make the offline game list (once; `-- path/to/the.csv` uses a copy already downloaded) | `npm run game-list` |
 | Run the built app | `npm start` |
+| Run it as on Game Night (port 80, loads the model) | `npm run build && node bin/gamenight.js` |
 
 `GAMENIGHT_DATA_DIR` is the folder all saved data lives in (default `~/Library/Application Support/gamenight`; `npm run dev` uses a temporary one). `PORT` sets the port.
 
@@ -25,7 +28,9 @@ Reading Rulebooks needs Docling, which is Python: install [uv](https://docs.astr
 
 ```
 src/server/app.ts      one HTTP server: /api is ours, the rest goes to the Next pages
-src/server/main.ts     the entry point
+src/server/main.ts     the entry point for development and tests
+src/server/gamenight/  the `gamenight` command (bin/gamenight.js)
+src/server/model/      the one way to Ollama
 src/server/laptop.ts   tells the laptop's own connections from a phone's
 src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API
 tools/                 the Python beside it: convert.py turns a PDF into Docling's JSON
@@ -33,6 +38,7 @@ src/shared/            types and rules both sides use
 src/app/, src/ui/      pages and components; they reach the server only through /api
 tests/api/             tests acting as phones
 tests/browser/         whole flows in WebKit at iPhone size, over the network address
+tests/fakes/           the fake model and fake Mac programs
 ```
 
 - **A module** is deep: it owns its tables and rules, and `openX(db, now)` returns the few things others may do. Nothing outside reads its tables. To add one, list its migrations and routes in `app.ts`.
