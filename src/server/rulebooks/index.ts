@@ -3,13 +3,16 @@ import { randomUUID } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { Book, OutlineCheck, ReadingProblem, Rule, RulebookDocument, RuleWithBook } from "../../shared/rules.ts";
+import { DOCUMENT_KINDS, type Book, type DocumentKind, type OutlineCheck, type ReadingProblem, type Rule, type RuleChange, type RulebookDocument, type RuleWithBook } from "../../shared/rules.ts";
 import type { Migration } from "../db.ts";
 import { convert } from "./converter.ts";
 import { cutBook, type CutNode, type CutRule } from "./cut.ts";
-import { lines } from "./docling.ts";
+import { lines, type Line } from "./docling.ts";
+import { cutErrata } from "./errata.ts";
+import { linkRules, type LinkBook, type LinkRule } from "./links.ts";
 import { browsable, relevel, rows } from "./outline.ts";
 import { printed, reach } from "./pages.ts";
+import { same, stands } from "./versions.ts";
 
 export const rulebooksMigrations: Migration[] = [
   {
@@ -28,6 +31,18 @@ export const rulebooksMigrations: Migration[] = [
         page INTEGER NOT NULL, pages TEXT NOT NULL, text TEXT NOT NULL, subs TEXT NOT NULL, areas TEXT NOT NULL
       );
       CREATE INDEX rules_document ON rules(document_id, position);
+    `,
+  },
+  {
+    id: "rulebooks-2",
+    sql: `
+      ALTER TABLE documents ADD COLUMN unread TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE documents ADD COLUMN replaces INTEGER;
+      CREATE TABLE rule_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        rule_id INTEGER NOT NULL, number TEXT, title TEXT NOT NULL, document TEXT NOT NULL, change TEXT NOT NULL, at TEXT NOT NULL
+      );
+      CREATE INDEX rule_changes_game ON rule_changes(game_id);
     `,
   },
 ];
@@ -112,36 +127,92 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     pages: row.pages as number | null,
     rules: Number((ruleCount.get(row.id!) as Row).n),
     problem: row.problem as ReadingProblem | null,
+    unread: JSON.parse(String(row.unread)),
+    replaces: row.replaces as number | null,
   });
 
   const find = (id: number) => db.prepare("SELECT * FROM documents WHERE id = ?").get(id) as Row | undefined;
   const list = (gameId: number) => (db.prepare("SELECT * FROM documents WHERE game_id = ? ORDER BY id").all(gameId) as Row[]).map(shape);
   const fail = (id: number, problem: ReadingProblem) => db.prepare("UPDATE documents SET state = 'failed', problem = ? WHERE id = ?").run(problem, id);
 
+  const read = (id: number) => lines(JSON.parse(readFileSync(file(id, "json"), "utf8")));
+
   /** What Docling made of a document, cut into Rules, each marked down to the next on its page. */
-  function recut(id: number) {
-    const read = lines(JSON.parse(readFileSync(file(id, "json"), "utf8")));
-    const book = cutBook(read);
-    return { ...book, rules: reach(book.rules, read) };
+  function recut(id: number, from: Line[] = read(id)) {
+    const book = find(id)!.kind === "errata" ? cutErrata(from) : cutBook(from);
+    return { ...book, rules: reach(book.rules, from) };
   }
 
-  /** Saves a document's Rules all at once, and opens them. */
-  function publish(id: number, { rules, outline }: { rules: CutRule[]; outline: CutNode[] }) {
+  const ruleRows = (documentId: number) =>
+    (db.prepare("SELECT * FROM rules WHERE document_id = ? ORDER BY position").all(documentId) as Row[]).map((row) => ({
+      id: Number(row.id),
+      number: row.number as string | null,
+      title: String(row.title),
+      path: JSON.parse(String(row.path)),
+      page: Number(row.page),
+      text: String(row.text),
+      subs: JSON.parse(String(row.subs)),
+    })) satisfies LinkRule[];
+
+  /** A Game's readable documents and their Rules, for the links among them. */
+  const linkBooks = (gameId: number): (LinkBook & { id: number })[] =>
+    (db.prepare("SELECT id, name, kind FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[]).map((row) => ({
+      id: Number(row.id),
+      name: String(row.name),
+      kind: row.kind as DocumentKind,
+      rules: ruleRows(Number(row.id)),
+    }));
+
+  /** Every Rule of a Game as it stands, by id. */
+  function standing(gameId: number) {
+    const books = linkBooks(gameId);
+    const links = linkRules(books);
+    return new Map(books.flatMap((book) => book.rules.map((rule) => [rule.id, { rule, document: book.name, says: stands(rule, links.get(rule.id)!) }])));
+  }
+
+  /** Changes a Game's documents all at once, and records which Rules now read differently or are gone. */
+  function changing(gameId: number, change: () => void) {
     db.exec("BEGIN");
-    const insert = db.prepare("INSERT INTO rules (document_id, position, number, title, path, page, pages, text, subs, areas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    const ids = rules.map((r, position) =>
-      Number(insert.run(id, position, r.number, r.title, JSON.stringify(r.path), r.page, JSON.stringify(r.pages), r.text, JSON.stringify(r.subs), JSON.stringify(r.areas)).lastInsertRowid),
-    );
-    const saved = JSON.stringify(outline, (key, value) => (key === "rule" && value !== null ? ids[value] : value));
-    db.prepare("UPDATE documents SET state = 'ready', outline = ? WHERE id = ?").run(saved, id);
+    const before = standing(gameId);
+    change();
+    const after = standing(gameId);
+    const record = db.prepare("INSERT INTO rule_changes (game_id, rule_id, number, title, document, change, at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    for (const [id, { rule, document, says }] of before) {
+      const now_ = after.get(id);
+      if (now_?.says !== says) record.run(gameId, id, rule.number, rule.title, document, now_ ? "changed" : "gone", now().toISOString());
+    }
     db.exec("COMMIT");
   }
 
+  /**
+   * Saves a document's Rules all at once, and opens them. Where it takes another's place, or is cut
+   * again, a Rule that is still there keeps its id.
+   */
+  function publish(id: number, { rules, outline }: { rules: CutRule[]; outline: CutNode[] }) {
+    const { game_id: gameId, replaces } = find(id)!;
+    changing(Number(gameId), () => {
+      const from = Number(replaces ?? id);
+      const kept = same(ruleRows(from), rules);
+      db.prepare("DELETE FROM rules WHERE document_id = ?").run(from);
+      if (replaces !== null) db.prepare("DELETE FROM documents WHERE id = ?").run(from);
+      const insert = db.prepare("INSERT INTO rules (id, document_id, position, number, title, path, page, pages, text, subs, areas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+      const ids = rules.map((r, position) =>
+        Number(insert.run(kept[position]!, id, position, r.number, r.title, JSON.stringify(r.path), r.page, JSON.stringify(r.pages), r.text, JSON.stringify(r.subs), JSON.stringify(r.areas)).lastInsertRowid),
+      );
+      const saved = JSON.stringify(outline, (key, value) => (key === "rule" && value !== null ? ids[value] : value));
+      db.prepare("UPDATE documents SET state = 'ready', replaces = NULL, outline = ? WHERE id = ?").run(saved, id);
+    });
+    if (replaces !== null) sweep();
+  }
+
   /** Cuts what Docling made of a document. */
-  function save(id: number, seconds: number) {
-    const book = recut(id);
+  function save(id: number, seconds: number, blank: number[]) {
+    const from = read(id);
+    const worded = new Set([...from.map((line) => line.area?.page), ...blank]);
+    const unread = Array.from({ length: Number(find(id)!.pages ?? 0) }, (_, i) => i + 1).filter((page) => !worded.has(page));
+    const book = recut(id, from);
     if (book.rules.length === 0) return void fail(id, "no-rules");
-    db.prepare("UPDATE documents SET seconds = ? WHERE id = ?").run(seconds, id);
+    db.prepare("UPDATE documents SET seconds = ?, unread = ? WHERE id = ?").run(seconds, JSON.stringify(unread), id);
     if (book.complete) return publish(id, book);
     // Without a whole tree of numbers the outline needs a Member's eye before any Rule opens.
     db.prepare("UPDATE documents SET state = 'check' WHERE id = ?").run(id);
@@ -152,7 +223,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     try {
       if (!find(id)) sweep();
       else if ("problem" in result) fail(id, result.problem);
-      else save(id, result.seconds);
+      else save(id, result.seconds, result.blank);
     } catch (error) {
       console.error(error);
       fail(id, "damaged");
@@ -220,8 +291,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     );
   }
 
-  const insertDocument = (gameId: number, fileName: string, by: string) =>
-    Number(db.prepare("INSERT INTO documents (game_id, name, file_name, added_by) VALUES (?, ?, ?, ?)").run(gameId, named(fileName), fileName, by).lastInsertRowid);
+  const insertDocument = (gameId: number, fileName: string, by: string, kind: DocumentKind = "rulebook") =>
+    Number(db.prepare("INSERT INTO documents (game_id, name, file_name, added_by, kind) VALUES (?, ?, ?, ?, ?)").run(gameId, named(fileName), fileName, by, kind).lastInsertRowid);
 
   /** Clears away the files of documents that are gone with their Game, and stops reading one. */
   function sweep() {
@@ -250,15 +321,59 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       return join(folder, `upload-${randomUUID()}`);
     },
 
-    /** Takes an uploaded PDF as a Game's document and queues it. A failed one of the same name makes way. */
-    add(gameId: number, fileName: string, uploaded: string, by: string): RulebookDocument {
+    /**
+     * Takes an uploaded PDF as a Game's document and queues it. A failed one of the same name makes
+     * way. Replacing one with Rules leaves it readable until this one is read; null if it isn't there.
+     */
+    add(gameId: number, fileName: string, uploaded: string, by: string, kind?: DocumentKind, replaces?: number): RulebookDocument | null {
+      const old = replaces === undefined ? undefined : find(replaces);
+      if (replaces !== undefined && old?.game_id !== gameId) return null;
       db.prepare("DELETE FROM documents WHERE game_id = ? AND file_name = ? AND state = 'failed'").run(gameId, fileName);
-      sweep();
-      const id = insertDocument(gameId, fileName, by);
+      // A newer copy of the same one: whatever was on its way to replace it is not wanted.
+      if (old) db.prepare("DELETE FROM documents WHERE replaces = ?").run(replaces!);
+      const keeps = old?.state === "ready";
+      if (old && !keeps) db.prepare("DELETE FROM documents WHERE id = ?").run(replaces!);
+      const id = insertDocument(gameId, fileName, by, kind ?? (old?.kind as DocumentKind | undefined));
+      if (keeps) db.prepare("UPDATE documents SET replaces = ? WHERE id = ?").run(replaces!, id);
       renameSync(uploaded, file(id, "pdf"));
+      sweep();
       next();
       return shape(find(id)!);
     },
+
+    /** Takes a document and its Rules away. False if it isn't there. */
+    remove(id: number) {
+      const row = find(id);
+      if (!row) return false;
+      changing(Number(row.game_id), () => {
+        db.prepare("UPDATE documents SET replaces = NULL WHERE replaces = ?").run(id);
+        db.prepare("DELETE FROM documents WHERE id = ?").run(id);
+      });
+      sweep();
+      next();
+      return true;
+    },
+
+    /** Marks a document as another kind, cutting it again if that changes how. False if it isn't there. */
+    mark(id: number, kind: DocumentKind) {
+      const row = find(id);
+      if (!row) return false;
+      const recutting = (row.kind === "errata") !== (kind === "errata") && (row.state === "ready" || row.state === "check");
+      db.prepare("UPDATE documents SET kind = ? WHERE id = ?").run(kind, id);
+      if (!recutting) {
+        // Which kind it is decides what corrects what.
+        if (row.state === "ready") changing(Number(row.game_id), () => {});
+        return true;
+      }
+      const book = recut(id);
+      if (book.rules.length === 0) return true;
+      // A Member opened this one already, or never needed to: the guessed outline will do.
+      publish(id, book.complete ? book : { rules: book.rules, outline: browsable(book.outline) });
+      return true;
+    },
+
+    changes: (gameId: number): RuleChange[] =>
+      db.prepare("SELECT rule_id AS rule, number, title, document, change, at FROM rule_changes WHERE game_id = ? ORDER BY id").all(gameId).map((row) => ({ ...row }) as RuleChange),
 
     /** Takes an uploaded PDF before its Game is in the Library, and starts reading it. */
     addDraft(fileName: string, uploaded: string, by: string) {
@@ -313,10 +428,12 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
 
     /** The Game's readable documents, each with its outline. */
     books: (gameId: number): Book[] =>
-      (db.prepare("SELECT * FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[]).map((row) => {
+      (db.prepare("SELECT * FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[])
+        .sort((a, b) => DOCUMENT_KINDS.indexOf(a.kind as DocumentKind) - DOCUMENT_KINDS.indexOf(b.kind as DocumentKind))
+        .map((row) => {
         const { id, name, kind, pages, rules } = shape(row);
-        return { id, name, kind, pages: pages!, rules, outline: JSON.parse(String(row.outline)) };
-      }),
+          return { id, name, kind, pages: pages!, rules, outline: JSON.parse(String(row.outline)) };
+        }),
 
     rule(id: number): RuleWithBook | null {
       const row = db.prepare("SELECT rules.*, documents.name AS book, documents.game_id FROM rules JOIN documents ON documents.id = document_id WHERE rules.id = ?").get(id) as Row | undefined;
@@ -331,6 +448,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
         prev: step(book[at - 1]),
         next: step(book[at + 1]),
         sheets: printed(book, json("pages")),
+        links: linkRules(linkBooks(Number(row.game_id))).get(id)!,
         rule: {
           id,
           documentId: Number(row.document_id),

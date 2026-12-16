@@ -1,6 +1,6 @@
 "use client";
 // A Game's documents as a phone sees them, kept current while one is being read.
-import type { RulebookDocument, UploadProblem } from "@/shared/rules";
+import type { DocumentKind, RulebookDocument, UploadProblem } from "@/shared/rules";
 import { SIGNED_OUT } from "../api";
 import { useLive } from "../live";
 
@@ -20,7 +20,8 @@ async function send<T>(path: string, file: File) {
 }
 
 /** Sends a PDF to be read. */
-export const sendPdf = (gameId: number, file: File) => send<{ document?: RulebookDocument }>(`/api/rulebooks?game=${gameId}&`, file);
+export const sendPdf = (gameId: number, file: File, kind: DocumentKind, replaces?: number) =>
+  send<{ document?: RulebookDocument }>(`/api/rulebooks?game=${gameId}&kind=${kind}&${replaces ? `replaces=${replaces}&` : ""}`, file);
 
 /** Sends a PDF to be read before its Game is in the Library. */
 export const sendDraft = (file: File) => send<{ draft?: string }>("/api/rulebooks/draft?", file);
@@ -33,4 +34,6 @@ export const notTaken = (file: File, problem?: UploadProblem["problem"]) =>
       ? `${file.name} is too big for the laptop to take.`
       : problem === "game-gone"
         ? "This Game has been removed."
+        : problem === "document-gone"
+          ? "The document you're replacing has been removed."
         : "The laptop didn't take that. Try again.";

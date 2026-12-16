@@ -1,6 +1,6 @@
 // The process that turns a PDF into Docling's JSON (tools/convert.py). The process is the boundary:
 // tests put their own command here. It prints a JSON object a line, writes the JSON to a file
-// and keeps an image of each page, <page>.webp, in a folder.
+// and keeps an image of each page, <page>.webp, in a folder. It names the pages with nothing on them.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -17,8 +17,9 @@ export function convert(command: string[], pdf: string, out: string, pageImages:
   const child = spawn(program!, [...args, pdf, out, pageImages], { stdio: ["ignore", "pipe", "pipe"], detached: true });
   let problem: ReadingProblem = "damaged";
   let complaints = "";
+  let blank: number[] = [];
   createInterface({ input: child.stdout }).on("line", (line) => {
-    let said: { pages?: unknown; error?: unknown };
+    let said: { pages?: unknown; error?: unknown; blank?: unknown };
     try {
       said = JSON.parse(line) ?? {};
     } catch {
@@ -26,13 +27,14 @@ export function convert(command: string[], pdf: string, out: string, pageImages:
     }
     if (typeof said.pages === "number") onPages(said.pages);
     if (said.error === "locked") problem = "locked";
+    if (Array.isArray(said.blank)) blank = said.blank.filter((page) => typeof page === "number");
   });
   child.stderr.on("data", (chunk) => (complaints = (complaints + chunk).slice(-2000)));
-  const done = new Promise<{ ok: true } | { problem: ReadingProblem }>((resolve) => {
+  const done = new Promise<{ blank: number[] } | { problem: ReadingProblem }>((resolve) => {
     // Not there at all: the laptop was never set up (`npm run setup:docling`).
     child.on("error", () => resolve({ problem: "no-reader" }));
     child.on("close", (code) => {
-      if (code === 0) return resolve({ ok: true });
+      if (code === 0) return resolve({ blank });
       if (complaints) console.error(complaints);
       resolve({ problem });
     });

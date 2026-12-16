@@ -4,7 +4,8 @@
 
 It also keeps an image of each page, PAGES_DIR/<page>.webp, for reading a Rule beside its page.
 
-Prints one JSON object a line: {"pages": n} once the PDF is open, and {"error": "locked" | "damaged"}
+Prints one JSON object a line: {"pages": n} once the PDF is open, {"blank": [...]} naming pages with
+nothing printed on them (any other page without words couldn't be read), and {"error": "locked" | "damaged"}
 when it can't be read. The app (src/server/rulebooks/converter.ts) reads those lines and the exit code.
 """
 
@@ -26,12 +27,19 @@ SHORT_SIDE, LONG_SIDE = 1600, 2400
 
 
 def draw(opened, folder: Path):
-    """An image of each page, as it is printed (the same box Docling gives positions in)."""
+    """An image of each page, as it is printed (the same box Docling gives positions in).
+    Returns the numbers of the pages with nothing printed on them."""
     folder.mkdir(parents=True, exist_ok=True)
+    blank = []
     for number, page in enumerate(opened, start=1):
         width, height = page.get_size()
         scale = min(SHORT_SIDE / min(width, height), LONG_SIDE / max(width, height))
-        page.render(scale=scale).to_pil().save(folder / f"{number}.webp", quality=80)
+        image = page.render(scale=scale).to_pil()
+        image.save(folder / f"{number}.webp", quality=80)
+        darkest, lightest = image.convert("L").getextrema()
+        if lightest - darkest < 16:
+            blank.append(number)
+    return blank
 
 
 def main(pdf: str, out: str, pages_dir: str) -> int:
@@ -41,7 +49,7 @@ def main(pdf: str, out: str, pages_dir: str) -> int:
         opened = pypdfium2.PdfDocument(pdf)
         pages = len(opened)
         say(pages=pages)
-        draw(opened, Path(pages_dir))
+        say(blank=draw(opened, Path(pages_dir)))
         opened.close()
     except pypdfium2.PdfiumError as problem:
         say(error="locked" if "password" in str(problem).lower() else "damaged")

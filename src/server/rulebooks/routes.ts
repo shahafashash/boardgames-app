@@ -3,7 +3,7 @@ import { open, rm } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { PDF_MAX_BYTES, type UploadProblem } from "../../shared/rules.ts";
+import { DOCUMENT_KINDS, PDF_MAX_BYTES, type DocumentKind, type UploadProblem } from "../../shared/rules.ts";
 import { refused, type Reply, type Route } from "../http.ts";
 import type { openRulebooks } from "./index.ts";
 
@@ -13,6 +13,7 @@ const turnedAway = (status: number, body: UploadProblem): Reply => ({ status, bo
 const notUnderstood = () => refused(400, { problem: "not-understood" });
 const asked = (req: IncomingMessage) => new URL(req.url!, "http://laptop").searchParams;
 const FILE_NAME_MAX = 200;
+const isKind = (kind: unknown): kind is DocumentKind => DOCUMENT_KINDS.includes(kind as DocumentKind);
 
 /** Writes what is being sent to a file; false once it passes the limit (the rest is read and let go). */
 async function receive(req: IncomingMessage, path: string, most: number) {
@@ -65,10 +66,31 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
       handle: ({ req, me }) => {
         const gameId = Number(asked(req).get("game"));
         if (!hasGame(gameId)) return gone();
-        // It may have been removed while the PDF was on its way.
-        return pdf(req, (path, fileName) => (hasGame(gameId) ? { status: 201, body: { document: rulebooks.add(gameId, fileName, path, me.member.name) } } : gone()));
+        const kind = asked(req).get("kind") ?? undefined;
+        if (kind !== undefined && !isKind(kind)) return notUnderstood();
+        const replaces = asked(req).has("replaces") ? Number(asked(req).get("replaces")) : undefined;
+        return pdf(req, (path, fileName) => {
+          // It may have been removed while the PDF was on its way.
+          if (!hasGame(gameId)) return gone();
+          const document = rulebooks.add(gameId, fileName, path, me.member.name, kind, replaces);
+          return document ? { status: 201, body: { document } } : turnedAway(404, { problem: "document-gone" });
+        });
       },
     },
+    {
+      method: "POST",
+      path: "/api/rulebooks/remove",
+      handle: ({ body }) => (rulebooks.remove(Number(body.id)) ? { status: 200 } : turnedAway(404, { problem: "document-gone" })),
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/kind",
+      handle: ({ body }) => {
+        if (!isKind(body.kind)) return notUnderstood();
+        return rulebooks.mark(Number(body.id), body.kind) ? { status: 200 } : turnedAway(404, { problem: "document-gone" });
+      },
+    },
+    { method: "GET", path: "/api/rulebooks/changes", handle: ({ req }) => ({ status: 200, body: { changes: rulebooks.changes(Number(asked(req).get("game"))) } }) },
     {
       method: "POST",
       path: "/api/rulebooks/draft",
