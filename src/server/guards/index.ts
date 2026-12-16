@@ -64,7 +64,9 @@ export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
   if (typeof said !== "object" || said === null) return null;
 
   const text = clean(said.answer);
-  const askBack = clean(said.ask_back);
+  const suggestion = clean(said.suggestion);
+  // Declining with a suggestion is an answer of its own: nothing hangs on a reply.
+  const askBack = said.answerable === false && suggestion ? "" : clean(said.ask_back);
   if (!text && !askBack) return null;
 
   const quote = findQuote(typeof said.quote === "string" ? said.quote : "", rules);
@@ -87,7 +89,7 @@ export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
     text: text || askBack,
     body: oneOf(BODIES, said.body),
     cites: cites.length || kind !== "not-covered" ? cites : rules.slice(0, CLOSEST).map((rule) => rule.id),
-    suggestion: settled ? "" : clean(said.suggestion),
+    suggestion: settled ? "" : suggestion,
     askBack,
     sketch: { kind: oneOf(SKETCH_KINDS, visual.kind), brief: clean(visual.brief) },
   };

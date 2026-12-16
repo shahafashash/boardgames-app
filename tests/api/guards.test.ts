@@ -112,6 +112,12 @@ describe("the headline", () => {
     expect(question.answer).toMatchObject({ kind: "ask-back", verdict: "", askBack: "In a battle?", text: "In a battle?" });
   });
 
+  test("a declined Question with a suggestion asks nothing back", async () => {
+    const { hear } = await table();
+    expect((await hear({ answerable: false, ask_back: "Which die?" })).answer).toMatchObject({ kind: "not-covered", askBack: "", suggestion: "Flip a coin." });
+    expect((await hear({ answerable: false, ask_back: "Which die?", suggestion: "" })).answer).toMatchObject({ kind: "ask-back", askBack: "Which die?" });
+  });
+
   test("a settled answer that only shows something leads with its Caption", async () => {
     const { hear } = await table();
     expect((await hear({ verdict: "", caption: "The order of a turn" })).answer).toMatchObject({ kind: "caption", caption: "The order of a turn", verdict: "" });

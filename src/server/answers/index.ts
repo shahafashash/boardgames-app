@@ -47,7 +47,7 @@ If the Rules do not answer the Question: set answerable=false, begin "answer" wi
 - If the Question is outside the rules (strategy, how long a game takes, packing it away), put a short helpful suggestion from general knowledge in "suggestion". It is shown under "Not from the Rulebook", so say it may be wrong when unsure.
 - If it is a gap in the rules themselves, do NOT state a ruling, not even as a suggestion: "suggestion" says only that the table should agree on one.
 "suggestion" is "" when the Rules answer the Question.
-"ask_back": one short question, only if what the Member means changes the answer. Otherwise "".
+"ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question.
 
 "visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show.`;
 
