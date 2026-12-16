@@ -113,6 +113,16 @@ describe("attaching a Rulebook", () => {
     log.mockRestore();
   });
 
+  test("a reading that breaks down without a word logs nothing", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { maya, game } = await readingTable({ docling: [process.execPath, "-e", "process.exitCode = 1;"] });
+    await attach(maya, game, rulebook(numbered));
+
+    expect(await read(maya, game)).toMatchObject([{ state: "failed", problem: "damaged" }]);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   test("a Rulebook with no words has no Rules", async () => {
     const { maya, game } = await readingTable();
     await attach(maya, game, rulebook([]));

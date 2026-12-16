@@ -234,3 +234,174 @@ describe("a Rulebook whose numbers don't make a whole tree", () => {
     expect(book).toBeUndefined();
   });
 });
+
+describe("what does and doesn't start a clause", () => {
+  const under = [...golden, heading("1.1 Morning")];
+
+  test("long numbers and double spaces are still numbers", async () => {
+    const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const { rule } = await browse([
+      heading("12.  Late Game"),
+      ...ten.map((n) => heading(`12.${n}  Night`, { page: 3 })),
+      ...ten.map((n) => item(`12.10.${n}  Owls. They hoot.`, { page: 4 })),
+      heading("Q12.  Do owls sleep? No."),
+    ]);
+    expect(await rule("12.10.10")).toMatchObject({ title: "Owls", text: "They hoot." });
+    expect(await rule("Do owls sleep?")).toMatchObject({ text: "No." });
+  });
+
+  test("a number or a question in the middle of a line is only words", async () => {
+    const words = ["Owls follow 1.1.9 every night.", "As asked in Q3: yes they do.", "Then turn to chapter A. Owls."];
+    const { rule } = await browse([...under, item("1.1.1 Owls. They hoot."), ...words.map((text) => para(text))]);
+    expect((await rule("1.1.1")).text).toBe(["They hoot.", ...words].join("\n"));
+  });
+
+  test("only a heading starts a section, and only at its start", async () => {
+    const { nodes } = await browse([...under, item("1.1.1 Owls. They hoot."), para("B. Choose an owl."), heading("See part 7. Below"), para(WORDS)]);
+    expect(nodes.filter((n) => n.number).map((n) => n.number)).toEqual(["1", "1.1", "1.1.1"]);
+    expect(nodes.map((n) => n.title)).toContain("See part 7. Below");
+  });
+
+  test("a table is never a clause or a question, and keeps its bare numbers", async () => {
+    const { rule } = await browse([...under, item("1.1.1 Owls. They hoot."), table([["1.1.2 Bats", "2"]]), table([["Q1: Bats", "3"]]), table([["1", "2"]])]);
+    expect((await rule("1.1.1")).text).toBe(["They hoot.", "1.1.2 Bats | 2", "Q1: Bats | 3", "1 | 2"].join("\n"));
+  });
+
+  test("marks and stray figures are not text, short words are", async () => {
+    const { rule } = await browse([...under, item("1.1.1 Owls. They hoot."), para("•—•"), para("12"), para("Yes")]);
+    expect((await rule("1.1.1")).text).toBe("They hoot.\nYes");
+  });
+
+  test("only back matter's own headings drop what follows", async () => {
+    const { rule } = await browse([...under, item("1.1.1 Owls. They hoot."), para("Index cards are optional."), heading("The index cards"), para(WORDS)]);
+    expect((await rule("1.1.1")).text).toBe("They hoot.\nIndex cards are optional.");
+    expect(await rule("The index cards")).toMatchObject({ text: WORDS });
+  });
+
+  test.each([
+    ["Contents", false],
+    ["Table of Contents", false],
+    ["Contents of the box", true],
+    ["Box contents", true],
+  ])("the heading %j is a Rule: %s", async (title, isRule) => {
+    const { rule } = await browse([...under, item("1.1.1 Owls. They hoot."), heading(title), para(WORDS)]);
+    expect((await rule(title)) !== null).toBe(isRule);
+  });
+});
+
+describe("a clause's name", () => {
+  const sixty = "Owl ".repeat(14) + "hoot";
+  const named = async (line: string) => (await browse([...golden, heading("1.1 Morning"), item(`1.1.1 ${line}`), para("After.")])).nodes.at(-1)!;
+
+  test.each([
+    [`${sixty}. More.`, sixty],
+    [sixty, sixty],
+    [`${sixty}s. More.`, "Owl Owl Owl Owl Owl Owl…"],
+    [`${sixty}s`, "Owl Owl Owl Owl Owl Owl…"],
+    ["Owl  ".repeat(20), "Owl Owl Owl Owl Owl Owl…"],
+    ["Step 12: Count. Both.", "Step 12: Count"],
+    ["Big Step 5: count. Both.", "Big Step 5"],
+  ])("%j is named %j", async (line, title) => {
+    expect((await named(line)).title).toBe(title);
+  });
+
+  test("a clause that is only its name has just the text after it", async () => {
+    const { rule } = await browse([...golden, heading("1.1 Morning"), item("1.1.1 Owls"), para("After."), item("Q1. Owls"), para("Later.")]);
+    expect((await rule("1.1.1")).text).toBe("After.");
+    expect((await rule("Owls")).text).toBeDefined();
+  });
+
+  test("a numbered heading keeps its whole line as its name", async () => {
+    const { nodes } = await browse([...golden, heading("1.1 Morning. Early"), item("1.1.1 Owls. They hoot.")]);
+    expect(nodes[1]!.title).toBe("Morning. Early");
+  });
+
+  test("only a doubled letter at the end of a section's name is an icon", async () => {
+    const { nodes } = await browse([heading("1. The AA Guild"), heading("2. Cats  CC"), heading("2.1 Naps"), item("2.1.1 Cats. They nap.")]);
+    expect(nodes.map((n) => n.title).slice(0, 2)).toEqual(["The AA Guild", "Cats"]);
+  });
+});
+
+describe("sub-clauses", () => {
+  const clause = [...golden, heading("1.1 Morning"), item("1.1.1 Owls. They hoot.")];
+  const subs = async (...more: Parameters<typeof rulebook>[0]) => (await (await browse([...clause, ...more])).rule("1.1.1")).subs;
+
+  test("numerals count up to twenty", async () => {
+    const numerals = "I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX".split(" ");
+    const found = await subs(...numerals.map((mark, at) => item(`${mark} Owl.`, { page: 2 + Math.floor(at / 10) })));
+    expect(found.map((sub: { mark: string }) => sub.mark)).toEqual(numerals);
+  });
+
+  test("a mark may have a stop or bracket, and a letter may follow a numeral", async () => {
+    expect(await subs(item("I.  Hoot."), item("a  Softly."), item("b) Loudly."), item("II) Sleep."))).toEqual([
+      { mark: "I", text: "Hoot." },
+      { mark: "a", text: "Softly." },
+      { mark: "b", text: "Loudly." },
+      { mark: "II", text: "Sleep." },
+    ]);
+  });
+
+  test("only a list item in its turn is a sub-clause", async () => {
+    expect(await subs(para("I hoot at night."))).toEqual([]);
+    expect(await subs(item("a wise owl sleeps."))).toEqual([]);
+    expect(await subs(item("I Hoot."), item("Then II owls arrive."), item("c Third.", { marker: "c" }))).toEqual([{ mark: "I", text: "Hoot. Then II owls arrive. c Third." }]);
+  });
+
+  test("a sub-clause and its run-on lines are part of where the Rule is printed", async () => {
+    const found = await browse([...clause, item("I Hoot.", { page: 3 }), para("On and on.", { page: 4 })]);
+    expect((await found.rule("1.1.1")).pages).toEqual([2, 3, 4]);
+  });
+
+  test("a numbered heading's sub-clauses are words of its own", async () => {
+    const { rule } = await browse([...golden, heading("1.1 Morning"), item(`I ${WORDS}`), item("1.1.1 Owls. They hoot.")]);
+    expect(await rule("1.1")).not.toBeNull();
+  });
+});
+
+describe("where a Rule sits", () => {
+  test("words apart in separate lines are counted apart", async () => {
+    const { rule } = await browse([...golden, heading("1.1 Morning"), ...Array(14).fill(para("acorn")), item("1.1.1 Owls. They hoot.")]);
+    expect(await rule("1.1")).not.toBeNull();
+  });
+
+  test("a question goes under the last numbered heading, not the last clause", async () => {
+    const { rule } = await browse([...golden, heading("1.1 Morning"), item("1.1.1 Owls. They hoot."), para("Q1. Do owls sleep?")]);
+    expect((await rule("Do owls sleep?")).path).toEqual([
+      { number: "1", title: "Golden Rules" },
+      { number: "1.1", title: "Morning" },
+    ]);
+  });
+
+  test("a three-level number printed as a heading is still a clause", async () => {
+    const { rule } = await browse([...golden, heading("1.1 Morning"), heading("1.1.1 Owls")]);
+    expect(await rule("1.1.1")).not.toBeNull();
+  });
+
+  test("clauses printed out of order still make a whole tree", async () => {
+    const { document } = await browse([...golden, heading("1.1 Morning"), item("1.1.2 Bats. Two."), item("1.1.3 Cats. Three."), item("1.1.1 Owls. One.")]);
+    expect(document.state).toBe("ready");
+  });
+
+  test("as many clause numbers as unnumbered headings is a numbered Rulebook", async () => {
+    const { nodes } = await browse([...golden, heading("1.1 Morning"), item("1.1.1 Owls. One."), heading("Night"), para(WORDS), heading("Dusk"), para(WORDS)]);
+    expect(nodes[0]!.number).toBe("1");
+  });
+
+  test("an area covers its column's lines, and a line mostly beside it starts another", async () => {
+    const at = (l: number, r: number) => ({ across: [l, r] as [number, number] });
+    const { rule } = await browse([
+      ...golden,
+      heading("1.1 Morning"),
+      item("1.1.1 Owls. One.", at(120, 360)),
+      // Narrow, mostly inside; then wider on both sides; then half beside, which is not mostly.
+      para("Narrow.", at(100, 180)),
+      para("Wide.", at(60, 420)),
+      para("Beside.", at(390, 450)),
+    ]);
+    const { areas } = await rule("1.1.1");
+    expect(areas.map((a: { x0: number; x1: number }) => [a.x0 * 600, a.x1 * 600].map(Math.round))).toEqual([
+      [60, 420],
+      [390, 450],
+    ]);
+  });
+});
