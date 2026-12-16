@@ -60,7 +60,22 @@ export type Rule = {
 /** One document's Rules, by its own outline. */
 export type Book = { id: number; name: string; kind: DocumentKind; pages: number; rules: number; outline: OutlineNode[] };
 
-export type RuleWithBook = { rule: Rule; book: { id: number; name: string }; gameId: number };
+/** A Rule as far as going to it needs. */
+export type RuleStep = { id: number; number: string | null; title: string };
+
+/** A page of the book, with every Rule printed on it and where on it. */
+export type PageOfRules = { page: number; rules: (RuleStep & { areas: Area[] })[] };
+
+export type RuleWithBook = {
+  rule: Rule;
+  book: { id: number; name: string };
+  gameId: number;
+  /** The Rules before and after it in book order. */
+  prev: RuleStep | null;
+  next: RuleStep | null;
+  /** The pages it is printed on. */
+  sheets: PageOfRules[];
+};
 
 export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" };
 

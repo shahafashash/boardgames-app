@@ -9,6 +9,7 @@ import { convert } from "./converter.ts";
 import { cutBook, type CutNode, type CutRule } from "./cut.ts";
 import { lines } from "./docling.ts";
 import { browsable, relevel, rows } from "./outline.ts";
+import { printed, reach } from "./pages.ts";
 
 export const rulebooksMigrations: Migration[] = [
   {
@@ -42,6 +43,9 @@ const LEAST_SECONDS = 5;
 
 type Row = Record<string, string | number | null>;
 
+/** What is kept of a PDF: itself, Docling's JSON and a folder with an image of each page. */
+type Kind = "pdf" | "json" | "pages";
+
 /**
  * A PDF sent before its Game was in the Library: read while its Member types the Game in. It is kept
  * only while the app runs.
@@ -67,13 +71,13 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
-  const file = (id: number, kind: "pdf" | "json") => join(folder, `${id}.${kind}`);
+  const file = (id: number, kind: Kind) => join(folder, `${id}.${kind}`);
 
   const drafts = new Map<string, Draft>();
-  const draftFile = (token: string, kind: "pdf" | "json") => join(folder, `draft-${token}.${kind}`);
+  const draftFile = (token: string, kind: Kind) => join(folder, `draft-${token}.${kind}`);
   const dropDraft = (token: string) => {
     drafts.delete(token);
-    for (const kind of ["pdf", "json"] as const) rmSync(draftFile(token, kind), { force: true });
+    for (const kind of ["pdf", "json", "pages"] as const) rmSync(draftFile(token, kind), { recursive: true, force: true });
   };
 
   /** The reading going on, if any: a document's, or a draft's until it has a document. */
@@ -114,7 +118,12 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   const list = (gameId: number) => (db.prepare("SELECT * FROM documents WHERE game_id = ? ORDER BY id").all(gameId) as Row[]).map(shape);
   const fail = (id: number, problem: ReadingProblem) => db.prepare("UPDATE documents SET state = 'failed', problem = ? WHERE id = ?").run(problem, id);
 
-  const recut = (id: number) => cutBook(lines(JSON.parse(readFileSync(file(id, "json"), "utf8"))));
+  /** What Docling made of a document, cut into Rules, each marked down to the next on its page. */
+  function recut(id: number) {
+    const read = lines(JSON.parse(readFileSync(file(id, "json"), "utf8")));
+    const book = cutBook(read);
+    return { ...book, rules: reach(book.rules, read) };
+  }
 
   /** Saves a document's Rules all at once, and opens them. */
   function publish(id: number, { rules, outline }: { rules: CutRule[]; outline: CutNode[] }) {
@@ -152,14 +161,14 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
 
   /** Gives a draft's finished reading to the document it became. */
   function handOver(draft: Draft, id: number) {
-    if (existsSync(draftFile(draft.token, "json"))) renameSync(draftFile(draft.token, "json"), file(id, "json"));
+    for (const kind of ["json", "pages"] as const) if (existsSync(draftFile(draft.token, kind))) renameSync(draftFile(draft.token, kind), file(id, kind));
     dropDraft(draft.token);
     finish(id, draft.result!);
   }
 
-  /** Runs the converter, telling `ended` what came of it, then moves on. */
-  function run(pdf: string, out: string, started: number, onPages: (pages: number) => void, ended: (result: NonNullable<Draft["result"]>) => void) {
-    const running = convert(docling, pdf, out, (pages) => {
+  /** Runs the converter over the files `at` names, telling `ended` what came of it, then moves on. */
+  function run(at: (kind: Kind) => string, started: number, onPages: (pages: number) => void, ended: (result: NonNullable<Draft["result"]>) => void) {
+    const running = convert(docling, at("pdf"), at("json"), at("pages"), (pages) => {
       if (!closed) onPages(pages);
     });
     void running.done.then((result) => {
@@ -182,8 +191,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       const job: Job = { draft, stop: () => {} };
       reading = job;
       job.stop = run(
-        draftFile(draft.token, "pdf"),
-        draftFile(draft.token, "json"),
+        (kind) => draftFile(draft.token, kind),
         started,
         (pages) => {
           draft.pages = pages;
@@ -192,6 +200,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
         (result) => {
           draft.result = result;
           if (draft.documentId) handOver(draft, draft.documentId);
+          // Given up while it was read: the converter may have written after its files were cleared.
+          else if (!drafts.has(draft.token)) dropDraft(draft.token);
         },
       );
       return;
@@ -203,8 +213,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     const job: Job = { id, stop: () => {} };
     reading = job;
     job.stop = run(
-      file(id, "pdf"),
-      file(id, "json"),
+      (kind) => file(id, kind),
       started,
       (pages) => db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id),
       (result) => finish(id, result),
@@ -219,18 +228,21 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     if (reading?.id && !find(reading.id)) reading.stop();
     for (const name of files()) {
       const id = Number(name.split(".")[0]);
-      if (Number.isInteger(id) && !find(id)) rmSync(join(folder, name), { force: true });
+      if (Number.isInteger(id) && !find(id)) rmSync(join(folder, name), { recursive: true, force: true });
     }
   }
 
   // A reading the last run didn't finish starts over.
   db.prepare("UPDATE documents SET state = 'waiting' WHERE state = 'reading'").run();
-  for (const name of files()) if (/^(upload|draft)-/.test(name)) rmSync(join(folder, name), { force: true });
+  for (const name of files()) if (/^(upload|draft)-/.test(name)) rmSync(join(folder, name), { recursive: true, force: true });
   next();
 
   return {
     list,
     sweep,
+
+    /** The ids of the Games with a document that was read, or still may be. */
+    gamesWithOne: () => (db.prepare("SELECT DISTINCT game_id FROM documents WHERE state != 'failed' ORDER BY game_id").all() as Row[]).map((row) => Number(row.game_id)),
 
     /** Where an upload is written before it becomes a document. */
     uploadPath() {
@@ -310,7 +322,15 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       const row = db.prepare("SELECT rules.*, documents.name AS book, documents.game_id FROM rules JOIN documents ON documents.id = document_id WHERE rules.id = ?").get(id) as Row | undefined;
       if (!row) return null;
       const json = (column: string) => JSON.parse(String(row[column]));
+      const book = (db.prepare("SELECT id, number, title, areas FROM rules WHERE document_id = ? ORDER BY position").all(row.document_id!) as Row[]).map(
+        (other) => ({ id: Number(other.id), number: other.number as string | null, title: String(other.title), areas: JSON.parse(String(other.areas)) }),
+      );
+      const at = book.findIndex((other) => other.id === id);
+      const step = (other: (typeof book)[number] | undefined) => (other ? { id: other.id, number: other.number, title: other.title } : null);
       return {
+        prev: step(book[at - 1]),
+        next: step(book[at + 1]),
+        sheets: printed(book, json("pages")),
         rule: {
           id,
           documentId: Number(row.document_id),
@@ -326,6 +346,13 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
         book: { id: Number(row.document_id), name: String(row.book) },
         gameId: Number(row.game_id),
       };
+    },
+
+    /** Where the image of a page is, if there is one. */
+    pageImage(documentId: number, page: number) {
+      // Numbers can't leave the folder, and a removed document's images are swept with it.
+      const path = join(file(documentId, "pages"), `${page}.webp`);
+      return existsSync(path) ? path : null;
     },
 
     /** Stops reading, for the app to close. */

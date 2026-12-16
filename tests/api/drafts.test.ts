@@ -30,7 +30,8 @@ describe("starting from the Rulebook", () => {
     const claimed = await claim(maya, sent.body.draft, game);
     expect(claimed.status).toBe(201);
     expect(claimed.body.document).toMatchObject({ gameId: game, name: "Twisted Cryptids", fileName: "Twisted Cryptids.pdf", state: "ready", rules: 1, pages: 3 });
-    expect(await files()).toEqual([`${claimed.body.document.id}.json`, `${claimed.body.document.id}.pdf`]);
+    expect(await files()).toEqual(["json", "pages", "pdf"].map((kind) => `${claimed.body.document.id}.${kind}`));
+    expect((await maya("GET", `/api/rules/page?document=${claimed.body.document.id}&page=1`)).status).toBe(200);
   });
 
   test("a Game added while it is being read shows the reading", async () => {
@@ -44,7 +45,8 @@ describe("starting from the Rulebook", () => {
     await vi.waitFor(async () => expect((await documents(maya, game))[0].pages).toBe(7));
     writeFileSync(go, "");
     expect(await read(maya, game)).toMatchObject([{ state: "ready", rules: 1 }]);
-    expect(await files()).toEqual([`${claimed.body.document.id}.json`, `${claimed.body.document.id}.pdf`]);
+    expect(await files()).toEqual(["json", "pages", "pdf"].map((kind) => `${claimed.body.document.id}.${kind}`));
+    expect((await maya("GET", `/api/rules/page?document=${claimed.body.document.id}&page=1`)).status).toBe(200);
   });
 
   test("one still waiting for its turn waits as the Game's document", async () => {

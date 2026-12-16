@@ -51,7 +51,9 @@ test("a Game not in the list starts from its Rulebook, whose outline is checked 
     await expect(page.getByLabel("Name")).toHaveValue("Twisted Cryptids");
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("5");
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await expect(page.getByRole("heading", { name: "Which Expansions?" })).toBeVisible();
+    await page.getByRole("button", { name: "None" }).tap();
     await expect(page.getByRole("status", { name: "Reading Booklet" })).toBeVisible();
     writeFileSync(gate, "");
   });

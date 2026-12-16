@@ -52,7 +52,8 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
     await page.getByLabel("Name").fill("Root");
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("4");
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await page.getByRole("button", { name: "None" }).tap();
     await page.getByRole("button", { name: "Read them" }).tap();
     await expect(page.getByRole("alert").filter({ hasText: "Choose a PDF first." })).toBeVisible();
     await page.getByLabel("Choose the Rulebook PDF").setInputFiles({ name: "Law of Root.pdf", mimeType: "application/pdf", buffer: Buffer.from(rulebook(law, { hold: gate, pages: 32 })) });
@@ -89,7 +90,7 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
 
   await test.step("a Rule is its own screen, and the way back finds the contents as they were", async () => {
     await page.getByRole("link", { name: "Root" }).first().tap();
-    await page.getByRole("link", { name: /2\.1\.1 Acorns/ }).tap();
+    await page.getByRole("region", { name: "Contents" }).getByRole("link", { name: /2\.1\.1 Acorns/ }).tap();
     const rule = page.getByRole("article");
     await expect(page.getByRole("heading", { name: "2.1.1 Acorns" })).toBeVisible();
     await expect(rule).toContainText("2 The Burrow › 2.1 Morning");
@@ -97,7 +98,45 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
     await expect(rule.getByRole("cell", { name: "20" })).toBeVisible();
     await expect(rule.getByRole("list", { name: "Sub-clauses" }).getByRole("listitem")).toHaveText(["IHoarding. Keep at most five.", "IISharing. A gift costs nothing.", "aGuests. They share too."]);
     await page.getByRole("link", { name: "Root" }).first().tap();
-    await expect(page.getByRole("link", { name: /2\.1\.1 Acorns/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Contents" }).getByRole("link", { name: /2\.1\.1 Acorns/ })).toBeVisible();
+  });
+
+  await test.step("under the Rule is its page, to step through and tap around the book", async () => {
+    await page.getByRole("region", { name: "Contents" }).getByRole("link", { name: /2\.1\.1 Acorns/ }).tap();
+    const printed = page.getByRole("region", { name: "Page 2" });
+    await expect(printed.getByRole("img", { name: "Page 2 of Law of Root" })).toBeVisible();
+    await expect.poll(() => printed.getByRole("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(printed.locator("[data-mark]")).toHaveCount(1);
+    const order = page.getByRole("navigation", { name: "Rules in book order" });
+    await order.getByRole("link", { name: /Digging/ }).tap();
+    await expect(page.getByRole("heading", { name: "2.1.2 Digging" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Page 3" })).toBeVisible();
+    await order.getByRole("link", { name: /Acorns/ }).tap();
+    // Under the text on a phone, beside it on a laptop.
+    const beside = async () => (await printed.boundingBox())!.x >= (await page.getByRole("article").boundingBox())!.x + (await page.getByRole("article").boundingBox())!.width;
+    expect(await beside()).toBe(false);
+    const phone = page.viewportSize()!;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(beside).toBe(true);
+    await page.setViewportSize(phone);
+    await printed.getByRole("link", { name: "1.1 Precedence" }).tap();
+    await expect(page.getByRole("heading", { name: "1.1 Precedence" })).toBeVisible();
+  });
+
+  await test.step("the page opens full size and zooms", async () => {
+    await page.getByRole("button", { name: "Full size" }).tap();
+    const large = page.getByRole("dialog", { name: "Page 2" });
+    const image = large.getByRole("img", { name: "Page 2 of Law of Root" });
+    const width = async () => (await image.boundingBox())!.width;
+    await expect(image).toBeVisible();
+    await expect(large.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    const fitted = await width();
+    await large.getByRole("button", { name: "Zoom in" }).tap();
+    await large.getByRole("button", { name: "Zoom in" }).tap();
+    await expect.poll(width).toBeGreaterThan(fitted * 1.9);
+    await large.getByRole("button", { name: "Close the page" }).tap();
+    await expect(large).toBeHidden();
+    await page.getByRole("link", { name: "Root" }).first().tap();
   });
 
   await test.step("About lists the document, and removing the Game says it goes too", async () => {

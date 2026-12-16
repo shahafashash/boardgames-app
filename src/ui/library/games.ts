@@ -35,9 +35,9 @@ export const sameName = (games: Game[], name: string, but?: number) => games.fin
 
 export const MODE_LABEL: Record<Mode, string> = { competitive: "Competitive", coop: "Co-op", solo: "Solo" };
 
-const range = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`);
-export const playersText = (game: GameDetails) => range(game.minPlayers, game.maxPlayers);
-export const timeText = (game: GameDetails) => (game.time ? `${range(game.time.min, game.time.max)} min` : null);
+export const rangeText = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`);
+export const playersText = (game: GameDetails) => rangeText(game.minPlayers, game.maxPlayers);
+export const timeText = (game: GameDetails) => (game.time ? `${rangeText(game.time.min, game.time.max)} min` : null);
 export const weightText = (game: GameDetails, places = 2) => game.weight?.toFixed(places) ?? null;
 
 export const NOT_SET = "not set";

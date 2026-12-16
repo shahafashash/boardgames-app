@@ -6,7 +6,7 @@ import type { ServerOptions } from "../../src/server/app.ts";
 
 export const fakeDocling = [process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))];
 
-type Line = { label?: string; text: string; marker?: string; page?: number; column?: 0 | 1; cells?: string[][]; height?: number; pictured?: boolean };
+type Line = { label?: string; text: string; marker?: string; page?: number; column?: 0 | 1; cells?: string[][]; across?: [number, number]; height?: number; pictured?: boolean };
 
 export const heading = (text: string, more: Partial<Line> = {}): Line => ({ label: "section_header", text, ...more });
 export const item = (text: string, more: Partial<Line> = {}): Line => ({ label: "list_item", text, ...more });
@@ -20,12 +20,12 @@ export function doclingJson(lines: Line[]) {
   const height = new Map<string, number>();
   const pages: Record<string, unknown> = {};
   const pictures: unknown[] = [];
-  const children = lines.map(({ label, text, marker, page = 2, column = 0, cells, height: tall = 15, pictured }) => {
+  const children = lines.map(({ label, text, marker, page = 2, column = 0, cells, across, height: tall = 15, pictured }) => {
     const at = height.get(`${page}/${column}`) ?? 0;
     height.set(`${page}/${column}`, at + 1);
     pages[page] = { size: { width: 600, height: 800 }, page_no: page };
-    const l = 40 + column * 280;
-    const prov = [{ page_no: page, bbox: { l, t: 760 - at * 20, r: l + 240, b: 760 - at * 20 - tall, coord_origin: "BOTTOMLEFT" } }];
+    const [l, r] = across ?? [40 + column * 280, 280 + column * 280];
+    const prov = [{ page_no: page, bbox: { l, t: 760 - at * 20, r, b: 760 - at * 20 - tall, coord_origin: "BOTTOMLEFT" } }];
     if (cells) {
       const table_cells = cells.flatMap((row, r) => row.map((cell, c) => ({ text: cell, start_row_offset_idx: r, start_col_offset_idx: c })));
       return { $ref: `#/tables/${tables.push({ label, prov, data: { table_cells }, children: [] }) - 1}` };

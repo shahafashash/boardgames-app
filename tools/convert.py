@@ -1,6 +1,8 @@
-"""Turns a Rulebook's PDF into Docling's JSON. That is all Python does; the app cuts it into Rules.
+"""Turns a Rulebook's PDF into Docling's JSON and page images. The app cuts the JSON into Rules.
 
-    python convert.py IN.pdf OUT.json
+    python convert.py IN.pdf OUT.json PAGES_DIR
+
+It also keeps an image of each page, PAGES_DIR/<page>.webp, for reading a Rule beside its page.
 
 Prints one JSON object a line: {"pages": n} once the PDF is open, and {"error": "locked" | "damaged"}
 when it can't be read. The app (src/server/rulebooks/converter.ts) reads those lines and the exit code.
@@ -19,17 +21,31 @@ def say(**message):
     print(json.dumps(message), flush=True)
 
 
-def main(pdf: str, out: str) -> int:
+# A page's short side in pixels, sharp when a phone enlarges it, and the most its long side gets.
+SHORT_SIDE, LONG_SIDE = 1600, 2400
+
+
+def draw(opened, folder: Path):
+    """An image of each page, as it is printed (the same box Docling gives positions in)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for number, page in enumerate(opened, start=1):
+        width, height = page.get_size()
+        scale = min(SHORT_SIDE / min(width, height), LONG_SIDE / max(width, height))
+        page.render(scale=scale).to_pil().save(folder / f"{number}.webp", quality=80)
+
+
+def main(pdf: str, out: str, pages_dir: str) -> int:
     import pypdfium2
 
     try:
         opened = pypdfium2.PdfDocument(pdf)
         pages = len(opened)
+        say(pages=pages)
+        draw(opened, Path(pages_dir))
         opened.close()
     except pypdfium2.PdfiumError as problem:
         say(error="locked" if "password" in str(problem).lower() else "damaged")
         return 2
-    say(pages=pages)
 
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import PdfPipelineOptions
@@ -52,4 +68,4 @@ def main(pdf: str, out: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    sys.exit(main(sys.argv[1], sys.argv[2], sys.argv[3]))

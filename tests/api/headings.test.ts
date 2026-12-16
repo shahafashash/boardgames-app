@@ -57,6 +57,8 @@ describe("cutting a Rulebook organised by headings", () => {
     // Its place runs from its heading down.
     expect(rules.Setup!.areas).toHaveLength(1);
     expect(rules.Setup!.areas[0]!.y0).toBeCloseTo(40 / 800);
+    // A checked outline's marks run down to the next heading in the column, as a numbered book's do.
+    expect(rules["Forest Setup"]!.areas[0]!.y1).toBeCloseTo(80 / 800 - 0.004);
   });
 
   test("a heading with nothing to say is part of the next one's name", async () => {

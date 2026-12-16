@@ -25,12 +25,13 @@ test("a Game is added by hand, corrected and removed", async ({ page, browser, b
 
   await test.step("the empty Library invites the first Game, and typing its details adds it", async () => {
     await page.getByRole("link", { name: "Add a Game" }).tap();
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
     await expect(page.getByRole("alert").filter({ hasText: "Type the Game's name." })).toBeVisible();
     await page.getByLabel("Name").fill("Root");
     await page.getByLabel("Fewest players").fill("2");
     await page.getByLabel("Most players").fill("4");
-    await page.getByRole("button", { name: "Add a Game" }).tap();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await page.getByRole("button", { name: "None" }).tap();
     await page.getByRole("button", { name: "Not now" }).tap();
 
     await expect(page.getByRole("status").filter({ hasText: "Root is in the Library" })).toBeVisible();
@@ -117,6 +118,7 @@ test("a laptop adds a Game and reads it from the table", async ({ browser, baseU
   await page.getByLabel("Fewest players").fill("2");
   await page.getByLabel("Most players").fill("4");
   await page.getByLabel("Name").press("Enter");
+  await page.getByRole("button", { name: "Add a Game" }).tap();
   await page.getByRole("button", { name: "Not now" }).tap();
 
   await expect(page.getByRole("cell", { name: "2–4" })).toBeVisible();

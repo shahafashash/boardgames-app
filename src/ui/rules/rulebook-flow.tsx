@@ -23,7 +23,7 @@ export function RulebookFlow({ game }: { game: Game }) {
   const [chosen, setChosen] = useState<File[]>([]);
   // A Game that started from its Rulebook arrives with it sent.
   const [sent, setSent] = useState<number[]>(() => (query.get("read") ? [Number(query.get("read"))] : []));
-  const documents = useDocuments(game.id, sent.length) ?? [];
+  const documents = useDocuments(game.id) ?? [];
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const reading = sent.length > 0 && chosen.length === 0 && !busy;
