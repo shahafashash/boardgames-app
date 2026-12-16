@@ -1,6 +1,6 @@
 // The second test seam: a browser on the app as phones reach it, by the laptop's network address.
 // Needs `next build` first (`npm run test:browser` does both).
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,38 +14,62 @@ function networkAddress() {
   return address.address;
 }
 
-/** Each test gets the app on a free port, over an empty data folder. */
-export const test = base.extend<{ baseURL: string; dataDir: string }>({
-  dataDir: async ({}, use) => {
-    const dataDir = await mkdtemp(join(tmpdir(), "gamenight-browser-"));
-    await use(dataDir);
-    await rm(dataDir, { recursive: true, force: true });
-  },
-  baseURL: async ({ dataDir }, use) => {
-    const app = spawn(process.execPath, ["src/server/main.ts"], {
+type Laptop = { url: string; stop: () => Promise<void>; start: () => Promise<void> };
+
+/** The app on a free port over one data folder; it can be stopped and started again where it was. */
+async function laptopOn(dataDir: string): Promise<Laptop> {
+  let app: ChildProcess | undefined;
+  let exited: Promise<unknown> | undefined;
+  let port = "0";
+
+  async function start() {
+    const child = spawn(process.execPath, ["src/server/main.ts"], {
       env: {
         ...process.env,
         NODE_ENV: "production",
-        PORT: "0",
+        PORT: port,
         GAMENIGHT_DATA_DIR: dataDir,
         // Docling's stand-in: the "PDF" a flow attaches says what it should make of it.
         GAMENIGHT_DOCLING: JSON.stringify([process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))]),
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
-    const exited = new Promise((resolve) => app.once("exit", resolve));
-    const port = await new Promise<string>((resolve, reject) => {
+    app = child;
+    exited = new Promise((resolve) => child.once("exit", resolve));
+    port = await new Promise<string>((resolve, reject) => {
       let output = "";
-      app.stdout.on("data", (chunk) => {
+      child.stdout!.on("data", (chunk) => {
         const found = (output += chunk).match(/on port (\d+)/);
         if (found) resolve(found[1]!);
       });
-      app.once("exit", (code) => reject(new Error(`The app stopped with ${code}:\n${output}`)));
+      child.once("exit", (code) => reject(new Error(`The app stopped with ${code}:\n${output}`)));
     });
-    await use(`http://${networkAddress()}:${port}`);
-    app.kill("SIGTERM");
-    await exited;
+  }
+
+  await start();
+  return {
+    url: `http://${networkAddress()}:${port}`,
+    start,
+    async stop() {
+      app?.kill("SIGTERM");
+      await exited;
+    },
+  };
+}
+
+/** Each test gets the app on a free port, over an empty data folder. */
+export const test = base.extend<{ baseURL: string; dataDir: string; laptop: Laptop }>({
+  dataDir: async ({}, use) => {
+    const dataDir = await mkdtemp(join(tmpdir(), "gamenight-browser-"));
+    await use(dataDir);
+    await rm(dataDir, { recursive: true, force: true });
   },
+  laptop: async ({ dataDir }, use) => {
+    const laptop = await laptopOn(dataDir);
+    await use(laptop);
+    await laptop.stop();
+  },
+  baseURL: async ({ laptop }, use) => use(laptop.url),
 });
 
 export { expect, type Page } from "@playwright/test";

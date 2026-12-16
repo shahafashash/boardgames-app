@@ -6,8 +6,12 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronLeft, Dices, Library, MessagesSquare, Settings2 } from "lucide-react";
 import { Avatar, Flourish, Wordmark } from "./kit";
+import { LaptopLost } from "./laptop-lost";
 import { Settings } from "./settings";
 import { signedInUntil, useSignIn } from "./signed-in";
+import { Dock } from "./table/dock";
+import { useJustPut, useNowPlaying } from "./table/now-playing";
+import { Ribbon } from "./table/ribbon";
 
 const tabs = [
   { href: "/library", label: "Library", icon: Library },
@@ -20,6 +24,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { me, toast } = useSignIn();
   const current = tabs.find((tab) => path.startsWith(tab.href));
   const [settings, setSettings] = useState(false);
+
+  const table = useNowPlaying();
+  const justPut = useJustPut(table);
 
   // A page under a tab (a Game's) brings its own header, with the way back.
   const under = path.split("/").length > 2 && !path.endsWith("/add");
@@ -62,7 +69,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+96px)] lg:pb-16">
+      <div className={`min-w-0 flex-1 lg:pb-16 ${table ? "pb-[calc(env(safe-area-inset-bottom)+168px)]" : "pb-[calc(env(safe-area-inset-bottom)+96px)]"}`}>
         {!under && (
           <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
             {path === "/members" ? (
@@ -82,6 +89,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             )}
           </header>
         )}
+        <LaptopLost atTop={under} />
         {path === "/members" && (
           <Link href="/library" className="hidden items-center gap-1 px-8 pt-8 font-sc text-[16px] text-muted lg:inline-flex">
             <ChevronLeft size={17} aria-hidden /> Library
@@ -90,15 +98,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className={`mx-auto max-w-5xl px-4 pt-5 lg:px-8 ${path === "/members" ? "lg:pt-4" : "lg:pt-10"}`}>{children}</main>
       </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-40 flex justify-center px-4 lg:bottom-6" role="status">
-        <AnimatePresence>
-          {toast && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-full border border-line bg-bg-2 px-4 py-2 font-sans text-[14px]">
-              <Check size={15} className="mr-1.5 inline text-gold" aria-hidden />
-              {toast}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {table && <Dock table={table} fresh={justPut} />}
+
+      {/* Above the tabs on a phone: what is on the table, and over it anything said. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-40 lg:bottom-6">
+        <div className="mb-3 flex justify-center px-4 lg:mb-0" role="status">
+          <AnimatePresence>
+            {toast && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-full border border-line bg-bg-2 px-4 py-2 font-sans text-[14px]">
+                <Check size={15} className="mr-1.5 inline text-gold" aria-hidden />
+                {toast}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        {table && (
+          <div className="lg:hidden">
+            <Ribbon table={table} fresh={justPut} />
+          </div>
+        )}
       </div>
 
       <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] lg:hidden">
