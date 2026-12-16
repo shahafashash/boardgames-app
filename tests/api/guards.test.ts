@@ -79,9 +79,16 @@ describe("quotes", () => {
     expect(question.answer!.kind).toBe("verdict");
   });
 
+  test("three words are enough to show a quote, and what isn't words is none", async () => {
+    const { hear } = await table();
+    expect((await hear({ quote: "nobody rules it" })).answer!.quote!.text).toBe("nobody rules it.");
+    expect((await hear({ quote: ["nobody", "rules", "it"] })).answer!.quote).toBeNull();
+    expect((await hear({ quote: 7 })).answer).toMatchObject({ kind: "verdict", quote: null });
+  });
+
   test("a quote across a line break is one line", async () => {
     const { maya, game } = await askingTable({
-      lines: [heading("1. Burrows"), item("1.1 Digging. Dig once a turn,\nunder your own burrows.")],
+      lines: [heading("1. Burrows"), item("1.1 Digging. Dig once a turn,\n\n  under your own burrows.")],
       model: { write: () => ({ ...said, quote: "a turn, under your own burrows." }) },
     });
     expect((await askAndHear(maya, game, "Where do I dig?")).answer!.quote!.text).toBe("a turn, under your own burrows.");
@@ -104,6 +111,19 @@ describe("the headline", () => {
   test("a settled answer has no suggestion", async () => {
     const { hear } = await table();
     expect((await hear()).answer).toMatchObject({ kind: "verdict", verdict: "No one", caption: "", suggestion: "", askBack: "" });
+  });
+
+  test("what isn't settled keeps the Rules the model cited as the closest", async () => {
+    const { hear } = await table();
+    const question = await hear({ answerable: false, cited: [2] });
+    expect(question.answer!.cites).toEqual(ids(question, 2));
+    expect((await hear({ ask_back: "In a battle?", cited: [] })).answer!.cites).toEqual([]);
+  });
+
+  test("the prompt's numbers never show, however the model writes them", async () => {
+    const { hear } = await table();
+    const question = await hear({ answer: "A tie[1] counts [ 12 , 13 ] for no one [4;15 ]." });
+    expect(question.answer!.text).toBe("A tie counts for no one.");
   });
 
   test("a question back drops the Verdict, and stands in for a missing answer", async () => {

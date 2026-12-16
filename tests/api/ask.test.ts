@@ -94,6 +94,17 @@ describe("watching an answer come", () => {
     half.open();
   });
 
+  test("what is escaped in the model's writing reads right while it is being written", async () => {
+    const half = gate();
+    const written = JSON.stringify({ ...ruling, quote: "a tie means nobody rules it", answer: `Say "tie" at the café,\nthen ${"wait and ".repeat(20)}go.` }).replace("é", "\\u00e9");
+    const { maya, game } = await askingTable({ model: { write: () => written, halfway: () => half.passed } });
+    const { chatId } = (await ask(maya, game, tie)).body;
+    const heard = await listen(maya, `chat:${chatId}`);
+    const midway = await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(chat.questions[0]!.partial?.text).toContain("then wait and"));
+    expect(midway.questions[0]!.partial!.text).toMatch(/^Say "tie" at the café,\nthen wait and/);
+    half.open();
+  });
+
   test("the answer is saved when the phone that asked has gone, with how long it took", async () => {
     const time = clock();
     const { maya, game, server } = await askingTable({ now: time.now, model: { write: () => (time.advance({ seconds: 31 }), ruling) } });

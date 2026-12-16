@@ -57,11 +57,11 @@ const CLOSEST = 3;
 export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
   let said: Record<string, unknown>;
   try {
-    said = JSON.parse(written) as Record<string, unknown>;
+    // `null` or a bare number has none of the fields, like an empty object.
+    said = Object(JSON.parse(written)) as Record<string, unknown>;
   } catch {
     return null;
   }
-  if (typeof said !== "object" || said === null) return null;
 
   const text = clean(said.answer);
   const suggestion = clean(said.suggestion);
