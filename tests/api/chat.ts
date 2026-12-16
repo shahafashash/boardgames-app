@@ -1,13 +1,13 @@
 // Phones asking about a made-up Game, with a fake model and a fake reranker at their own boundaries.
-import { fileURLToPath } from "node:url";
 import { onTestFinished, vi, expect } from "vitest";
 import type { ServerOptions } from "../../src/server/app.ts";
 import type { Chat, Question } from "../../src/shared/chats.ts";
 import { fakeOllama } from "../fakes/ollama.ts";
 import { listen } from "./live.ts";
+import { fakeReranker } from "./phone.ts";
 import { attach, heading, item, readingTable, read, rulebook, type Phone } from "./rulebook.ts";
 
-export const fakeReranker = [process.execPath, fileURLToPath(new URL("../fakes/reranker.mjs", import.meta.url))];
+export { fakeReranker };
 
 export const MODELS = { model: "gemma4:12b", embedModel: "qwen3-embedding:0.6b" };
 
