@@ -208,7 +208,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
 
     /** Where the image of a page is, if there is one. */
     pageImage(documentId: number, page: number) {
-      if (!Number.isInteger(documentId) || !Number.isInteger(page) || !find(documentId)) return null;
+      // Numbers can't leave the folder, and a removed document's images are swept with it.
       const path = join(file(documentId, "pages"), `${page}.webp`);
       return existsSync(path) ? path : null;
     },

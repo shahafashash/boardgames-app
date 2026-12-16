@@ -42,6 +42,14 @@ describe("the mark on a page", () => {
     expect((await open("2.1")).rule.areas.map(thousandths)).toEqual([[2, 0.067, 0.25, 0.467, 0.269]]);
   });
 
+  test.each([
+    ["a narrow heading inside the column", [100, 160] as [number, number], 0.121],
+    ["one that only pokes into the column", [250, 560] as [number, number], 0.094],
+  ])("under %s ends where it should", async (_, across, bottom) => {
+    const { open } = await reading([heading("1. Golden Rules"), item("1.1 Acorns. One each."), para("17"), heading("Aside", { across })]);
+    expect(thousandths((await open("1.1")).rule.areas[0])[4]).toBe(bottom);
+  });
+
   test("is not stopped by what is printed in the other column", async () => {
     const { open } = await reading([
       heading("1. Golden Rules"),
