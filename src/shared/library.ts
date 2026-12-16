@@ -42,4 +42,5 @@ export type ListAnswer = { total: number | null; games: ListedGame[] };
 export type LibraryProblem =
   | { problem: "game-exists"; game: Game }
   | { problem: "game-changed"; by: string; game: Game }
-  | { problem: "game-gone" };
+  | { problem: "game-gone" }
+  | { problem: "game-in-pick" };
