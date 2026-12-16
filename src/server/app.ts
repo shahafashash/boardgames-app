@@ -88,7 +88,7 @@ export async function startServer({
   // What an open page can hear. A module with news for phones adds its topic here.
   const topics = new Map<string, Topic>([
     ["now-playing", () => nowPlaying.get()],
-    ["pick", () => pick.state()],
+    ["pick", (_, me) => pick.state(me.member)],
     ["documents", (gameId) => rulebooks.list(Number(gameId))],
   ]);
   const live = openLive(whoIs(members), topics, liveEveryMs);

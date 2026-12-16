@@ -338,6 +338,7 @@ describe("the Wheel", () => {
       id,
       outcome: "won",
       way: "wheel",
+      results: null,
       startedBy: "Maya",
       startedAt: "2026-12-15T19:48:00.000Z",
       endedAt: "2026-12-15T19:50:00.000Z",

@@ -54,7 +54,7 @@ export function Players({ onClose }: { onClose: () => void }) {
           {games.filter((game) => fit(game, { ...ANY, players: n })).length} of {games.length} Games play {n}
         </p>
       )}
-      <p className="mt-8 font-sans text-[14px] leading-snug text-muted">Starting a Pick tells every phone. Anyone signed in can nominate; there is one Pick open at a time.</p>
+      <p className="mt-8 font-sans text-[14px] leading-snug text-muted">Starting a Pick tells every phone. Anyone signed in can nominate and vote; there is one Pick open at a time.</p>
     </PickFrame>
   );
 }

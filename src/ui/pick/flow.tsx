@@ -1,14 +1,18 @@
 "use client";
 // One Member inside one Pick, from the filters to its winner.
 import { useState } from "react";
+import { Dices, Swords } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type { OpenPick, PickState } from "@/shared/pick";
+import type { OpenPick, PickState, Results } from "@/shared/pick";
 import { Sheet } from "../sheet";
 import { useSignIn } from "../signed-in";
 import { FiltersStep } from "./filters-step";
+import { MainButton } from "./frame";
 import { Closed, WheelStep, Winner } from "./result";
+import { ResultsStep } from "./results";
 import { ShortlistStep } from "./shortlist";
 import { usePickSend } from "./state";
+import { ShowResults, VoteStep } from "./vote";
 import { WayStep } from "./way";
 
 /** Mounted afresh for each Pick (keyed by its id). */
@@ -47,15 +51,19 @@ export function PickFlow({ id, state, onClose }: { id: number; state: PickState;
 
   const mine = open?.starter.id === me.member.id;
   const spin = open?.spin ?? won?.spin ?? null;
+  const results = open?.results ?? won?.results ?? null;
   const props = { open: open!, mine, frame };
   const closing = mine && !spin ? <CloseThePick id={id} /> : null;
   return (
     <>
-      {won || open!.step === "wheel" ? (
+      {results && !spin ? (
+        <Tally id={id} results={results} mine={mine} starter={starter} frame={{ ...frame, closing }} winner={won?.winner.name} onSee={() => setSeen(true)} />
+      ) : won || open!.step === "wheel" ? (
         <WheelStep
           id={id}
           open={open}
           spin={spin}
+          results={results}
           mine={mine}
           frame={{ ...frame, closing }}
           stopped={stopped}
@@ -64,12 +72,40 @@ export function PickFlow({ id, state, onClose }: { id: number; state: PickState;
         />
       ) : open!.step === "filters" ? (
         <FiltersStep {...props} frame={{ ...frame, closing }} />
+      ) : open!.step === "vote" ? (
+        <VoteStep {...props} frame={{ ...frame, closing }} />
       ) : open!.step === "shortlist" ? (
         <ShortlistStep {...props} frame={{ ...frame, closing }} />
       ) : (
         <WayStep {...props} frame={{ ...frame, closing }} />
       )}
     </>
+  );
+}
+
+/** The results of a Vote: with its winner, or a tie still to be spun. */
+function Tally({ id, results, mine, starter, frame, winner, onSee }: { id: number; results: Results; mine: boolean; starter: string; frame: React.ComponentProps<typeof ResultsStep>["frame"]; winner?: string; onSee: () => void }) {
+  const { send, problem, lost } = usePickSend();
+  return (
+    <ResultsStep
+      results={results}
+      frame={frame}
+      problem={problem}
+      main={
+        winner ? (
+          <MainButton onClick={onSee}>
+            <Swords size={19} aria-hidden /> See {winner}
+          </MainButton>
+        ) : (
+          mine && (
+            <MainButton disabled={lost} onClick={() => send("spin", { id })}>
+              <Dices size={20} aria-hidden /> Spin for the tie
+            </MainButton>
+          )
+        )
+      }
+      hint={winner ? undefined : mine ? "Every phone sees the same spin." : `${starter} spins. Every phone sees the same spin.`}
+    />
   );
 }
 
