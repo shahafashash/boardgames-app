@@ -192,6 +192,46 @@ describe("cutting a Rulebook organised by headings", () => {
     expect(rules.Digging!.text).toBe("Every player takes one acorn from the pile before anybody moves.\nA card shown in a picture can still carry a whole rule worth keeping.");
   });
 
+  test("type nearly a chapter heading's size is a chapter's, nearly a section's a section's", async () => {
+    const { outline } = await cut([
+      chapter("One"),
+      burrow,
+      chapter("Two"),
+      burrow,
+      heading("Nearly a chapter", { height: 24 }),
+      burrow,
+      heading("A section", { height: 23 }),
+      burrow,
+      heading("Nearly a section", { height: 19 }),
+      burrow,
+      heading("A part", { height: 18 }),
+      burrow,
+    ]);
+    expect(outline).toEqual(["One *", "Two *", "Nearly a chapter *", "  A section *", "  Nearly a section *", "    A part *"]);
+  });
+
+  test("enough words make a Rule without a sentence", async () => {
+    const words = "acorn ".repeat(16).trim();
+    expect((await cut([chapter("Big acorn"), prose(words), chapter("Digging"), burrow])).outline[0]).toBe("Big acorn *");
+    expect((await cut([chapter("Big acorn"), prose(words.slice(6)), chapter("Digging"), burrow])).outline[0]).toBe("Big acorn");
+  });
+
+  test("words in a picture are kept once they are long enough to be prose", async () => {
+    const [short, long] = ["a".repeat(59), "b".repeat(60)];
+    const { rules } = await cut([chapter("Digging"), burrow, prose(short, { pictured: true }), prose(long, { pictured: true })]);
+    expect(rules.Digging!.text).toBe(`Every player takes one acorn from the pile before anybody moves.\n${long}`);
+  });
+
+  test("a term is found by its dash, a question by its mark", async () => {
+    const { outline } = await cut([
+      chapter("Keywords"),
+      prose("Burrow-mates share what they dig."),
+      prose("Burrow - A home."),
+      prose("Scry X — Look ahead."),
+    ]);
+    expect(outline).toEqual(["Keywords *", "  Burrow *", "  Scry X *"]);
+  });
+
   test("a Rulebook of headings with nothing under them has no Rules", async () => {
     const { maya, game } = await readingTable();
     await attach(maya, game, rulebook([chapter("Acorns"), chapter("Burrows")]));
@@ -277,6 +317,12 @@ describe("the outline check", () => {
     await maya("POST", "/api/sign-ins", { memberId: id, pin: "4711" });
     expect((await maya("POST", "/api/rulebooks/outline", { id: sent.body.document.id })).status).toBe(200);
     expect((await opened(maya, first.game)).outline).toContain("Turns *");
+  });
+
+  test("a heading under another goes with it when that one moves", async () => {
+    const { maya, game, save } = await waiting([chapter("Setup"), burrow, section("Forest"), burrow, section("River"), burrow]);
+    expect((await save([1, 3, 3])).status).toBe(200);
+    expect((await opened(maya, game)).outline).toEqual(["Setup *", "  Forest *", "  River *"]);
   });
 
   test("a Rulebook with gaps in its numbers is checked too, and keeps them", async () => {

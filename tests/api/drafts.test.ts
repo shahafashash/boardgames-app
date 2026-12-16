@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { freshDataDir, phone } from "./phone.ts";
+import { app, freshDataDir, phone } from "./phone.ts";
 import { attach, documents, numbered, pdf, read, readingTable, rulebook, type Phone } from "./rulebook.ts";
 
 const send = (who: Phone, file: string, name = "Twisted Cryptids.pdf") =>
@@ -79,6 +79,27 @@ describe("starting from the Rulebook", () => {
     expect(await read(maya, game)).toMatchObject([{ state: "ready", name: "next" }]);
     expect(await claim(maya, sent.body.draft, game)).toMatchObject({ status: 404, body: { problem: "draft-gone" } });
     expect((await files()).filter((name) => name.startsWith("draft-"))).toEqual([]);
+  });
+
+  test("giving up one still waiting leaves the reading that is going on", async () => {
+    const go = await gate();
+    const { maya, game } = await started();
+    await attach(maya, game, rulebook(numbered, { hold: go }), "first.pdf");
+    const sent = await send(maya, rulebook(numbered));
+    await maya("POST", "/api/rulebooks/discard", { draft: sent.body.draft });
+    writeFileSync(go, "");
+    expect(await read(maya, game)).toMatchObject([{ state: "ready", name: "first" }]);
+  });
+
+  test("what a run left of a draft is cleared at the next start", async () => {
+    const dataDir = await freshDataDir();
+    const first = await readingTable({ dataDir });
+    const go = await gate();
+    await send(first.maya, rulebook(numbered, { hold: go }));
+    await first.server.close();
+
+    await app({ dataDir });
+    expect(await readdir(join(dataDir, "documents"))).toEqual([]);
   });
 
   test("it is given to one Game only", async () => {
