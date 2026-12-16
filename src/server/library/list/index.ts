@@ -36,6 +36,21 @@ const listed = (row: Row): Omit<ListedGame, "inLibrary"> => ({
 export function openGameList(dataDir: string) {
   const path = join(dataDir, listFile);
   return {
+    /** The Expansion names of one row of the list; none when there is no list or no such row. */
+    expansionsOf(id: number): string[] {
+      if (!existsSync(path)) return [];
+      let db: DatabaseSync | undefined;
+      try {
+        db = new DatabaseSync(path, { readOnly: true });
+        const row = db.prepare("SELECT expansions FROM games WHERE id = ?").get(id);
+        return row ? JSON.parse(String(row.expansions)) : [];
+      } catch {
+        return [];
+      } finally {
+        db?.close();
+      }
+    },
+
     /**
      * The Games whose names hold every word typed, the closest and best known first, and how many
      * Games the list has. Null when there is no list to read. The file is opened each time, so a

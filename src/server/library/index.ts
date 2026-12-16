@@ -1,8 +1,10 @@
 // The Library: the Games the group has, held in common.
 import type { DatabaseSync } from "node:sqlite";
+import type { ExpansionChanges } from "../../shared/expansions.ts";
 import type { Game, GameDetails, ListAnswer } from "../../shared/library.ts";
 import { nameKey } from "../../shared/members.ts";
 import type { Migration } from "../db.ts";
+import { expansionMigrations, openExpansions } from "./expansions.ts";
 import type { openGameList } from "./list/index.ts";
 
 export const libraryMigrations: Migration[] = [
@@ -19,11 +21,12 @@ export const libraryMigrations: Migration[] = [
   },
   // The row of the offline list a Game came from, so it is known there under any name.
   { id: "library-2", sql: "ALTER TABLE games ADD COLUMN list_id INTEGER" },
+  ...expansionMigrations,
 ];
 
 type Row = Record<string, string | number | null>;
 
-const game = (row: Row): Game => ({
+const game = (row: Row): Omit<Game, "expansions"> => ({
   id: Number(row.id),
   version: Number(row.version),
   name: String(row.name),
@@ -38,13 +41,18 @@ const game = (row: Row): Game => ({
 const columns = (d: GameDetails) =>
   [d.name, d.minPlayers, d.maxPlayers, d.bestWith, d.time?.min ?? null, d.time?.max ?? null, d.weight, JSON.stringify(d.modes)] as const;
 
+const nothing: ExpansionChanges = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, weight: null, modes: [] };
+
 export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGameList>) {
-  /** Every Game, A to Z. */
-  const list = () =>
+  const expansions = openExpansions(db);
+
+  /** Every Game with its Expansions, A to Z. */
+  const list = (): Game[] =>
     db
       .prepare("SELECT * FROM games")
       .all()
       .map((row) => game(row as Row))
+      .map((one) => ({ ...one, expansions: expansions.of(one.id) }))
       .sort((a, b) => a.name.localeCompare(b.name, "en"));
 
   const find = (id: number) => list().find((one) => one.id === id);
@@ -60,6 +68,17 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
 
   return {
     list,
+    find,
+
+    /** The names the offline list has for this Game's Expansions; none for one typed by hand. */
+    expansionNames(gameId: number): string[] {
+      const row = db.prepare("SELECT list_id FROM games WHERE id = ?").get(gameId);
+      return row?.list_id == null ? [] : gameList.expansionsOf(Number(row.list_id));
+    },
+
+    addExpansion: expansions.add,
+    editExpansion: expansions.edit,
+    removeExpansion: expansions.remove,
 
     /** Searches the offline list, marking the Games already in the Library. */
     searchList(typed: string): ListAnswer {
@@ -69,7 +88,7 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
     },
 
     /** Adds a Game; or, when one has the name already, offers that one instead. */
-    add(details: GameDetails, by: string, listId: number | null = null): { added: Game } | { exists: Game } {
+    add(details: GameDetails, by: string, listId: number | null = null, expansionNames: string[] = []): { added: Game } | { exists: Game } {
       const exists = (listId !== null && fromList(listId, details.name)) || named(details.name);
       if (exists) return { exists };
       const { lastInsertRowid } = db
@@ -77,7 +96,10 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
           "INSERT INTO games (name, min_players, max_players, best_with, min_minutes, max_minutes, weight, modes, changed_by, list_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .run(...columns(details), by, listId);
-      return { added: { id: Number(lastInsertRowid), version: 1, ...details } };
+      const id = Number(lastInsertRowid);
+      // A name ticked twice is refused the second time.
+      for (const name of expansionNames) expansions.add(id, { name, ...nothing }, by);
+      return { added: find(id)! };
     },
 
     /**
@@ -96,7 +118,7 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
       db.prepare(
         "UPDATE games SET name = ?, min_players = ?, max_players = ?, best_with = ?, min_minutes = ?, max_minutes = ?, weight = ?, modes = ?, changed_by = ?, version = version + 1 WHERE id = ?",
       ).run(...columns(details), by, id);
-      return { edited: { id, version: version + 1, ...details } };
+      return { edited: find(id)! };
     },
 
     /** Removes a Game for everyone; false when it was already gone. */
