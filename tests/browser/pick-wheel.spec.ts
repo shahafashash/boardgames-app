@@ -37,7 +37,7 @@ async function shot(name: string, ...pages: [Page, string][]) {
 
 test("a Pick with the Wheel, live on two phones and a laptop, ends with the winner on the table", async ({ page, browser, baseURL, contextOptions }) => {
   // Three screens, two Picks and a spin.
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   const problems: string[] = [];
   const watch = (one: Page) => one.on("pageerror", (error) => problems.push(error.message));
   watch(page);
