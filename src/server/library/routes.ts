@@ -11,8 +11,14 @@ const exists = (game: Game) => turnedAway(409, { problem: "game-exists", game })
 const gone = () => turnedAway(404, { problem: "game-gone" });
 const notUnderstood = () => refused(400, { problem: "not-understood" });
 
-/** `removed` tells whoever keeps things about a Game that one is gone. */
-export function libraryRoutes(library: Library, removed: () => void = () => {}): Route[] {
+type Others = {
+  /** Tells whoever keeps things about a Game that one is gone. */
+  removed: () => void;
+  /** Whether the open Pick has this Game shortlisted, which keeps it until the Pick ends. */
+  inPick: (gameId: number) => boolean;
+};
+
+export function libraryRoutes(library: Library, { removed, inPick }: Others): Route[] {
   return [
     ...expansionRoutes(library),
     {
@@ -49,6 +55,7 @@ export function libraryRoutes(library: Library, removed: () => void = () => {}):
       method: "POST",
       path: "/api/games/remove",
       handle: ({ body }) => {
+        if (inPick(Number(body.id))) return turnedAway(409, { problem: "game-in-pick" });
         if (!library.remove(Number(body.id))) return gone();
         removed();
         return { status: 200 };
