@@ -148,6 +148,9 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     list,
     sweep,
 
+    /** The ids of the Games with a document that was read, or still may be. */
+    gamesWithOne: () => (db.prepare("SELECT DISTINCT game_id FROM documents WHERE state != 'failed' ORDER BY game_id").all() as Row[]).map((row) => Number(row.game_id)),
+
     /** Where an upload is written before it becomes a document. */
     uploadPath() {
       mkdirSync(folder, { recursive: true });

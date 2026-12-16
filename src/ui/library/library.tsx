@@ -3,19 +3,30 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
-import type { Game } from "@/shared/library";
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ScrollText, Search } from "lucide-react";
+import { find, loosen, NOTHING, type Found, type Wanted } from "@/shared/find";
 import { bigButton, Empty, PageTitle } from "../kit";
 import { EmptyShelf } from "../plates";
 import { Crest } from "./crest";
+import { countLine, needsLine, unsureLine } from "./filter-text";
+import { FilterChips } from "./filters";
 import { MODE_LABEL, NOT_SET, playersText, statsLine, timeText, useGames, weightText } from "./games";
+import { NoMatch } from "./no-match";
+import { useRulebookGames } from "./rulebooks";
+import { sorted, type Column, type Order } from "./sorting";
 import { Loading, Unreachable } from "./waiting";
 
 const addButton = "flex shrink-0 items-center gap-1.5 rounded-md border border-dashed border-gold font-sc text-[16px] text-gold";
 
+// Going to a Game and back leaves the list as it was.
+let kept: { wanted: Wanted; order: Order } = { wanted: NOTHING, order: { by: "name", down: false } };
+
 export function Library() {
   const { games, load } = useGames();
-  const [search, setSearch] = useState("");
+  const rulebooks = useRulebookGames();
+  const [{ wanted, order }, setView] = useState(kept);
+  const show = (changes: Partial<typeof kept>) => setView((view) => (kept = { ...view, ...changes }));
+  const change = (changes: Partial<Wanted>) => show({ wanted: { ...kept.wanted, ...changes } });
 
   if (!games) return <Loading />;
   if (games === "unreachable") return <Unreachable again={load} />;
@@ -37,9 +48,9 @@ export function Library() {
       </>
     );
 
-  const wanted = search.trim().toLowerCase();
-  const shown = games.filter((game) => game.name.toLowerCase().includes(wanted));
-  const count = `${games.length} ${games.length === 1 ? "Game" : "Games"}`;
+  if (!rulebooks) return <Loading />;
+
+  const shown = find(games, wanted, rulebooks);
 
   return (
     <>
@@ -55,9 +66,9 @@ export function Library() {
           <input
             type="search"
             aria-label="Search the Library"
-            placeholder={`Search ${count}`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            placeholder={`Search ${games.length} ${games.length === 1 ? "Game" : "Games"}`}
+            value={wanted.name}
+            onChange={(event) => change({ name: event.target.value })}
             className="min-w-0 flex-1 bg-transparent font-serif text-[18px] outline-none placeholder:text-muted"
           />
         </label>
@@ -65,29 +76,53 @@ export function Library() {
           <Plus size={18} aria-hidden /> Add
         </Link>
       </div>
+      <FilterChips wanted={wanted} change={change} count={(draft) => find(games, draft, rulebooks).length} />
       {shown.length === 0 ? (
-        <p className="mt-6 text-center font-serif text-[18px] text-muted">No Game called “{search.trim()}” in the Library.</p>
+        <NoMatch
+          wanted={wanted}
+          nameFound={games.some((game) => game.name.toLowerCase().includes(wanted.name.trim().toLowerCase()))}
+          options={loosen(games, wanted, rulebooks)}
+          change={change}
+        />
       ) : (
         <>
-          <p className="mt-4 font-serif text-[16px] italic text-muted">{wanted ? `${shown.length} of ${count}` : `${count}, A to Z`}</p>
-          <Ledger games={shown} />
-          <Table games={shown} />
+          <p role="status" className="mt-4 font-serif text-[16px] italic text-muted">
+            {countLine(wanted, shown.length, games.length)}
+          </p>
+          <Ledger found={shown} rulebooks={rulebooks} />
+          <Table found={sorted(shown, order, rulebooks)} rulebooks={rulebooks} order={order} sort={(order) => show({ order })} />
         </>
       )}
     </>
   );
 }
 
-function Ledger({ games }: { games: Game[] }) {
+/** Why a Game is shown: the Expansions it needs, and what nobody has said about it. */
+function Why({ found }: { found: Found }) {
+  const needs = needsLine(found.game, found);
+  const unsure = unsureLine(found);
+  return (
+    <>
+      {needs && <span className="block font-sans text-[13px] text-gold">{needs}</span>}
+      {unsure && <span className="block font-serif text-[13px] italic text-muted">{unsure}</span>}
+    </>
+  );
+}
+
+function Ledger({ found, rulebooks }: { found: Found[]; rulebooks: ReadonlySet<number> }) {
   return (
     <ul className="mt-2 divide-y divide-line border-y border-line lg:hidden">
-      {games.map((game) => (
+      {found.map(({ game, ...why }) => (
         <li key={game.id}>
           <Link href={`/library/${game.id}`} className="flex min-h-[68px] items-center gap-3 py-2">
             <Crest game={game} size={34} />
             <span className="min-w-0 flex-1">
               <span className="block break-words font-serif text-[19px] font-bold leading-tight">{game.name}</span>
-              <span className="block font-sans text-[13px] text-muted">{statsLine(game)}</span>
+              <span className="block font-sans text-[13px] text-muted">
+                {statsLine(game)}
+                {rulebooks.has(game.id) && " · Rulebook"}
+              </span>
+              <Why found={{ game, ...why }} />
             </span>
           </Link>
         </li>
@@ -98,32 +133,56 @@ function Ledger({ games }: { games: Game[] }) {
 
 const orNotSet = (text: string | null) => text ?? <span className="text-muted">{NOT_SET}</span>;
 
-function Table({ games }: { games: Game[] }) {
+const COLUMNS: { by: Column; title: string; wide?: boolean }[] = [
+  { by: "name", title: "Game" },
+  { by: "players", title: "Players" },
+  { by: "time", title: "Time" },
+  { by: "weight", title: "Weight" },
+  { by: "modes", title: "Modes", wide: true },
+  { by: "rules", title: "Rules" },
+];
+
+type TableProps = { found: Found[]; rulebooks: ReadonlySet<number>; order: Order; sort: (order: Order) => void };
+
+function Table({ found, rulebooks, order, sort }: TableProps) {
   const router = useRouter();
   return (
     <table className="mt-2 hidden w-full border-collapse font-sans text-[15px] lg:table">
       <thead>
-        <tr className="border-b border-line text-left font-sc text-[14px] tracking-wider text-muted [&>th]:pr-4 [&>th]:font-normal">
-          <th className="py-2 pl-2">Game</th>
-          <th>Players</th>
-          <th>Time</th>
-          <th>Weight</th>
-          <th className="hidden xl:table-cell">Modes</th>
+        <tr className="border-b border-line text-left font-sc text-[14px] tracking-wider text-muted">
+          {COLUMNS.map(({ by, title, wide }) => {
+            const Arrow = order.by !== by ? ArrowUpDown : order.down ? ArrowDown : ArrowUp;
+            return (
+              <th
+                key={by}
+                aria-sort={order.by !== by ? undefined : order.down ? "descending" : "ascending"}
+                className={`pr-4 font-normal first:pl-2 ${wide ? "hidden xl:table-cell" : ""}`}
+              >
+                <button type="button" onClick={() => sort({ by, down: order.by === by && !order.down })} className="flex min-h-11 items-center gap-1">
+                  {title} <Arrow size={13} aria-hidden className={order.by === by ? "text-gold" : "opacity-50"} />
+                </button>
+              </th>
+            );
+          })}
         </tr>
       </thead>
       <tbody>
-        {games.map((game) => (
+        {found.map(({ game, ...why }) => (
           <tr key={game.id} onClick={() => router.push(`/library/${game.id}`)} className="cursor-pointer border-b border-line hover:bg-bg-2 [&>td]:pr-4">
             <td className="py-2.5 pl-2">
               <Link href={`/library/${game.id}`} onClick={(event) => event.stopPropagation()} className="flex items-center gap-3">
                 <Crest game={game} size={30} />
-                <span className="font-serif text-[18px] font-bold leading-tight">{game.name}</span>
+                <span>
+                  <span className="block font-serif text-[18px] font-bold leading-tight">{game.name}</span>
+                  <Why found={{ game, ...why }} />
+                </span>
               </Link>
             </td>
             <td className="whitespace-nowrap">{playersText(game)}</td>
             <td className="whitespace-nowrap">{orNotSet(timeText(game))}</td>
             <td className="whitespace-nowrap">{orNotSet(weightText(game))}</td>
             <td className="hidden xl:table-cell">{orNotSet(game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || null)}</td>
+            <td>{rulebooks.has(game.id) ? <ScrollText size={17} className="text-gold" aria-label="Has a Rulebook" /> : <span className="text-muted">—</span>}</td>
           </tr>
         ))}
       </tbody>
