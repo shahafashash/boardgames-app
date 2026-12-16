@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronLeft, Dices, Library, MessagesSquare, Settings2 } from "lucide-react";
 import { Avatar, Flourish, Wordmark } from "./kit";
 import { LaptopLost } from "./laptop-lost";
+import { usePickNews } from "./pick/state";
 import { Settings } from "./settings";
 import { signedInUntil, useSignIn } from "./signed-in";
 import { Dock } from "./table/dock";
@@ -25,6 +26,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const current = tabs.find((tab) => path.startsWith(tab.href));
   const [settings, setSettings] = useState(false);
 
+  usePickNews();
   const table = useNowPlaying();
   const justPut = useJustPut(table);
 

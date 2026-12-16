@@ -16,6 +16,8 @@ import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 import { nowPlayingMigrations, openNowPlaying } from "./now-playing/index.ts";
 import { nowPlayingRoutes } from "./now-playing/routes.ts";
+import { openPick, pickMigrations, type PickOptions } from "./pick/index.ts";
+import { pickRoutes } from "./pick/routes.ts";
 import { projectDocling } from "./rulebooks/converter.ts";
 import { openRulebooks, rulebooksMigrations } from "./rulebooks/index.ts";
 import { rulebookRoutes } from "./rulebooks/routes.ts";
@@ -41,10 +43,14 @@ export type ServerOptions = {
   pdfMaxBytes?: number;
   /** How often open pages are looked after. Tests hurry it. */
   liveEveryMs?: number;
+  /** A Pick's random draw. Tests set their own. */
+  draw?: PickOptions["draw"];
+  /** How long a Wheel's spin takes before its winner is on the table. Tests hurry it. */
+  spinMs?: number;
 };
 
 /** Every module's steps, in the order a database takes them. */
-export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations];
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations];
 
 export async function startServer({
   dataDir,
@@ -58,6 +64,8 @@ export async function startServer({
   docling = projectDocling,
   pdfMaxBytes,
   liveEveryMs,
+  draw,
+  spinMs,
 }: ServerOptions) {
   const db = openDatabase(dataDir, appMigrations);
   const members = openMembers(db, now);
@@ -68,18 +76,22 @@ export async function startServer({
     find: library.find,
     hasRulebook: (gameId) => rulebooks.list(gameId).some((document) => document.state !== "failed"),
   });
+  // `live` is made below; the Pick only calls this later, when a Wheel has stopped.
+  const pick = openPick(db, now, { library, nowPlaying, draw, spinMs, changed: () => live.changed() });
   const fromLaptop = connectionIsFrom(laptopAddresses);
   const routes = [
     ...memberRoutes(members, fromLaptop),
-    ...libraryRoutes(library, rulebooks.sweep),
+    ...libraryRoutes(library, { removed: rulebooks.sweep, inPick: pick.shortlisted }),
     ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
+    ...pickRoutes(pick),
   ];
   const serveApi = api(routes, whoIs(members));
   // What an open page can hear. A module with news for phones adds its topic here.
   const topics = new Map<string, Topic>([
     ["now-playing", () => nowPlaying.get()],
+    ["pick", (_, me) => pick.state(me.member)],
     ["documents", (gameId) => rulebooks.list(Number(gameId))],
   ]);
   const live = openLive(whoIs(members), topics, liveEveryMs);
@@ -100,6 +112,7 @@ export async function startServer({
     });
   }).catch((error: unknown) => {
     live.close();
+    pick.close();
     rulebooks.close();
     db.close();
     throw error;
@@ -109,6 +122,7 @@ export async function startServer({
 
   async function stop() {
     live.close();
+    pick.close();
     rulebooks.close();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

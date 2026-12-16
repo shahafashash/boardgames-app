@@ -7,6 +7,7 @@ import type { Game } from "@/shared/library";
 import { playersText, timeText } from "../library/games";
 import { useLaptop } from "../live";
 import { Sheet } from "../sheet";
+import { NominateEntry } from "../pick/nominate";
 import { useNowPlaying } from "./now-playing";
 import { ChangeExpansions, PutOnTable } from "./table-sheets";
 
@@ -39,6 +40,7 @@ export function GameMenu({ game, beside }: { game: Game; beside?: boolean }) {
       {!here
         ? entry("Put on the table", table ? `Replaces ${table.game.name} for everyone` : "For everyone at the table", "put")
         : here.game.expansions.length > 0 && entry("Change Expansions in play", "It is on the table", "expansions")}
+      <NominateEntry game={game} className={item} onDone={close} />
       <Link href={`/library/${game.id}`} className={`${item} border-t border-line first:border-t-0`}>
         <BookOpen size={19} className="shrink-0 text-muted" aria-hidden /> Open {game.name}
       </Link>
