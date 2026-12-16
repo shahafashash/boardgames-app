@@ -36,5 +36,5 @@ export function convert(command: string[], pdf: string, out: string, onPages: (p
       resolve({ problem });
     });
   });
-  return { done, stop: () => void child.kill("SIGKILL") };
+  return { done, stop: () => void (child.pid && child.kill("SIGKILL")) };
 }

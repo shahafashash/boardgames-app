@@ -16,7 +16,8 @@ export function run(command: string, args: string[], env: Env) {
     ended,
     async stop() {
       const force = setTimeout(() => child.kill("SIGKILL"), STOP_MS);
-      child.kill("SIGTERM");
+      // No pid: it never started, and until Node has said so, kill() would signal our whole process group.
+      if (child.pid) child.kill("SIGTERM");
       await ended;
       clearTimeout(force);
     },

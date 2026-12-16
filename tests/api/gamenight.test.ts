@@ -242,6 +242,19 @@ describe("gamenight", { timeout: 30_000 }, () => {
     });
   });
 
+  test("stopping at once signals nothing else when the Mac's programs are missing", async () => {
+    const { start } = await laptop({ tools: [] });
+    let signalled = false;
+    const heard = () => (signalled = true);
+    process.on("SIGTERM", heard);
+    onTestFinished(() => void process.off("SIGTERM", heard));
+
+    const app = await start();
+    await app.close();
+
+    expect(signalled).toBe(false);
+  });
+
   test("says to build when the app hasn't been built", async () => {
     const dir = await freshDataDir();
 
