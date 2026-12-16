@@ -1,12 +1,16 @@
 "use client";
-// One Rule: its path, number, title and page, then its own words and sub-clauses.
+// One Rule: its path, number, title and page, then its own words and sub-clauses, and the printed
+// page it came from: under them on a phone, beside them on a laptop.
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Game } from "@/shared/library";
-import type { Rule, RuleWithBook } from "@/shared/rules";
+import type { Rule, RuleStep, RuleWithBook } from "@/shared/rules";
 import { call, CANT_REACH } from "../api";
 import { BackHeader } from "../library/back-header";
+import { PageBeside } from "./page";
 
 export function RuleScreen({ game }: { game: Game }) {
   const { rule } = useParams<{ rule: string }>();
@@ -32,8 +36,42 @@ export function RuleScreen({ game }: { game: Game }) {
   return (
     <>
       <BackHeader title={found.rule.number ? `§ ${found.rule.number}` : found.rule.title} {...back} />
-      <Parchment rule={found.rule} book={found.book.name} />
+      {/* By the room there is, not the screen's width: a laptop's dock takes some of it. */}
+      <div className="@container">
+        <div className="mx-auto max-w-2xl @xl:grid @xl:max-w-none @xl:grid-cols-[minmax(0,1fr)_min(22rem,40%)] @xl:items-start @xl:gap-6">
+          <div>
+            <Parchment key={found.rule.id} rule={found.rule} book={found.book.name} />
+            <nav aria-label="Rules in book order" className="mt-3 grid grid-cols-2 gap-2">
+              <Step gameId={game.id} to={found.prev} />
+              <Step gameId={game.id} to={found.next} forward />
+            </nav>
+          </div>
+          <div className="mt-6 space-y-4 @xl:sticky @xl:top-6 @xl:-mx-6 @xl:mt-0 @xl:max-h-[calc(100dvh-3rem)] @xl:overflow-y-auto @xl:px-6 @xl:pb-6">
+            {found.sheets.map((sheet) => (
+              <PageBeside key={sheet.page} gameId={game.id} book={found.book} sheet={sheet} rule={found.rule.id} />
+            ))}
+            {found.sheets.some((sheet) => sheet.rules.length > 1) && (
+              <p className="font-sans text-[13px] text-muted">Tap another part of the page to read the Rule printed there.</p>
+            )}
+          </div>
+        </div>
+      </div>
     </>
+  );
+}
+
+/** To the Rule before or after this one; an empty place at either end of the book. */
+function Step({ gameId, to, forward }: { gameId: number; to: RuleStep | null; forward?: boolean }) {
+  if (!to) return <span />;
+  const Arrow = forward ? ChevronRight : ChevronLeft;
+  return (
+    <Link href={`/library/${gameId}/rules/${to.id}`} className={`flex min-h-14 items-center gap-2 rounded-md border border-line px-3 ${forward ? "flex-row-reverse text-right" : ""}`}>
+      <Arrow size={18} aria-hidden className="shrink-0 text-gold" />
+      <span className="min-w-0 flex-1">
+        {to.number && <span className="block font-sc text-[14px] font-bold tabular-nums text-gold">§ {to.number}</span>}
+        <span className="block truncate font-serif text-[15px]">{to.title}</span>
+      </span>
+    </Link>
   );
 }
 
@@ -72,7 +110,7 @@ function Words({ text }: { text: string }) {
 
 function Parchment({ rule, book }: { rule: Rule; book: string }) {
   return (
-    <motion.article initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="grain mx-auto max-w-2xl rounded-sm bg-page px-4 py-4 text-page-ink shadow-[0_14px_40px_rgba(0,0,0,.35)] sm:px-6">
+    <motion.article initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="grain rounded-sm bg-page px-4 py-4 text-page-ink shadow-[0_14px_40px_rgba(0,0,0,.35)] sm:px-6">
       <p className="font-sans text-[13px] leading-snug text-page-muted">{rule.path.map((h) => (h.number ? `${h.number} ${h.title}` : h.title)).join(" › ") || book}</p>
       <h1 className="mt-1 break-words font-sc text-[28px] font-bold leading-[1.1]">
         {rule.number && <span className="mr-1 tabular-nums text-[#8f241c]">{rule.number} </span>}
