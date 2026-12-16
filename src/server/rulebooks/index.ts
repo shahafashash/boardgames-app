@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { DOCUMENT_KINDS, type Book, type DocumentKind, type OutlineCheck, type ReadingProblem, type RuleChange, type RulebookDocument, type RuleWithBook } from "../../shared/rules.ts";
+import { DOCUMENT_KINDS, type Book, type DocumentKind, type OutlineCheck, type ReadingProblem, type Rule, type RuleChange, type RulebookDocument, type RuleWithBook } from "../../shared/rules.ts";
 import type { Migration } from "../db.ts";
 import { convert } from "./converter.ts";
 import { cutBook, type CutNode, type CutRule } from "./cut.ts";
@@ -465,6 +465,23 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
         gameId: Number(row.game_id),
       };
     },
+
+    /** The Game's readable documents as search wants them: every Rule, and what Docling read. */
+    searchable: (gameId: number) =>
+      (db.prepare("SELECT id, name FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[]).map((row) => ({
+        id: Number(row.id),
+        name: String(row.name),
+        rules: (db.prepare("SELECT id, number, title, path, page, text, subs FROM rules WHERE document_id = ? ORDER BY position").all(row.id!) as Row[]).map((rule) => ({
+          id: Number(rule.id),
+          number: rule.number as string | null,
+          title: String(rule.title),
+          path: JSON.parse(String(rule.path)) as Rule["path"],
+          page: Number(rule.page),
+          text: String(rule.text),
+          subs: JSON.parse(String(rule.subs)) as Rule["subs"],
+        })),
+        lines: () => lines(JSON.parse(readFileSync(file(Number(row.id), "json"), "utf8"))),
+      })),
 
     /** Where the image of a page is, if there is one. */
     pageImage(documentId: number, page: number) {

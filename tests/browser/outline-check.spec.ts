@@ -61,7 +61,6 @@ test("a Game not in the list starts from its Rulebook, whose outline is checked 
   await test.step("its headings can be moved, and leaving and returning keeps the check waiting", async () => {
     await page.getByRole("button", { name: "Check the outline" }).tap();
     await expect(page.getByRole("heading", { name: "Check the outline" })).toBeVisible();
-    await shot(page, "outline");
     const headings = page.getByRole("list", { name: "Headings" });
     await expect(headings).toContainText("joins the Rule above");
     await page.getByRole("button", { name: "Move “Turns” in a level" }).tap();
@@ -84,26 +83,3 @@ test("a Game not in the list starts from its Rulebook, whose outline is checked 
 
   expect(problems).toEqual([]);
 });
-
-async function shot(page: Page, name: string) {
-  const to = process.env.SHOTS;
-  if (!to) return;
-  const phone = page.viewportSize()!;
-  await page.waitForTimeout(700);
-  for (const look of ["vellum", "candlelit"]) {
-    for (const [device, size] of [["phone", phone], ["laptop", { width: 1280, height: 800 }]] as const) {
-      await page.setViewportSize(size);
-      await page.evaluate((value) => {
-        localStorage.setItem("look", value);
-        (window as unknown as { applyLook: () => void }).applyLook();
-      }, look);
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${to}/${name}-${device}-${look}.png` });
-    }
-  }
-  await page.setViewportSize(phone);
-  await page.evaluate(() => {
-    localStorage.removeItem("look");
-    (window as unknown as { applyLook: () => void }).applyLook();
-  });
-}

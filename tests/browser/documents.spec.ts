@@ -35,7 +35,6 @@ const errata = [heading("Corrections"), item("1.1.1 Craft. A player may craft tw
 const file = (name: string, content: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(content) });
 
 test("a Game's documents are marked, linked, replaced and removed, and a bad file says what to do", async ({ page, dataDir }) => {
-  if (process.env.SHOTS) test.setTimeout(180_000);
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   await join(page, "Maya");
@@ -50,10 +49,8 @@ test("a Game's documents are marked, linked, replaced and removed, and a bad fil
     await page.getByLabel("Choose the Rulebook PDF").setInputFiles([file("The Law.pdf", rulebook(law, { pages: 3 })), file("Root errata.pdf", rulebook(errata)), file("Learn.pdf", pdf({ error: "locked" }))]);
     await expect(page.getByRole("combobox", { name: "Root errata.pdf is marked" })).toHaveValue("errata");
     await expect(page.getByRole("combobox", { name: "Learn.pdf is marked" })).toHaveValue("learn-to-play");
-    await shot(page, "documents");
     await page.getByRole("button", { name: "Read them" }).tap();
     await expect(page.getByRole("heading", { name: "It's locked with a password" })).toBeVisible();
-    await shot(page, "locked");
     await page.getByRole("button", { name: "Leave it out" }).tap();
     await expect(page.getByRole("heading", { name: "Reading the Rulebook" })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).tap();
@@ -66,7 +63,6 @@ test("a Game's documents are marked, linked, replaced and removed, and a bad fil
     await contents.getByRole("tab", { name: /The Law/ }).tap();
     await contents.getByRole("button", { name: /1 Key Actions/ }).tap();
     await contents.getByRole("button", { name: /1\.1 Making Things/ }).tap();
-    await shot(page, "contents");
     await contents.getByRole("link", { name: /1\.1\.2 Move/ }).tap();
   });
 
@@ -76,31 +72,24 @@ test("a Game's documents are marked, linked, replaced and removed, and a bad fil
     await expect(page.getByRole("list", { name: "Sub-clauses" }).locator("[aria-current]")).toContainText("Then take the card.");
     await expect(page.getByRole("complementary", { name: "Corrected by Root errata" })).toContainText("twice each turn");
     await expect(page.getByRole("region", { name: "Changed by" })).toContainText("2.1.1 Keep");
-    await shot(page, "rule-corrected");
     await page.getByRole("region", { name: "Changed by" }).getByRole("link").tap();
     await expect(page.getByRole("region", { name: "Changes the general Rule" })).toContainText("1.1.1 Craft");
-    await shot(page, "rule-faction");
     await page.getByRole("region", { name: "Changes the general Rule" }).getByRole("link").tap();
     await page.getByRole("complementary", { name: "Corrected by Root errata" }).getByRole("link").tap();
     await expect(page.getByRole("region", { name: "Corrects, and wins over" })).toContainText("1.1.1 Craft");
-    await shot(page, "rule-note");
     await page.getByRole("link", { name: "Root" }).first().tap();
   });
 
   await test.step("from About one is replaced, and another removed", async () => {
     await page.getByRole("tab", { name: "About" }).tap();
-    await shot(page, "about");
     await page.getByRole("link", { name: "Replace The Law" }).tap();
     await page.getByLabel("Choose the new PDF").setInputFiles(file("The Law v2.pdf", rulebook(law, { pages: 4, unread: [3, 4] } as never)));
-    await shot(page, "replace");
     await page.getByRole("button", { name: "Read it" }).tap();
     await page.getByRole("button", { name: "Done" }).tap();
     await page.getByRole("tab", { name: "About" }).tap();
     await expect(page.getByText("Read, except pages 3 and 4. Questions about them may go unanswered.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Replace The Law v2" })).toBeVisible();
-    await shot(page, "about-unread");
     await page.getByRole("button", { name: "Remove Root errata" }).tap();
-    await shot(page, "remove");
     await page.getByRole("button", { name: "Remove for everyone" }).tap();
     await expect(page.getByRole("button", { name: "Remove Root errata" })).toHaveCount(0);
   });
@@ -111,33 +100,9 @@ test("a Game's documents are marked, linked, replaced and removed, and a bad fil
     await page.getByRole("button", { name: "Read them" }).tap();
     await expect(page.getByRole("heading", { name: "That isn't a PDF" })).toBeVisible();
     await expect(page.getByText("This one is a photo (.jpg).")).toBeVisible();
-    await shot(page, "not-a-pdf");
     await page.getByRole("button", { name: "Choose a PDF" }).tap();
     await expect(page.getByLabel("Add another PDF")).toBeAttached();
   });
 
   expect(problems).toEqual([]);
 });
-
-async function shot(page: Page, name: string) {
-  const to = process.env.SHOTS;
-  if (!to) return;
-  const phone = page.viewportSize()!;
-  await page.waitForTimeout(700);
-  for (const look of ["vellum", "candlelit"]) {
-    for (const [device, size] of [["phone", phone], ["laptop", { width: 1280, height: 800 }]] as const) {
-      await page.setViewportSize(size);
-      await page.evaluate((value) => {
-        localStorage.setItem("look", value);
-        (window as unknown as { applyLook: () => void }).applyLook();
-      }, look);
-      await page.waitForTimeout(350);
-      await page.screenshot({ path: `${to}/${name}-${device}-${look}.png` });
-    }
-  }
-  await page.setViewportSize(phone);
-  await page.evaluate(() => {
-    localStorage.removeItem("look");
-    (window as unknown as { applyLook: () => void }).applyLook();
-  });
-}
