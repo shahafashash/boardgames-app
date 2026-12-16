@@ -24,8 +24,12 @@ describe("starting from the Rulebook", () => {
 
     const sent = await send(maya, rulebook(numbered));
     expect(sent.status).toBe(201);
-    await vi.waitFor(async () => expect(await files()).toContain(`draft-${sent.body.draft}.json`), 10_000);
     expect(await documents(maya, game)).toEqual([]);
+    // Another Game's reading behind it shows that the draft's has ended.
+    const other = (await maya("POST", "/api/games", { name: "Wingspan", minPlayers: 1, maxPlayers: 5 })).body.game.id;
+    await attach(maya, other, rulebook(numbered), "after.pdf");
+    await read(maya, other);
+    await maya("POST", "/api/games/remove", { id: other });
 
     const claimed = await claim(maya, sent.body.draft, game);
     expect(claimed.status).toBe(201);
