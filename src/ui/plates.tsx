@@ -62,3 +62,27 @@ export function Candle({ lit = true, size = 120 }: { lit?: boolean; size?: numbe
     </svg>
   );
 }
+
+/** A shut book: locked, or with nothing to be made out in it. */
+export function ClosedTome({ lock, size = 130 }: { lock?: boolean; size?: number }) {
+  return (
+    <svg viewBox="0 0 150 140" width={size} height={(size * 140) / 150} aria-hidden>
+      <path d="M30 24c0-6 4-10 10-10h78v100H42c-7 0-12 4-12 10Z" fill="var(--bg-2)" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M30 124c0-6 5-10 12-10h76v16H42c-7 0-12-1-12-6Z" fill="var(--page)" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M40 119h76M40 124h76" {...thin} />
+      <path d="M44 14v100" {...thin} />
+      <path d="M56 26h50v76H56Z" {...thin} />
+      <path d="M56 36c6 0 10-4 10-10M106 36c-6 0-10-4-10-10M56 92c6 0 10 4 10 10M106 92c-6 0-10 4-10 10" {...thin} />
+      {lock ? (
+        <g>
+          <path d="M71 62v-8c0-13 20-13 20 0v8" {...line} strokeWidth="3" />
+          <rect x="65" y="61" width="32" height="25" rx="3" fill="var(--seal)" stroke="var(--gold)" strokeWidth="1.5" />
+          <path d="M81 70v7" stroke="#fbe5cf" strokeWidth="3.5" strokeLinecap="round" />
+        </g>
+      ) : (
+        <path d="M81 46l12 18-12 18-12-18Z" {...line} strokeDasharray="4 4" />
+      )}
+      <path d="M118 46h12v10h-12M118 78h12v10h-12" {...line} />
+    </svg>
+  );
+}

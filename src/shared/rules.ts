@@ -28,6 +28,10 @@ export type RulebookDocument = {
   pages: number | null;
   rules: number;
   problem: ReadingProblem | null;
+  /** The pages nothing could be made out on. */
+  unread: number[];
+  /** The document this one takes the place of, once it is read. */
+  replaces: number | null;
 };
 
 /** A place in the book's outline. `rule` is the id of the Rule there; a heading may be one too. */
@@ -75,9 +79,37 @@ export type RuleWithBook = {
   next: RuleStep | null;
   /** The pages it is printed on. */
   sheets: PageOfRules[];
+  links: RuleLinks;
 };
 
-export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" };
+/** A Rule somewhere in the Game's documents. */
+export type LinkedRule = RuleStep & { book: string };
+
+/** What ties a Rule to others. */
+export type RuleLinks = {
+  /** The references printed in its words: the words, the Rule they lead to, and the sub-clause's place. */
+  refs: { text: string; rule: number; sub: number | null }[];
+  /** An errata or FAQ note corrects these Rules; a Rule's `correctedBy` notes win over its words. */
+  corrects: LinkedRule[];
+  correctedBy: (LinkedRule & { text: string })[];
+  /** A faction's or character's Rule changes these general ones for it. */
+  changes: LinkedRule[];
+  changedBy: LinkedRule[];
+};
+
+/** A Rule that reads differently, or is gone, since a document was added, replaced or removed. */
+export type RuleChange = {
+  rule: number;
+  number: string | null;
+  title: string;
+  /** The document it was in. */
+  document: string;
+  change: "changed" | "gone";
+  /** When, in ISO 8601. */
+  at: string;
+};
+
+export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" | "document-gone" };
 
 /** A line of the outline check: a heading a Member can move, or an example that joins the Rule above. */
 export type OutlineRow = { title: string; number: string | null; page: number; level: number; example: boolean };

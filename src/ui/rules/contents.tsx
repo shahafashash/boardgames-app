@@ -51,7 +51,7 @@ export function Contents({ gameId, ready }: { gameId: number; ready: string }) {
               className="flex min-h-11 flex-col items-center justify-center rounded-md px-2 py-1 aria-selected:bg-gold aria-selected:text-gold-ink"
             >
               <span className="font-sc text-[15px] font-bold leading-tight">{one.name}</span>
-              <span className="font-sans text-[12px] opacity-80">{one.rules} Rules</span>
+              <span className="font-sans text-[12px] opacity-80">{one.rules === 1 ? "1 Rule" : `${one.rules} Rules`}</span>
             </button>
           ))}
         </div>

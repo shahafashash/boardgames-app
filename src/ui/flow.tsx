@@ -51,7 +51,7 @@ export function Flow({
             <button type="button" onClick={onClose} aria-label={closeLabel} className="-ml-2 grid h-11 w-11 place-items-center text-muted">
               <X size={22} aria-hidden />
             </button>
-            <div className="font-sc text-[18px] font-bold tracking-wide">{title}</div>
+            <div className="text-center font-sc text-[18px] font-bold tracking-wide">{title}</div>
             <span className="w-9" />
           </div>
           {steps.length > 1 && (
