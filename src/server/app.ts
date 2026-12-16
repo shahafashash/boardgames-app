@@ -21,6 +21,8 @@ import { pickRoutes } from "./pick/routes.ts";
 import { projectDocling } from "./rulebooks/converter.ts";
 import { openRulebooks, rulebooksMigrations } from "./rulebooks/index.ts";
 import { rulebookRoutes } from "./rulebooks/routes.ts";
+import { openRuleSearch } from "./search/index.ts";
+import { searchRoutes } from "./search/routes.ts";
 
 export type ServerOptions = {
   /** Where all saved data lives, apart from the app's code. */
@@ -83,6 +85,7 @@ export async function startServer({
     ...memberRoutes(members, fromLaptop),
     ...libraryRoutes(library, { removed: rulebooks.sweep, inPick: pick.shortlisted }),
     ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
+    ...searchRoutes(openRuleSearch(rulebooks)),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),

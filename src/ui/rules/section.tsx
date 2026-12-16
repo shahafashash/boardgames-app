@@ -6,6 +6,7 @@ import { NoRulebook } from "../library/no-rulebook";
 import { Contents } from "./contents";
 import { useDocuments } from "./documents";
 import { Reading } from "./reading";
+import { RuleSearch } from "./search";
 
 /** Asking (#105) and the Tutorial (#113) take these places. */
 const notYet = {
@@ -31,7 +32,9 @@ export function RulebookSection({ section, game }: { section: "ask" | "rules" | 
       )}
       {ready.length > 0 &&
         (section === "rules" ? (
-          <Contents gameId={game.id} ready={ready.map((document) => document.id).join()} />
+          <RuleSearch gameId={game.id} ready={ready.map((document) => document.id).join()}>
+            <Contents gameId={game.id} ready={ready.map((document) => document.id).join()} />
+          </RuleSearch>
         ) : (
           <div className="mx-auto max-w-md text-center">
             <h2 className="font-sc text-[27px] font-bold leading-tight tracking-wide">{notYet[section].title}</h2>
