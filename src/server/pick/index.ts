@@ -1,21 +1,27 @@
 // Pick: the one open Pick, from Players to Result. The starter moves it on; anyone nominates; the
-// laptop draws the Wheel's winner and puts it on the table once every phone has seen the spin.
+// laptop draws the Wheel's winner and puts it on the table once every phone has seen the spin, or
+// the Vote's winner as soon as the results are shown.
 //
-// `state()` is what the live topic "pick" says, to every Member alike.
+// `state(me)` is what the live topic "pick" says to one Member. No ballot is in it, their own
+// included, until the starter has shown the results.
 import { randomInt } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { combine } from "../../shared/expansions.ts";
 import { fit, find, NOTHING } from "../../shared/find.ts";
 import type { Member } from "../../shared/members.ts";
 import {
+  ballotSize,
   SHORTLIST_MAX,
   SPIN_MS,
   whyNot,
+  type Ballot,
   type EndedPick,
+  type OnWheel,
   type OpenPick,
   type PickFilters,
   type PickProblem,
   type PickState,
+  type Results,
   type Spin,
   type Step,
   type Way,
@@ -45,6 +51,9 @@ type Open = PickFilters & {
   way: Way | null;
   nominations: { gameId: number; by: Member | null }[];
   spin: (Spin & { at: number }) | null;
+  /** In the order they were locked. Leaves this module only as `results`. */
+  ballots: Ballot[];
+  results: Results | null;
 };
 
 /** `count` is how many Picks there have been, so that no two share an id. */
@@ -90,13 +99,36 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
     endedAt: now().toISOString(),
   });
 
-  /** The spin is over: the winner goes on the table and the Pick is done. */
+  /** The nominated Games, as named now. */
+  function nominated(open: Open): OnWheel[] {
+    const games = library.list();
+    return open.nominations.map(({ gameId }) => ({ id: gameId, name: games.find((one) => one.id === gameId)!.name }));
+  }
+
+  function count(open: Open): Results {
+    const way = open.way as Results["way"];
+    // The favourite of a ranked ballot gets 3, the next 2, the next 1.
+    const worth = (place: number) => (way === "ranked" ? 3 - place : 1);
+    const score = (gameId: number) =>
+      open.ballots.reduce((sum, { picks }) => sum + (picks.includes(gameId) ? worth(picks.indexOf(gameId)) : 0), 0);
+    const rows = nominated(open)
+      .map((game) => ({ ...game, score: score(game.id) }))
+      .sort((a, b) => b.score - a.score);
+    const top = rows.filter((row) => row.score === rows[0]!.score).map((row) => row.id);
+    return { way, rows, ballots: open.ballots, tied: top.length > 1 ? top : [] };
+  }
+
+  /** The spin is over. */
   function settle() {
     const stored = read();
     const open = stored.open;
     if (!open?.spin) return;
-    const { wheel, land } = open.spin;
-    const winner = wheel[land]!;
+    win(stored, open, open.spin.wheel[open.spin.land]!);
+    write(stored);
+  }
+
+  /** The winner goes on the table and the Pick is done. The caller saves `stored`. */
+  function win(stored: Stored, open: Open, winner: OnWheel) {
     // It is shortlisted, so it can't have been removed.
     const game = library.find(winner.id)!;
     const needs = fit(game, wanted(open))?.needs ?? [];
@@ -105,20 +137,18 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
       game.id,
       needs.map((expansion) => expansion.id),
     );
-    write({
-      ...stored,
-      open: null,
-      last: {
-        ...ended(open),
-        outcome: "won",
-        way: open.way!,
-        spin: { wheel, land },
-        winner,
-        played: combine(game, needs),
-        needs: needs.map((expansion) => expansion.name),
-        replaced: before && before.id !== game.id ? before.name : null,
-      },
-    });
+    stored.open = null;
+    stored.last = {
+      ...ended(open),
+      outcome: "won",
+      way: open.way!,
+      spin: open.spin && { wheel: open.spin.wheel, land: open.spin.land },
+      results: open.results,
+      winner,
+      played: combine(game, needs),
+      needs: needs.map((expansion) => expansion.name),
+      replaced: before && before.id !== game.id ? before.name : null,
+    };
   }
 
   function settleIn(ms: number) {
@@ -147,13 +177,14 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
     return null;
   }
 
-  function view(open: Open): OpenPick {
+  function view(open: Open, me: Member): OpenPick {
     const games = library.list();
     const found = find(games, wanted(open), new Set());
     const offered = new Set(found.map((one) => one.game.id));
-    const { nominations, spin, startedAt: _, ...rest } = open;
+    const { nominations, ballots, spin, startedAt: _, ...rest } = open;
     return {
       ...rest,
+      vote: { locked: ballots.length, mine: ballots.some(({ by }) => by.id === me.id) },
       fitting: found,
       leftOut: games.filter((game) => !offered.has(game.id)).map((game) => ({ name: game.name, why: whyNot(game, wanted(open)) })),
       // A Game that changed since it was nominated stays, fitting or not.
@@ -166,16 +197,16 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
   }
 
   return {
-    state(): PickState {
+    state(me: Member): PickState {
       const { open, last } = read();
-      return { open: open && view(open), last, games: library.list().length };
+      return { open: open && view(open, me), last, games: library.list().length };
     },
 
     start(starter: Member, players: number): Refusal | null {
       const stored = read();
       if (stored.open) return "pick-open";
       const id = stored.count + 1;
-      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, weight: null, modes: [], step: "filters", way: null, nominations: [], spin: null };
+      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, weight: null, modes: [], step: "filters", way: null, nominations: [], spin: null, ballots: [], results: null };
       write({ ...stored, count: id, open });
       return null;
     },
@@ -218,14 +249,36 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
     choose: (id: number, as: Member, way: Way) =>
       move(id, { as, at: "way" }, (open) => {
         open.way = way;
-        open.step = "wheel";
+        open.step = way === "wheel" ? "wheel" : "vote";
+      }),
+
+    /** One ballot each, and it stays as it is. */
+    vote: (id: number, by: Member, picks: number[]) =>
+      move(id, { at: "vote" }, (open) => {
+        if (open.ballots.some((one) => one.by.id === by.id)) return "already-voted";
+        const listed = new Set(open.nominations.map((one) => one.gameId));
+        const size = ballotSize(open.way!, listed.size);
+        if (picks.length !== size || new Set(picks).size !== size || !picks.every((gameId) => listed.has(gameId))) return "not-a-ballot";
+        open.ballots.push({ by, picks });
+      }),
+
+    /** The starter's word: every ballot is shown, and one winner goes straight on the table. */
+    reveal: (id: number, as: Member) =>
+      move(id, { as, at: "vote" }, (open, stored) => {
+        if (!open.ballots.length) return "no-votes";
+        open.results = count(open);
+        const { rows, tied } = open.results;
+        if (tied.length) open.step = "results";
+        else win(stored, open, { id: rows[0]!.id, name: rows[0]!.name });
       }),
 
     spin(id: number, as: Member) {
-      const refused = move(id, { as, at: "wheel" }, (open) => {
-        if (open.spin) return "pick-moved";
-        const games = library.list();
-        const wheel = open.nominations.map(({ gameId }) => ({ id: gameId, name: games.find((one) => one.id === gameId)!.name }));
+      const refused = move(id, { as }, (open) => {
+        // The Wheel way's one spin, or the tie of a Vote.
+        const tied = open.step === "results" ? open.results!.tied : null;
+        if (!tied && (open.step !== "wheel" || open.spin)) return "pick-moved";
+        const wheel = nominated(open).filter((game) => !tied || tied.includes(game.id));
+        open.step = "wheel";
         open.spin = { wheel, land: draw(wheel.length), at: now().getTime() };
       });
       if (!refused) settleIn(spinMs);

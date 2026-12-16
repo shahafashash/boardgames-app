@@ -16,6 +16,9 @@ const STATUS: Record<Refusal, number> = {
   "does-not-fit": 409,
   "not-yours": 403,
   "nothing-shortlisted": 409,
+  "already-voted": 409,
+  "not-a-ballot": 409,
+  "no-votes": 409,
 };
 
 const whole = (value: unknown): value is number => Number.isSafeInteger(value);
@@ -61,6 +64,8 @@ export function pickRoutes(pick: ReturnType<typeof openPick>): Route[] {
     move("withdraw", game(pick.withdraw)),
     move("suggest", (id) => pick.suggest(id)),
     move("way", (id, member, { way }) => (WAYS.includes(way as Way) ? pick.choose(id, member, way as Way) : undefined)),
+    move("vote", (id, member, { picks }) => (Array.isArray(picks) && picks.every(whole) ? pick.vote(id, member, picks) : undefined)),
+    move("results", (id, member) => pick.reveal(id, member)),
     move("spin", (id, member) => pick.spin(id, member)),
     move("close", (id, member) => pick.end(id, member)),
   ];
