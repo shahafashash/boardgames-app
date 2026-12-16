@@ -33,6 +33,8 @@ try {
     port: Number(process.env.GAMENIGHT_PORT || 80),
     name: process.env.GAMENIGHT_NAME || "gamenight",
     pages: (req, res) => void handle(req, res),
+    // Another command in Docling's place, for tests of the whole command.
+    docling: process.env.GAMENIGHT_DOCLING ? (JSON.parse(process.env.GAMENIGHT_DOCLING) as string[]) : undefined,
     signal: stopping.signal,
   }));
   // Ctrl+C may have come in the last moment of starting.

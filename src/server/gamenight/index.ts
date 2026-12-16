@@ -22,6 +22,7 @@ export type Options = {
   /** Phones open the laptop at `<name>.local`. */
   name?: string;
   pages?: ServerOptions["pages"];
+  docling?: ServerOptions["docling"];
   interfaces?: Interfaces;
   /** Tells the Host something, in Terminal. */
   say?: (line: string) => void;
@@ -68,6 +69,7 @@ export async function startGamenight({
   port = 80,
   name = "gamenight",
   pages,
+  docling,
   interfaces = networkInterfaces,
   say = console.log,
   signal = new AbortController().signal,
@@ -86,7 +88,7 @@ export async function startGamenight({
     })());
 
   try {
-    const server = await startServer({ dataDir, port, name, pages, interfaces }).catch(async (error: NodeJS.ErrnoException) => {
+    const server = await startServer({ dataDir, port, name, pages, docling, interfaces }).catch(async (error: NodeJS.ErrnoException) => {
       if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
       throw error;
     });
