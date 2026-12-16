@@ -1,10 +1,11 @@
 "use client";
 // The frame of every tab: tabs along the bottom of a phone, a sidebar on a laptop.
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronLeft, Dices, Library, MessagesSquare, Settings2 } from "lucide-react";
+import { ChatSheet } from "./chat/chat-sheet";
 import { Avatar, Flourish, Wordmark } from "./kit";
 import { LaptopLost } from "./laptop-lost";
 import { usePickNews } from "./pick/state";
@@ -100,7 +101,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main className={`mx-auto max-w-5xl px-4 pt-5 lg:px-8 ${path === "/members" ? "lg:pt-4" : "lg:pt-10"}`}>{children}</main>
       </div>
 
-      {table && <Dock table={table} fresh={justPut} />}
+      <Suspense>
+        <Dock table={table ?? null} fresh={justPut} />
+        <ChatSheet />
+      </Suspense>
 
       {/* Above the tabs on a phone: what is on the table, and over it anything said. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-40 lg:bottom-6">

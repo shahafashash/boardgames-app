@@ -2,14 +2,16 @@
 // One Rule: its path, number, title and page, then its own words and sub-clauses, and the printed
 // page it came from: under them on a phone, beside them on a laptop.
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Feather } from "lucide-react";
+import { headline, type Chat } from "@/shared/chats";
 import type { Game } from "@/shared/library";
 import type { Rule, RuleStep, RuleWithBook } from "@/shared/rules";
 import { call, CANT_REACH } from "../api";
 import { BackHeader } from "../library/back-header";
+import { useLive } from "../live";
 import { PageBeside } from "./page";
 
 export function RuleScreen({ game }: { game: Game }) {
@@ -22,7 +24,13 @@ export function RuleScreen({ game }: { game: Game }) {
     );
   }, [rule, game.id]);
 
+  // Reached from a citation in a Chat: the way back goes there.
+  const query = useSearchParams();
+  const from = query.get("in");
   const back = { href: `/library/${game.id}?tab=rules`, label: game.name };
+  if (from) Object.assign(back, { href: `/library/${game.id}?tab=ask&of=${game.id}&chat=${from}`, label: "Back to the Chat", back: true });
+  /** Stepping on through the book keeps the way back, and a laptop's Chat. */
+  const kept = query.size ? `?${query}` : "";
   if (!found) return <BackHeader title="" {...back} />;
   if (typeof found === "string")
     return (
@@ -36,14 +44,15 @@ export function RuleScreen({ game }: { game: Game }) {
   return (
     <>
       <BackHeader title={found.rule.number ? `§ ${found.rule.number}` : found.rule.title} {...back} />
+      {from && <CitedIn chatId={Number(from)} questionId={Number(query.get("cited"))} />}
       {/* By the room there is, not the screen's width: a laptop's dock takes some of it. */}
       <div className="@container">
         <div className="mx-auto max-w-2xl @xl:grid @xl:max-w-none @xl:grid-cols-[minmax(0,1fr)_min(22rem,40%)] @xl:items-start @xl:gap-6">
           <div>
             <Parchment key={found.rule.id} rule={found.rule} book={found.book.name} />
             <nav aria-label="Rules in book order" className="mt-3 grid grid-cols-2 gap-2">
-              <Step gameId={game.id} to={found.prev} />
-              <Step gameId={game.id} to={found.next} forward />
+              <Step gameId={game.id} to={found.prev} kept={kept} />
+              <Step gameId={game.id} to={found.next} kept={kept} forward />
             </nav>
           </div>
           <div className="mt-6 space-y-4 @xl:sticky @xl:top-6 @xl:-mx-6 @xl:mt-0 @xl:max-h-[calc(100dvh-3rem)] @xl:overflow-y-auto @xl:px-6 @xl:pb-6">
@@ -61,17 +70,31 @@ export function RuleScreen({ game }: { game: Game }) {
 }
 
 /** To the Rule before or after this one; an empty place at either end of the book. */
-function Step({ gameId, to, forward }: { gameId: number; to: RuleStep | null; forward?: boolean }) {
+function Step({ gameId, to, kept, forward }: { gameId: number; to: RuleStep | null; kept: string; forward?: boolean }) {
   if (!to) return <span />;
   const Arrow = forward ? ChevronRight : ChevronLeft;
   return (
-    <Link href={`/library/${gameId}/rules/${to.id}`} className={`flex min-h-14 items-center gap-2 rounded-md border border-line px-3 ${forward ? "flex-row-reverse text-right" : ""}`}>
+    <Link href={`/library/${gameId}/rules/${to.id}${kept}`} replace={kept !== ""} className={`flex min-h-14 items-center gap-2 rounded-md border border-line px-3 ${forward ? "flex-row-reverse text-right" : ""}`}>
       <Arrow size={18} aria-hidden className="shrink-0 text-gold" />
       <span className="min-w-0 flex-1">
         {to.number && <span className="block font-sc text-[14px] font-bold tabular-nums text-gold">§ {to.number}</span>}
         <span className="block truncate font-serif text-[15px]">{to.title}</span>
       </span>
     </Link>
+  );
+}
+
+/** Whose answer cited it, and what it ruled. */
+function CitedIn({ chatId, questionId }: { chatId: number; questionId: number }) {
+  const question = useLive<Chat | null>(`chat:${chatId}`)?.questions.find((one) => one.id === questionId);
+  if (!question?.answer) return null;
+  return (
+    <p className="mb-3 flex items-center gap-2 rounded-md border border-line bg-bg-2 px-3 py-2 font-sans text-[14px]">
+      <Feather size={15} className="shrink-0 text-gold" aria-hidden />
+      <span>
+        Cited in {question.by.name}&apos;s answer: <i className="font-serif">{headline(question.answer)}</i>
+      </span>
+    </p>
   );
 }
 

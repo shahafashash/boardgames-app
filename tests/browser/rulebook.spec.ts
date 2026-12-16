@@ -74,7 +74,7 @@ test("a Rulebook is attached while adding a Game, read where every phone sees it
     await page.getByRole("button", { name: "Done" }).tap();
     await expect(page.getByRole("status", { name: "Reading Law of Root" })).toBeVisible();
     writeFileSync(gate, "");
-    await expect(theirs.getByRole("heading", { name: "The Rulebook is read" })).toBeVisible();
+    await expect(theirs.getByRole("button", { name: "Ask about Root…" })).toBeVisible();
   });
 
   await test.step("the contents fold open by the book's outline", async () => {
