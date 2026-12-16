@@ -15,7 +15,8 @@ import { PickFlow } from "./flow";
 import { Players } from "./players";
 import { usePick } from "./state";
 
-const STEP_AT = { filters: "2 of 6: Filters", shortlist: "3 of 6: Shortlist", way: "4 of 6: Way", wheel: "5 of 6: Vote" };
+const STEP_AT = { filters: "2 of 6: Filters", shortlist: "3 of 6: Shortlist", way: "4 of 6: Way", vote: "5 of 6: Vote", results: "6 of 6: Result", wheel: "5 of 6: Vote" };
+const WAY_NAME = { wheel: "The Wheel", ranked: "Ranked Vote", unranked: "Vote" };
 
 export function PickTab() {
   const state = usePick();
@@ -47,6 +48,12 @@ export function PickTab() {
         <div className="mx-auto max-w-xl lg:pt-6">
           {open ? <Join open={open} onJoin={() => setInside(open.id)} /> : <Start lost={lost} onStart={() => setInside("players")} />}
           {last && !open && <Last last={last} />}
+          {/* A phone that wasn't in the Pick when they were shown can still read them. */}
+          {last?.outcome === "won" && last.results && !open && (
+            <button type="button" onClick={() => setInside(last.id)} className="mt-1 min-h-11 px-1 font-sc text-[15px] tracking-wide text-gold underline underline-offset-4">
+              See the results
+            </button>
+          )}
           <p className="mt-6 font-serif text-[15px] italic text-muted">
             {open ? "One Pick is open at a time. When it ends, this tab offers to start a new one." : "Already know? Put a Game on the table from its ⋯ menu in the Library."}
           </p>
@@ -75,7 +82,7 @@ function Start({ lost, onStart }: { lost: boolean; onStart: () => void }) {
 function Join({ open, onJoin }: { open: OpenPick; onJoin: () => void }) {
   const { me } = useSignIn();
   const mine = open.starter.id === me.member.id;
-  const facts = [`${open.players} playing`, `step ${STEP_AT[open.step]}`, open.shortlist.length ? `${open.shortlist.length} nominated` : null];
+  const facts = [`${open.players} playing`, `step ${STEP_AT[open.results ? "results" : open.step]}`, open.shortlist.length ? `${open.shortlist.length} nominated` : null];
   return (
     <div className="rounded-xl border-2 border-gold bg-bg-2 p-4">
       <div className="flex items-center gap-3">
@@ -112,7 +119,7 @@ function Last({ last }: { last: EndedPick }) {
       {last.outcome === "won" ? (
         <Link href={`/library/${last.winner.id}`} className={row}>
           <Crest game={last.winner} size={40} />
-          {words(`${last.winner.name} won`, `The Wheel · ${by}`)}
+          {words(`${last.winner.name} won`, `${WAY_NAME[last.way]} · ${by}`)}
           <ChevronRight size={20} className="text-muted" aria-hidden />
         </Link>
       ) : (

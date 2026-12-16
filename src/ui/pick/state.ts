@@ -1,7 +1,7 @@
 "use client";
 // The Pick as this phone hears of it, and what a Member does to it.
 import { useEffect, useRef, useState } from "react";
-import type { PickProblem, PickState } from "@/shared/pick";
+import type { EndedPick, PickProblem, PickState, Results } from "@/shared/pick";
 import { call, CANT_REACH } from "../api";
 import { useLaptop, useLive } from "../live";
 import { useSignIn } from "../signed-in";
@@ -18,6 +18,9 @@ const SAID: Record<PickProblem["problem"], string> = {
   "does-not-fit": "That Game doesn't fit this Pick.",
   "not-yours": "Only the Member who nominated it can take it back.",
   "nothing-shortlisted": "Nominate a Game first.",
+  "not-a-ballot": "That vote doesn't fit the shortlist. Try again.",
+  "already-voted": "Your vote is already locked.",
+  "no-votes": "Nobody has locked a vote yet.",
 };
 
 /**
@@ -44,6 +47,20 @@ export function usePickSend() {
 }
 
 export const closedLine = (by: string) => `${by} closed the Pick. Nothing was chosen.`;
+
+/** "Root and Spirit Island tie on 9." */
+export function tieLine({ rows, tied }: Results) {
+  const names = rows.filter((row) => tied.includes(row.id)).map((row) => row.name);
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} tie on ${rows[0]!.score}.`;
+}
+
+/** How the winner won: "won the tie on the Wheel · 9 points". */
+export function wonLine({ results }: Extract<EndedPick, { outcome: "won" }>) {
+  if (!results) return "won on the Wheel";
+  const score = results.rows[0]!.score;
+  const unit = results.way === "ranked" ? "point" : "vote";
+  return `${results.tied.length ? "won the tie on the Wheel" : "won the Vote"} · ${score} ${unit}${score === 1 ? "" : "s"}`;
+}
 
 /** Tells every page when a Pick opens, and when one is closed with nothing chosen. */
 export function usePickNews() {

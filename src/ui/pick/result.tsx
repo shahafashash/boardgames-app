@@ -2,12 +2,12 @@
 // Steps 5 and 6: the spin, the winner, and a Pick closed with nothing chosen.
 import { motion } from "motion/react";
 import { Dices, Swords } from "lucide-react";
-import type { EndedPick, OpenPick, Spin } from "@/shared/pick";
+import type { EndedPick, OpenPick, Results, Spin } from "@/shared/pick";
 import { Crest } from "../library/crest";
 import { shortName } from "../library/expansion-text";
 import { MODE_LABEL, playersText, timeText } from "../library/games";
 import { Heading, MainButton, PickFrame, type FrameProps } from "./frame";
-import { closedLine, usePickSend } from "./state";
+import { closedLine, tieLine, usePickSend, wonLine } from "./state";
 import { Wheel } from "./wheel";
 
 type Frame = Omit<FrameProps, "at" | "children">;
@@ -17,6 +17,7 @@ export function WheelStep({
   id,
   open,
   spin,
+  results,
   mine,
   frame,
   stopped,
@@ -27,6 +28,8 @@ export function WheelStep({
   /** Gone once the winner is on the table. */
   open: OpenPick | null;
   spin: Spin | null;
+  /** Given when the Wheel settles a tied Vote. */
+  results: Results | null;
   mine: boolean;
   frame: Frame;
   stopped: boolean;
@@ -42,7 +45,7 @@ export function WheelStep({
   return (
     <PickFrame
       {...frame}
-      at={4}
+      at={results ? 5 : 4}
       problem={problem}
       main={
         winner ? (
@@ -59,7 +62,7 @@ export function WheelStep({
       }
       hint={spin ? undefined : mine ? "Every phone sees the same spin." : `${starter} spins. Every phone sees the same spin.`}
     >
-      <Heading sub="Every Game has the same chance.">The Wheel</Heading>
+      <Heading sub={results ? tieLine(results) : "Every Game has the same chance."}>{results ? "A tie. The Wheel decides." : "The Wheel"}</Heading>
       <div className="py-4">
         <Wheel items={items} land={spin?.land} onDone={onStopped} />
       </div>
@@ -101,7 +104,7 @@ export function Winner({ won, frame, onOpen }: { won: Won; frame: Frame; onOpen:
         <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="mt-5 text-balance font-sc text-[42px] font-bold leading-none text-gold">
           {winner.name}
         </motion.h1>
-        <p className="mt-2 font-serif text-[18px] italic text-muted">won on the Wheel</p>
+        <p className="mt-2 font-serif text-[18px] italic text-muted">{wonLine(won)}</p>
         <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-gold/15 px-4 py-2 font-sc text-[15px] text-gold">
           <span className="h-2 w-2 shrink-0 rounded-full bg-gold" aria-hidden /> Now on the table{replaced && ` · replaces ${replaced}`}
         </p>
