@@ -24,7 +24,7 @@ function Chip({ on, children, ...button }: { on: boolean } & React.ComponentProp
     <button
       type="button"
       {...button}
-      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 font-sc text-[15px] tracking-wide ${on ? picked : "border-line hover:border-gold"}`}
+      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 font-sc text-[15px] tracking-wide disabled:cursor-default ${on ? picked : "border-line enabled:hover:border-gold"}`}
     >
       {children}
     </button>
@@ -40,7 +40,8 @@ function Option({ on, onClick, children }: { on: boolean; onClick: () => void; c
   );
 }
 
-function Choices({ filter, wanted, change }: { filter: Exclude<Chosen, "players">; wanted: Wanted; change: Change }) {
+/** The choices of one filter. The Pick offers the same ones. */
+export function Choices({ filter, wanted, change }: { filter: Exclude<Chosen, "players">; wanted: Wanted; change: Change }) {
   return (
     <div className="flex flex-wrap gap-2">
       {filter === "modes" ? (

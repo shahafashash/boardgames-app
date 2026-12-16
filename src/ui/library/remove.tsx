@@ -37,7 +37,8 @@ export function RemoveFromLibrary({ name, path, id, goesWith, onRemoved }: Props
         return onRemoved();
       }
       // A 401 has raised the sign-in sheet, which says why.
-      if (status !== 401) setProblem("The laptop didn't remove it. Try again.");
+      if (body.problem === "game-in-pick") setProblem(`${name} is shortlisted in the open Pick. Remove it once the Pick ends.`);
+      else if (status !== 401) setProblem("The laptop didn't remove it. Try again.");
     } catch {
       setProblem(CANT_REACH);
     }
