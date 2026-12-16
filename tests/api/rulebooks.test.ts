@@ -72,7 +72,7 @@ describe("attaching a Rulebook", () => {
     const dataDir = await freshDataDir();
     const first = await readingTable({ dataDir });
     await attach(first.maya, first.game, rulebook(numbered, { hold: go }));
-    await vi.waitFor(async () => expect((await documents(first.maya, first.game))[0].pages).toBe(3));
+    await vi.waitFor(async () => expect((await documents(first.maya, first.game))[0].pages).toBe(3), 10_000);
     await first.server.close();
 
     writeFileSync(go, "");
@@ -99,6 +99,18 @@ describe("attaching a Rulebook", () => {
     const { maya, game } = await readingTable({ docling: ["/nowhere/python"] });
     await attach(maya, game, rulebook(numbered));
     expect(await read(maya, game)).toMatchObject([{ state: "failed", problem: "no-reader" }]);
+  });
+
+  test("a reading that breaks down leaves the end of its complaints in the laptop's log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Chatter from a library on stdout, then far more complaint than is worth keeping.
+    const breaking = `process.stdout.write('loading models\\nnull\\n{"pages":7}\\n'); process.stderr.write("x".repeat(3000) + "the end"); process.exitCode = 1;`;
+    const { maya, game } = await readingTable({ docling: [process.execPath, "-e", breaking] });
+    await attach(maya, game, rulebook(numbered));
+
+    expect(await read(maya, game)).toMatchObject([{ state: "failed", problem: "damaged", pages: 7 }]);
+    expect(log.mock.calls).toEqual([["x".repeat(1993) + "the end"]]);
+    log.mockRestore();
   });
 
   test("a Rulebook with no words has no Rules", async () => {

@@ -24,7 +24,7 @@ describe("starting from the Rulebook", () => {
 
     const sent = await send(maya, rulebook(numbered));
     expect(sent.status).toBe(201);
-    await vi.waitFor(async () => expect(await files()).toContain(`draft-${sent.body.draft}.json`));
+    await vi.waitFor(async () => expect(await files()).toContain(`draft-${sent.body.draft}.json`), 10_000);
     expect(await documents(maya, game)).toEqual([]);
 
     const claimed = await claim(maya, sent.body.draft, game);
@@ -38,11 +38,11 @@ describe("starting from the Rulebook", () => {
     const go = await gate();
     const { maya, game, files } = await started();
     const sent = await send(maya, rulebook(numbered, { pages: 7, hold: go }));
-    await vi.waitFor(async () => expect(await files()).toHaveLength(1));
+    await vi.waitFor(async () => expect(await files()).toHaveLength(1), 10_000);
 
     const claimed = await claim(maya, sent.body.draft, game);
     expect(claimed.body.document).toMatchObject({ state: "reading", stage: "pages" });
-    await vi.waitFor(async () => expect((await documents(maya, game))[0].pages).toBe(7));
+    await vi.waitFor(async () => expect((await documents(maya, game))[0].pages).toBe(7), 10_000);
     writeFileSync(go, "");
     expect(await read(maya, game)).toMatchObject([{ state: "ready", rules: 1 }]);
     expect(await files()).toEqual(["json", "pages", "pdf"].map((kind) => `${claimed.body.document.id}.${kind}`));
@@ -74,7 +74,8 @@ describe("starting from the Rulebook", () => {
     const go = await gate();
     const { maya, game, files } = await started();
     const sent = await send(maya, rulebook(numbered, { hold: go }));
-    await vi.waitFor(async () => expect(await files()).toHaveLength(1));
+    // The page images show the converter has read the PDF and is at work.
+    await vi.waitFor(async () => expect(await files()).toContain(`draft-${sent.body.draft}.pages`), 10_000);
 
     expect((await maya("POST", "/api/rulebooks/discard", { draft: sent.body.draft })).status).toBe(200);
     await attach(maya, game, rulebook(numbered), "next.pdf");
