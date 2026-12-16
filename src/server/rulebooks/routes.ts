@@ -67,6 +67,16 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
     { method: "GET", path: "/api/rules", handle: ({ req }) => ({ status: 200, body: { books: rulebooks.books(Number(asked(req).get("game"))) } }) },
     {
       method: "GET",
+      path: "/api/rules/page",
+      handle: ({ req }) => {
+        const query = asked(req);
+        const image = rulebooks.pageImage(Number(query.get("document")), Number(query.get("page")));
+        // A document's id is never used again, so a phone may keep the image.
+        return image ? { status: 200, file: image, headers: { "content-type": "image/webp", "cache-control": "private, max-age=86400" } } : { status: 404 };
+      },
+    },
+    {
+      method: "GET",
       path: "/api/rules/rule",
       handle: ({ req }) => {
         const found = rulebooks.rule(Number(asked(req).get("id")));

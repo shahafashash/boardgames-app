@@ -42,7 +42,8 @@ export function phone(url: string) {
     const setCookie = response.headers.get("set-cookie");
     if (setCookie) cookie = setCookie.split(";")[0]!;
     const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) : undefined, setCookie, text };
+    const type = response.headers.get("content-type");
+    return { status: response.status, body: text && type?.startsWith("application/json") ? JSON.parse(text) : undefined, setCookie, type, text };
   }
   /** What a browser would send with the live connection too. */
   return Object.assign(send, { url, cookie: () => cookie });
