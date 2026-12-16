@@ -82,7 +82,7 @@ describe("gamenight", { timeout: 30_000 }, () => {
   });
 
   test("on stopping, frees the model's memory and leaves nothing running", async () => {
-    const { start, model, tools, url, options } = await laptop();
+    const { start, model, tools, url, options, said } = await laptop();
     const app = await start();
     const pids = [...(await ran(tools, "caffeinate")), ...(await ran(tools, "dns-sd"))].map((r) => r.pid);
     expect(pids.map(running)).toEqual([true, true]);
@@ -93,6 +93,8 @@ describe("gamenight", { timeout: 30_000 }, () => {
     expect([...model.loaded.keys()]).toEqual([]);
     expect(pids.map(running)).toEqual([false, false]);
     await expect(fetch(url)).rejects.toThrow();
+    // Programs we stopped ourselves aren't reported as missing.
+    expect(said.filter((line) => /^(Couldn't|Open this)/.test(line))).toEqual([]);
     // An Ollama that was running before us is left running.
     expect((await fetch(`${options.env!.OLLAMA_HOST}/api/version`)).status).toBe(200);
   });
@@ -172,6 +174,25 @@ describe("gamenight", { timeout: 30_000 }, () => {
     const env = { ...options.env, GAMENIGHT_MODEL: "other", GAMENIGHT_EMBED_MODEL: "small:1b" };
 
     await expect(startGamenight({ ...options, env })).rejects.toThrow(/again:\n  ollama pull small:1b$/);
+  });
+
+  test("gives each missing model its own command", async () => {
+    const { start } = await laptop({ ollama: { models: [] } });
+
+    await expect(start()).rejects.toThrow(/again:\n  ollama pull gemma4:12b\n  ollama pull qwen3-embedding:0\.6b$/);
+  });
+
+  test("stops watching for a new address once stopped", async () => {
+    const { start, tools } = await laptop();
+    let interfaces = wifi("192.168.1.20") as ReturnType<NonNullable<Options["interfaces"]>>;
+    const app = await start({ interfaces: () => interfaces });
+    await ran(tools, "dns-sd");
+    await app.close();
+
+    interfaces = wifi("10.0.0.7");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(await tools.runs("dns-sd")).toHaveLength(1);
   });
 
   test("says so when the model won't load", async () => {
