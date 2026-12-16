@@ -7,6 +7,7 @@ import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { Flow, StepHeading } from "../flow";
 import { useSignIn } from "../signed-in";
+import { OutlineCheckStep } from "./outline-check";
 import { notTaken, sendPdf, useDocuments } from "./documents";
 import { FileRow, PickPdf } from "./pick-pdf";
 import { DocRow, Reading } from "./reading";
@@ -26,6 +27,10 @@ export function RulebookFlow({ game }: { game: Game }) {
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const reading = sent.length > 0 && chosen.length === 0 && !busy;
+  /** The document whose outline is being checked. */
+  const checking = Number(query.get("check")) || undefined;
+  const check = (id: number) => router.replace(`/library/${game.id}/rulebook?check=${id}`);
+  const toCheck = documents.find((document) => sent.includes(document.id) && document.state === "check");
 
   function close() {
     if (isNew) say(`${game.name} is in the Library`);
@@ -56,9 +61,26 @@ export function RulebookFlow({ game }: { game: Game }) {
 
   const shared = { title: `Add a Rulebook to ${game.name}`, steps, closeLabel: isNew ? "Close without a Rulebook" : "Close", onClose: close, problem, busy };
 
+  if (checking)
+    return (
+      <OutlineCheckStep
+        key={checking}
+        title={shared.title}
+        documentId={checking}
+        steps={steps}
+        onClose={() => router.replace(`/library/${game.id}?tab=rules`)}
+        onDone={() => {
+          // Another of these may be waiting; otherwise the Rules are open.
+          const next = documents.find((document) => document.id !== checking && document.state === "check");
+          if (next) return check(next.id);
+          router.replace(`/library/${game.id}?tab=rules`);
+        }}
+      />
+    );
+
   if (reading)
     return (
-      <Flow {...shared} at={1} next="Done" onNext={close}>
+      <Flow {...shared} at={1} next={toCheck ? "Check the outline" : "Done"} onNext={toCheck ? () => check(toCheck.id) : close}>
         <StepHeading sub="Turning the pages into Rules you can browse.">Reading the Rulebook</StepHeading>
         <div className="space-y-3">
           {documents

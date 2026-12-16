@@ -1,8 +1,10 @@
 "use client";
 // How a document's reading is going, and how it ended.
+import Link from "next/link";
 import { motion } from "motion/react";
 import { Check, FileText } from "lucide-react";
 import { STAGES, type ReadingProblem, type RulebookDocument, type Stage } from "@/shared/rules";
+import { bigButton } from "../kit";
 
 const STAGE_LABEL: Record<Stage, string> = { pages: "Reading the pages", clauses: "Finding the numbered clauses", rules: "Cutting it into Rules" };
 
@@ -43,7 +45,14 @@ export function DocRow({ document }: { document: RulebookDocument }) {
         </span>
       </div>
       {problem && <p className="mt-2 font-sans text-[14px] leading-snug">{PROBLEM[problem]}</p>}
-      {state === "check" && <p className="mt-2 font-sans text-[14px] leading-snug">Its clauses aren&apos;t all numbered. Checking an outline isn&apos;t ready yet.</p>}
+      {state === "check" && (
+        <>
+          <p className="mt-2 font-sans text-[14px] leading-snug">Its Rules open once the outline is saved or accepted.</p>
+          <Link href={`/library/${document.gameId}/rulebook?check=${document.id}`} className={`${bigButton} mt-2`}>
+            Check the outline
+          </Link>
+        </>
+      )}
     </div>
   );
 }

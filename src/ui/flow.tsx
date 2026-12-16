@@ -81,7 +81,7 @@ export function Flow({
               </button>
             )}
             {skip && (
-              <button type="button" onClick={skip.onSkip} className={`${quiet} text-muted`}>
+              <button type="button" onClick={skip.onSkip} className={`${quiet} whitespace-nowrap px-3 text-muted`}>
                 {skip.label}
               </button>
             )}
