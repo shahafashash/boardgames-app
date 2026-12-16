@@ -23,6 +23,12 @@ export function ollamaUrl(host = "") {
   return url.origin;
 }
 
+export type Message = { role: "system" | "user" | "assistant"; content: string };
+export type Ask = { messages: Message[]; format: object; maxTokens: number };
+
+const TEMPERATURE = 0.2;
+/** The longest an answer may take before it counts as none. */
+const ANSWER_MS = 3 * 60 * 1000;
 const LOAD_MS = 5 * 60 * 1000;
 const UNLOAD_MS = 10 * 1000;
 
@@ -55,6 +61,54 @@ export function openOllama(url: string, { model, embedModel }: Models) {
     },
 
     load: (signal: AbortSignal) => hold(KEEP_ALIVE, AbortSignal.any([signal, AbortSignal.timeout(LOAD_MS)])),
+
+    /** A vector for each text, from the embedding model. */
+    async embed(input: string[], signal: AbortSignal) {
+      const body = { model: embedModel, input, keep_alive: KEEP_ALIVE };
+      const { embeddings } = (await send("/api/embed", body, AbortSignal.any([signal, AbortSignal.timeout(LOAD_MS)]))) as { embeddings: number[][] };
+      return embeddings;
+    },
+
+    /**
+     * Asks the model for JSON of a given shape and gives all it wrote, telling `onText` as it grows.
+     * Thinking is off and the answer is kept close to the Rules.
+     */
+    async chat({ messages, format, maxTokens }: Ask, signal: AbortSignal, onText: (soFar: string) => void) {
+      const response = await fetch(`${url}/api/chat`, {
+        method: "POST",
+        body: JSON.stringify({
+          model,
+          messages,
+          format,
+          stream: true,
+          think: false,
+          keep_alive: KEEP_ALIVE,
+          options: { temperature: TEMPERATURE, num_ctx: NUM_CTX, num_predict: maxTokens },
+        }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]),
+      });
+      if (!response.ok) throw new Error(`Ollama answered ${response.status} to /api/chat: ${await response.text()}`);
+
+      let written = "";
+      let buffer = "";
+      let done = false;
+      const text = new TextDecoder();
+      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+        const lines = (buffer += text.decode(chunk, { stream: true })).split("\n");
+        buffer = lines.pop()!;
+        for (const line of lines) {
+          if (!line) continue;
+          const event = JSON.parse(line) as { message?: { content?: string }; done?: boolean; error?: string };
+          if (event.error) throw new Error(`Ollama: ${event.error}`);
+          if (event.done) done = true;
+          if (!event.message?.content) continue;
+          written += event.message.content;
+          onText(written);
+        }
+      }
+      if (!done) throw new Error("The model stopped before it finished.");
+      return written;
+    },
 
     /** Frees the memory. Quietly does nothing if Ollama has gone, as its memory is free then too. */
     unload: () => hold(0, AbortSignal.timeout(UNLOAD_MS)).catch(() => {}),
