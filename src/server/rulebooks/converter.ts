@@ -1,5 +1,6 @@
 // The process that turns a PDF into Docling's JSON (tools/convert.py). The process is the boundary:
-// tests put their own command here. It prints a JSON object a line and writes the JSON to a file.
+// tests put their own command here. It prints a JSON object a line, writes the JSON to a file
+// and keeps an image of each page, <page>.webp, in a folder.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -9,11 +10,11 @@ const tools = (path: string) => fileURLToPath(new URL(`../../../tools/${path}`, 
 
 export const projectDocling = [tools(".venv/bin/python"), tools("convert.py")];
 
-export function convert(command: string[], pdf: string, out: string, onPages: (pages: number) => void) {
+export function convert(command: string[], pdf: string, out: string, pageImages: string, onPages: (pages: number) => void) {
   const [program, ...args] = command;
   // In a process group of its own: Ctrl+C in Terminal is for the app, which stops this itself. Reached
   // directly it would die first, and the book would be taken for a damaged one.
-  const child = spawn(program!, [...args, pdf, out], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const child = spawn(program!, [...args, pdf, out, pageImages], { stdio: ["ignore", "pipe", "pipe"], detached: true });
   let problem: ReadingProblem = "damaged";
   let complaints = "";
   createInterface({ input: child.stdout }).on("line", (line) => {

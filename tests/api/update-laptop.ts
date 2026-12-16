@@ -13,7 +13,7 @@ import { attach, fakeDocling, numbered, read, rulebook } from "./rulebook.ts";
 export const APP = "src/server/app.ts";
 /** A release whose saved data is stored differently: one more migration, after all of today's. */
 export const migration = (sql: string): Release["edit"] => ({
-  [APP]: (text) => text.replace("...rulebooksMigrations];", `...rulebooksMigrations, { id: "later-1", sql: ${JSON.stringify(sql)} }];`),
+  [APP]: (text) => text.replace(/^(export const appMigrations = \[.*)\];$/m, (_, all) => `${all}, { id: "later-1", sql: ${JSON.stringify(sql)} }];`),
 });
 export const converts = migration("ALTER TABLE games ADD COLUMN shelf TEXT; UPDATE games SET shelf = 'hall'");
 /** Changes real rows and then fails, as a conversion with a mistake in it would. */

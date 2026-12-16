@@ -8,6 +8,7 @@ import type { Migration } from "../db.ts";
 import { convert } from "./converter.ts";
 import { cut } from "./cut.ts";
 import { lines } from "./docling.ts";
+import { printed, reach } from "./pages.ts";
 
 export const rulebooksMigrations: Migration[] = [
   {
@@ -45,7 +46,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
-  const file = (id: number, kind: "pdf" | "json") => join(folder, `${id}.${kind}`);
+  // "pages" is a folder: an image of each page.
+  const file = (id: number, kind: "pdf" | "json" | "pages") => join(folder, `${id}.${kind}`);
 
   /** The reading going on, if any. */
   let reading: { id: number; stop: () => void } | undefined;
@@ -88,7 +90,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   /** Cuts what Docling made of a document, and saves its Rules all at once. */
   function save(id: number, seconds: number) {
     const read = lines(JSON.parse(readFileSync(file(id, "json"), "utf8")));
-    const { rules, outline, complete } = cut(read);
+    const { rules: cutRules, outline, complete } = cut(read);
+    const rules = reach(cutRules, read);
     if (read.length === 0) return void fail(id, "no-rules");
     // Without a whole tree of numbers the outline needs a Member's eye (#102) before any Rule opens.
     if (!complete) return void db.prepare("UPDATE documents SET state = 'check', seconds = ? WHERE id = ?").run(seconds, id);
@@ -110,7 +113,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     const id = Number(row.id);
     const started = now().getTime();
     db.prepare("UPDATE documents SET state = 'reading', started_at = ? WHERE id = ?").run(started, id);
-    const running = convert(docling, file(id, "pdf"), file(id, "json"), (pages) => {
+    const running = convert(docling, file(id, "pdf"), file(id, "json"), file(id, "pages"), (pages) => {
       if (!closed) db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id);
     });
     reading = { id, stop: running.stop };
@@ -135,7 +138,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     if (reading && !find(reading.id)) reading.stop();
     for (const name of files()) {
       const id = Number(name.split(".")[0]);
-      if (Number.isInteger(id) && !find(id)) rmSync(join(folder, name), { force: true });
+      if (Number.isInteger(id) && !find(id)) rmSync(join(folder, name), { recursive: true, force: true });
     }
   }
 
@@ -147,6 +150,9 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   return {
     list,
     sweep,
+
+    /** The ids of the Games with a document that was read, or still may be. */
+    gamesWithOne: () => (db.prepare("SELECT DISTINCT game_id FROM documents WHERE state != 'failed' ORDER BY game_id").all() as Row[]).map((row) => Number(row.game_id)),
 
     /** Where an upload is written before it becomes a document. */
     uploadPath() {
@@ -177,7 +183,15 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       const row = db.prepare("SELECT rules.*, documents.name AS book, documents.game_id FROM rules JOIN documents ON documents.id = document_id WHERE rules.id = ?").get(id) as Row | undefined;
       if (!row) return null;
       const json = (column: string) => JSON.parse(String(row[column]));
+      const book = (db.prepare("SELECT id, number, title, areas FROM rules WHERE document_id = ? ORDER BY position").all(row.document_id!) as Row[]).map(
+        (other) => ({ id: Number(other.id), number: other.number as string | null, title: String(other.title), areas: JSON.parse(String(other.areas)) }),
+      );
+      const at = book.findIndex((other) => other.id === id);
+      const step = (other: (typeof book)[number] | undefined) => (other ? { id: other.id, number: other.number, title: other.title } : null);
       return {
+        prev: step(book[at - 1]),
+        next: step(book[at + 1]),
+        sheets: printed(book, json("pages")),
         rule: {
           id,
           documentId: Number(row.document_id),
@@ -193,6 +207,13 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
         book: { id: Number(row.document_id), name: String(row.book) },
         gameId: Number(row.game_id),
       };
+    },
+
+    /** Where the image of a page is, if there is one. */
+    pageImage(documentId: number, page: number) {
+      // Numbers can't leave the folder, and a removed document's images are swept with it.
+      const path = join(file(documentId, "pages"), `${page}.webp`);
+      return existsSync(path) ? path : null;
     },
 
     /** Stops reading, for the app to close. */

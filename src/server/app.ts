@@ -4,14 +4,18 @@ import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
+import { LIVE_PATH } from "../shared/live.ts";
 import type { Interfaces } from "./join-codes/index.ts";
 import { joinCodeRoutes } from "./join-codes/routes.ts";
 import { libraryMigrations, openLibrary } from "./library/index.ts";
 import { libraryRoutes } from "./library/routes.ts";
 import { openGameList } from "./library/list/index.ts";
 import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
+import { openLive, type Topic } from "./live/index.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
+import { nowPlayingMigrations, openNowPlaying } from "./now-playing/index.ts";
+import { nowPlayingRoutes } from "./now-playing/routes.ts";
 import { projectDocling } from "./rulebooks/converter.ts";
 import { openRulebooks, rulebooksMigrations } from "./rulebooks/index.ts";
 import { rulebookRoutes } from "./rulebooks/routes.ts";
@@ -35,10 +39,12 @@ export type ServerOptions = {
   docling?: string[];
   /** The largest PDF taken. */
   pdfMaxBytes?: number;
+  /** How often open pages are looked after. Tests hurry it. */
+  liveEveryMs?: number;
 };
 
 /** Every module's steps, in the order a database takes them. */
-export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations];
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations];
 
 export async function startServer({
   dataDir,
@@ -51,24 +57,38 @@ export async function startServer({
   laptopAddresses = ownAddresses,
   docling = projectDocling,
   pdfMaxBytes,
+  liveEveryMs,
 }: ServerOptions) {
   const db = openDatabase(dataDir, appMigrations);
   const members = openMembers(db, now);
   const library = openLibrary(db, openGameList(dataDir));
   const rulebooks = openRulebooks(db, now, { dataDir, docling });
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
+  const nowPlaying = openNowPlaying(db, now, {
+    find: library.find,
+    hasRulebook: (gameId) => rulebooks.list(gameId).some((document) => document.state !== "failed"),
+  });
   const fromLaptop = connectionIsFrom(laptopAddresses);
   const routes = [
     ...memberRoutes(members, fromLaptop),
     ...libraryRoutes(library, rulebooks.sweep),
     ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
+    ...nowPlayingRoutes(nowPlaying),
   ];
   const serveApi = api(routes, whoIs(members));
+  // What an open page can hear. A module with news for phones adds its topic here.
+  const topics = new Map<string, Topic>([
+    ["now-playing", () => nowPlaying.get()],
+    ["documents", (gameId) => rulebooks.list(Number(gameId))],
+  ]);
+  const live = openLive(whoIs(members), topics, liveEveryMs);
 
   const server = createServer((req, res) => {
     const path = req.url!.split("?")[0]!;
-    if (path.startsWith("/api/")) void serveApi(req, res, path);
+    if (path === LIVE_PATH && req.method === "GET") live.serve(req, res);
+    // Anything a phone sends may change what the others should see.
+    else if (path.startsWith("/api/")) void serveApi(req, res, path).then(() => req.method === "POST" && live.changed());
     else if (pages) pages(req, res);
     else res.writeHead(404).end();
   });
@@ -79,6 +99,7 @@ export async function startServer({
       resolve();
     });
   }).catch((error: unknown) => {
+    live.close();
     rulebooks.close();
     db.close();
     throw error;
@@ -87,6 +108,7 @@ export async function startServer({
   let closed: Promise<void> | undefined;
 
   async function stop() {
+    live.close();
     rulebooks.close();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
