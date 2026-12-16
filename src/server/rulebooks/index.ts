@@ -1,13 +1,14 @@
 // Rulebook reading: a Game's documents, read one at a time into Rules.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { Book, ReadingProblem, RulebookDocument, RuleWithBook } from "../../shared/rules.ts";
+import type { Book, OutlineCheck, ReadingProblem, RulebookDocument, RuleWithBook } from "../../shared/rules.ts";
 import type { Migration } from "../db.ts";
 import { convert } from "./converter.ts";
-import { cut } from "./cut.ts";
+import { cutBook, type CutNode, type CutRule } from "./cut.ts";
 import { lines } from "./docling.ts";
+import { browsable, relevel, rows } from "./outline.ts";
 
 export const rulebooksMigrations: Migration[] = [
   {
@@ -41,14 +42,42 @@ const LEAST_SECONDS = 5;
 
 type Row = Record<string, string | number | null>;
 
+/**
+ * A PDF sent before its Game was in the Library: read while its Member types the Game in. It is kept
+ * only while the app runs.
+ */
+type Draft = {
+  token: string;
+  fileName: string;
+  by: string;
+  pages: number | null;
+  startedAt: number;
+  /** Set once the reading ends: how long it took and what came of it. */
+  result?: { seconds: number } & Awaited<ReturnType<typeof convert>["done"]>;
+  /** Set once its Game is added. */
+  documentId?: number;
+};
+
+/** A reading going on: a document's, or a draft's until it has a document. */
+type Job = { id?: number; draft?: Draft; stop: () => void };
+
+const named = (fileName: string) => fileName.replace(/\.pdf$/i, "").replaceAll("_", " ").trim() || "Rulebook";
+
 export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling }: { dataDir: string; docling: string[] }) {
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
   const file = (id: number, kind: "pdf" | "json") => join(folder, `${id}.${kind}`);
 
-  /** The reading going on, if any. */
-  let reading: { id: number; stop: () => void } | undefined;
+  const drafts = new Map<string, Draft>();
+  const draftFile = (token: string, kind: "pdf" | "json") => join(folder, `draft-${token}.${kind}`);
+  const dropDraft = (token: string) => {
+    drafts.delete(token);
+    for (const kind of ["pdf", "json"] as const) rmSync(draftFile(token, kind), { force: true });
+  };
+
+  /** The reading going on, if any: a document's, or a draft's until it has a document. */
+  let reading: Job | undefined;
   let closed = false;
 
   const ruleCount = db.prepare("SELECT COUNT(*) AS n FROM rules WHERE document_id = ?");
@@ -85,54 +114,109 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   const list = (gameId: number) => (db.prepare("SELECT * FROM documents WHERE game_id = ? ORDER BY id").all(gameId) as Row[]).map(shape);
   const fail = (id: number, problem: ReadingProblem) => db.prepare("UPDATE documents SET state = 'failed', problem = ? WHERE id = ?").run(problem, id);
 
-  /** Cuts what Docling made of a document, and saves its Rules all at once. */
-  function save(id: number, seconds: number) {
-    const read = lines(JSON.parse(readFileSync(file(id, "json"), "utf8")));
-    const { rules, outline, complete } = cut(read);
-    if (read.length === 0) return void fail(id, "no-rules");
-    // Without a whole tree of numbers the outline needs a Member's eye (#102) before any Rule opens.
-    if (!complete) return void db.prepare("UPDATE documents SET state = 'check', seconds = ? WHERE id = ?").run(seconds, id);
+  const recut = (id: number) => cutBook(lines(JSON.parse(readFileSync(file(id, "json"), "utf8"))));
+
+  /** Saves a document's Rules all at once, and opens them. */
+  function publish(id: number, { rules, outline }: { rules: CutRule[]; outline: CutNode[] }) {
     db.exec("BEGIN");
     const insert = db.prepare("INSERT INTO rules (document_id, position, number, title, path, page, pages, text, subs, areas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     const ids = rules.map((r, position) =>
       Number(insert.run(id, position, r.number, r.title, JSON.stringify(r.path), r.page, JSON.stringify(r.pages), r.text, JSON.stringify(r.subs), JSON.stringify(r.areas)).lastInsertRowid),
     );
     const saved = JSON.stringify(outline, (key, value) => (key === "rule" && value !== null ? ids[value] : value));
-    db.prepare("UPDATE documents SET state = 'ready', seconds = ?, outline = ? WHERE id = ?").run(seconds, saved, id);
+    db.prepare("UPDATE documents SET state = 'ready', outline = ? WHERE id = ?").run(saved, id);
     db.exec("COMMIT");
   }
 
-  /** Reads the next waiting document, unless one is being read already. */
-  function next() {
-    if (reading || closed) return;
-    const row = db.prepare("SELECT id FROM documents WHERE state = 'waiting' ORDER BY id LIMIT 1").get() as Row | undefined;
-    if (!row) return;
-    const id = Number(row.id);
-    const started = now().getTime();
-    db.prepare("UPDATE documents SET state = 'reading', started_at = ? WHERE id = ?").run(started, id);
-    const running = convert(docling, file(id, "pdf"), file(id, "json"), (pages) => {
-      if (!closed) db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id);
+  /** Cuts what Docling made of a document. */
+  function save(id: number, seconds: number) {
+    const book = recut(id);
+    if (book.rules.length === 0) return void fail(id, "no-rules");
+    db.prepare("UPDATE documents SET seconds = ? WHERE id = ?").run(seconds, id);
+    if (book.complete) return publish(id, book);
+    // Without a whole tree of numbers the outline needs a Member's eye before any Rule opens.
+    db.prepare("UPDATE documents SET state = 'check' WHERE id = ?").run(id);
+  }
+
+  /** What came of a document's reading. */
+  function finish(id: number, result: NonNullable<Draft["result"]>) {
+    try {
+      if (!find(id)) sweep();
+      else if ("problem" in result) fail(id, result.problem);
+      else save(id, result.seconds);
+    } catch (error) {
+      console.error(error);
+      fail(id, "damaged");
+    }
+  }
+
+  /** Gives a draft's finished reading to the document it became. */
+  function handOver(draft: Draft, id: number) {
+    if (existsSync(draftFile(draft.token, "json"))) renameSync(draftFile(draft.token, "json"), file(id, "json"));
+    dropDraft(draft.token);
+    finish(id, draft.result!);
+  }
+
+  /** Runs the converter, telling `ended` what came of it, then moves on. */
+  function run(pdf: string, out: string, started: number, onPages: (pages: number) => void, ended: (result: NonNullable<Draft["result"]>) => void) {
+    const running = convert(docling, pdf, out, (pages) => {
+      if (!closed) onPages(pages);
     });
-    reading = { id, stop: running.stop };
     void running.done.then((result) => {
       // Stopped with the app: it stays "reading", and is read again at the next start.
       if (closed) return;
       reading = undefined;
-      try {
-        if (!find(id)) sweep();
-        else if ("problem" in result) fail(id, result.problem);
-        else save(id, (now().getTime() - started) / 1000);
-      } catch (error) {
-        console.error(error);
-        fail(id, "damaged");
-      }
+      ended({ ...result, seconds: (now().getTime() - started) / 1000 });
       next();
     });
+    return running.stop;
   }
+
+  /** Reads what waits, unless something is being read already. A Member is waiting on a draft. */
+  function next() {
+    if (reading || closed) return;
+    const started = now().getTime();
+    const draft = [...drafts.values()].find((one) => !one.result);
+    if (draft) {
+      draft.startedAt = started;
+      const job: Job = { draft, stop: () => {} };
+      reading = job;
+      job.stop = run(
+        draftFile(draft.token, "pdf"),
+        draftFile(draft.token, "json"),
+        started,
+        (pages) => {
+          draft.pages = pages;
+          if (job.id) db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, job.id);
+        },
+        (result) => {
+          draft.result = result;
+          if (draft.documentId) handOver(draft, draft.documentId);
+        },
+      );
+      return;
+    }
+    const row = db.prepare("SELECT id FROM documents WHERE state = 'waiting' ORDER BY id LIMIT 1").get() as Row | undefined;
+    if (!row) return;
+    const id = Number(row.id);
+    db.prepare("UPDATE documents SET state = 'reading', started_at = ? WHERE id = ?").run(started, id);
+    const job: Job = { id, stop: () => {} };
+    reading = job;
+    job.stop = run(
+      file(id, "pdf"),
+      file(id, "json"),
+      started,
+      (pages) => db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id),
+      (result) => finish(id, result),
+    );
+  }
+
+  const insertDocument = (gameId: number, fileName: string, by: string) =>
+    Number(db.prepare("INSERT INTO documents (game_id, name, file_name, added_by) VALUES (?, ?, ?, ?)").run(gameId, named(fileName), fileName, by).lastInsertRowid);
 
   /** Clears away the files of documents that are gone with their Game, and stops reading one. */
   function sweep() {
-    if (reading && !find(reading.id)) reading.stop();
+    if (reading?.id && !find(reading.id)) reading.stop();
     for (const name of files()) {
       const id = Number(name.split(".")[0]);
       if (Number.isInteger(id) && !find(id)) rmSync(join(folder, name), { force: true });
@@ -141,7 +225,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
 
   // A reading the last run didn't finish starts over.
   db.prepare("UPDATE documents SET state = 'waiting' WHERE state = 'reading'").run();
-  for (const name of files()) if (name.startsWith("upload-")) rmSync(join(folder, name), { force: true });
+  for (const name of files()) if (/^(upload|draft)-/.test(name)) rmSync(join(folder, name), { force: true });
   next();
 
   return {
@@ -158,12 +242,61 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     add(gameId: number, fileName: string, uploaded: string, by: string): RulebookDocument {
       db.prepare("DELETE FROM documents WHERE game_id = ? AND file_name = ? AND state = 'failed'").run(gameId, fileName);
       sweep();
-      const name = fileName.replace(/\.pdf$/i, "").replaceAll("_", " ").trim() || "Rulebook";
-      const { lastInsertRowid } = db.prepare("INSERT INTO documents (game_id, name, file_name, added_by) VALUES (?, ?, ?, ?)").run(gameId, name, fileName, by);
-      const id = Number(lastInsertRowid);
+      const id = insertDocument(gameId, fileName, by);
       renameSync(uploaded, file(id, "pdf"));
       next();
       return shape(find(id)!);
+    },
+
+    /** Takes an uploaded PDF before its Game is in the Library, and starts reading it. */
+    addDraft(fileName: string, uploaded: string, by: string) {
+      const token = randomUUID();
+      renameSync(uploaded, draftFile(token, "pdf"));
+      drafts.set(token, { token, fileName, by, pages: null, startedAt: 0 });
+      next();
+      return token;
+    },
+
+    /** Gives a draft its Game, whether it is waiting, being read or read. Null if it isn't there. */
+    claim(token: string, gameId: number): RulebookDocument | null {
+      const draft = drafts.get(token);
+      if (!draft || draft.documentId) return null;
+      const id = insertDocument(gameId, draft.fileName, draft.by);
+      // A link: the converter may still be reading the draft by its name.
+      linkSync(draftFile(token, "pdf"), file(id, "pdf"));
+      draft.documentId = id;
+      if (reading?.draft === draft) {
+        reading.id = id;
+        db.prepare("UPDATE documents SET state = 'reading', started_at = ?, pages = ? WHERE id = ?").run(draft.startedAt, draft.pages, id);
+      } else if (draft.result) {
+        db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(draft.pages, id);
+        handOver(draft, id);
+      } else dropDraft(token); // Still waiting: the document takes its turn.
+      next();
+      return shape(find(id)!);
+    },
+
+    discard(token: string) {
+      if (reading?.draft?.token === token && !reading.id) reading.stop();
+      if (!drafts.get(token)?.documentId) dropDraft(token);
+    },
+
+    /** The outline to check, if the document is waiting for that. */
+    outline(id: number): OutlineCheck | null {
+      const row = find(id);
+      if (row?.state !== "check") return null;
+      const { outline, rules } = recut(id);
+      return { gameId: Number(row.game_id), name: String(row.name), numbered: rules.some((rule) => rule.number !== null), rows: rows(outline) };
+    },
+
+    /** Opens a document's Rules under the checked outline; with no levels, under the guessed one. */
+    settle(id: number, levels: unknown): "saved" | "settled" | "no-fit" {
+      if (find(id)?.state !== "check") return "settled";
+      const book = recut(id);
+      const checked = levels === undefined ? book : relevel(book, levels);
+      if (!checked) return "no-fit";
+      publish(id, { rules: checked.rules, outline: browsable(checked.outline) });
+      return "saved";
     },
 
     /** The Game's readable documents, each with its outline. */

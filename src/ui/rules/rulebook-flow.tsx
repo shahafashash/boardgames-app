@@ -3,12 +3,12 @@
 // after adding a Game (`?new=1`), and later from About or an empty section.
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { FileText, Plus, X } from "lucide-react";
 import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { Flow, StepHeading } from "../flow";
 import { useSignIn } from "../signed-in";
-import { sendPdf, useDocuments } from "./documents";
+import { notTaken, sendPdf, useDocuments } from "./documents";
+import { FileRow, PickPdf } from "./pick-pdf";
 import { DocRow, Reading } from "./reading";
 
 /** "Check" is the outline check, which a Rulebook with every clause numbered skips. */
@@ -17,9 +17,11 @@ const steps = ["Documents", "Reading", "Check"];
 export function RulebookFlow({ game }: { game: Game }) {
   const router = useRouter();
   const { say } = useSignIn();
-  const isNew = useSearchParams().get("new") === "1";
+  const query = useSearchParams();
+  const isNew = query.get("new") === "1";
   const [chosen, setChosen] = useState<File[]>([]);
-  const [sent, setSent] = useState<number[]>([]);
+  // A Game that started from its Rulebook arrives with it sent.
+  const [sent, setSent] = useState<number[]>(() => (query.get("read") ? [Number(query.get("read"))] : []));
   const documents = useDocuments(game.id, sent.length) ?? [];
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -43,16 +45,7 @@ export function RulebookFlow({ game }: { game: Game }) {
           continue;
         }
         // A 401 has raised the sign-in sheet, which says why.
-        if (answer.status !== 401)
-          setProblem(
-            answer.problem === "not-a-pdf"
-              ? `${file.name} isn't a PDF. Take it out and choose the PDF.`
-              : answer.problem === "too-big"
-                ? `${file.name} is too big for the laptop to take.`
-                : answer.problem === "game-gone"
-                  ? "This Game has been removed."
-                  : "The laptop didn't take that. Try again.",
-          );
+        if (answer.status !== 401) setProblem(notTaken(file, answer.problem));
       } catch {
         setProblem(CANT_REACH);
       }
@@ -87,30 +80,17 @@ export function RulebookFlow({ game }: { game: Game }) {
           <DocRow key={document.id} document={document} />
         ))}
         {chosen.map((file) => (
-          <div key={`${file.name}/${file.size}`} className="flex items-center gap-3 rounded-md border border-line bg-bg-2 py-1.5 pr-1 pl-3">
-            <FileText size={22} className="shrink-0 text-gold" aria-hidden />
-            <span className="min-w-0 flex-1 break-words font-serif text-[17px] font-bold leading-snug">{file.name}</span>
-            <button type="button" aria-label={`Take out ${file.name}`} onClick={() => setChosen(chosen.filter((one) => one !== file))} className="grid h-11 w-11 shrink-0 place-items-center text-muted">
-              <X size={18} aria-hidden />
-            </button>
-          </div>
+          <FileRow key={`${file.name}/${file.size}`} file={file} onTakeOut={() => setChosen(chosen.filter((one) => one !== file))} />
         ))}
       </div>
-      <label className="mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-gold/60 font-sc text-[16px] text-gold focus-within:border-gold">
-        <input
-          type="file"
-          accept="application/pdf,.pdf"
-          multiple
-          className="sr-only"
-          onChange={(event) => {
-            const picked = [...(event.target.files ?? [])];
-            setChosen((files) => [...files, ...picked]);
-            setProblem(undefined);
-            event.target.value = "";
-          }}
-        />
-        <Plus size={18} aria-hidden /> {documents.length + chosen.length > 0 ? "Add another PDF" : "Choose the Rulebook PDF"}
-      </label>
+      <PickPdf
+        multiple
+        label={documents.length + chosen.length > 0 ? "Add another PDF" : "Choose the Rulebook PDF"}
+        onPick={(picked) => {
+          setChosen((files) => [...files, ...picked]);
+          setProblem(undefined);
+        }}
+      />
     </Flow>
   );
 }

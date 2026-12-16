@@ -9,6 +9,8 @@ export type Line = {
   /** Docling's marker, when it is part of `text`; empty for a bullet. */
   marker: string;
   area: Area | null;
+  /** Printed within a picture: a card's words, a diagram's labels, or a heading Docling took for part of one. */
+  pictured: boolean;
 };
 
 type Ref = { $ref: string };
@@ -53,7 +55,7 @@ function rows(node: Node) {
 /** Every line of the book, following the body tree, which keeps columns in order. */
 export function lines(document: DoclingDocument): Line[] {
   const found: Line[] = [];
-  function visit(ref: Ref) {
+  function visit(ref: Ref, pictured: boolean) {
     const [, group, index] = ref.$ref.split("/");
     const node = document[group as "texts" | "tables" | "groups" | "pictures"]![Number(index)]!;
     if (FURNITURE.has(node.label!)) return;
@@ -62,10 +64,10 @@ export function lines(document: DoclingDocument): Line[] {
     const own = table ? rows(node) : (node.text ?? "").trim();
     const text = marker && !own.startsWith(marker) ? `${marker} ${own}` : own;
     const kind = table ? "table" : node.label === "section_header" || node.label === "title" ? "heading" : node.label === "list_item" ? "item" : "text";
-    if (text && (table || group === "texts")) found.push({ kind, text, marker, area: areaOf(document, node) });
+    if (text && (table || group === "texts")) found.push({ kind, text, marker, area: areaOf(document, node), pictured });
     // Text inside a picture or a group is still the book's.
-    if (!table) node.children?.forEach(visit);
+    if (!table) node.children?.forEach((child) => visit(child, pictured || group === "pictures"));
   }
-  document.body.children?.forEach(visit);
+  document.body.children?.forEach((ref) => visit(ref, false));
   return found;
 }

@@ -1,9 +1,10 @@
 "use client";
 // Finding a Game in the list stored on the laptop: the first step of adding one.
-import { Check, ChevronRight, Search, X } from "lucide-react";
+import { Check, ChevronRight, ScrollText, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ListAnswer, ListedGame } from "@/shared/library";
 import { call, CANT_REACH } from "../api";
+import { bigButton } from "../kit";
 import { useSignIn } from "../signed-in";
 import { NOT_SET } from "./games";
 
@@ -77,6 +78,7 @@ export function FindInList({
   picked,
   onPick,
   onTypeDetails,
+  onRulebook,
 }: {
   typed: string;
   onType: (typed: string) => void;
@@ -84,6 +86,7 @@ export function FindInList({
   picked: ListedGame | undefined;
   onPick: (game: ListedGame) => void;
   onTypeDetails: () => void;
+  onRulebook: () => void;
 }) {
   // Only an answer to what is in the box says that nothing matched it.
   const answered = answer.typed === typed && typed.trim().length > 1;
@@ -131,6 +134,9 @@ export function FindInList({
             <button type="button" onClick={onTypeDetails} className="mt-2 flex min-h-11 items-center font-sans text-[15px] text-gold">
               Not in the list? Type its details
             </button>
+            <button type="button" onClick={onRulebook} className="flex min-h-11 items-center font-sans text-[15px] text-gold">
+              Or start from the Rulebook
+            </button>
           </>
         ) : (
           answered && (
@@ -138,7 +144,10 @@ export function FindInList({
               <p role="status" className="font-serif text-[18px] leading-snug">
                 No Game called <i>&ldquo;{typed.trim()}&rdquo;</i> in the list.
               </p>
-              <p className="mt-1 font-sans text-[14px] text-muted">The list is offline, so a newer Game may be missing. Type its details instead.</p>
+              <p className="mt-1 font-sans text-[14px] text-muted">The list is offline, so a newer Game may be missing. Start from the Rulebook instead: give its PDF and type the details.</p>
+              <button type="button" onClick={onRulebook} className={`${bigButton} mt-3`}>
+                <ScrollText size={18} aria-hidden /> Start from the Rulebook
+              </button>
             </div>
           )
         )}

@@ -4,8 +4,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Game, ListedGame } from "@/shared/library";
-import { CANT_REACH } from "../api";
+import { call, CANT_REACH } from "../api";
 import { Flow, StepHeading } from "../flow";
+import { notTaken, sendDraft } from "../rules/documents";
+import { FileRow, PickPdf } from "../rules/pick-pdf";
 import { DetailsFields } from "./details-fields";
 import { draftFromList, emptyDraft, readDraft } from "./draft";
 import { AlreadyThere } from "./exists";
@@ -13,6 +15,8 @@ import { FindInList, useGameList } from "./game-list";
 import { sameName, sendGame, useGames } from "./games";
 
 const steps = ["Find it", "Details"];
+/** A Game that starts from its Rulebook, which is read while the details are typed. */
+const fromRulebook = ["Rulebook", "Details", "Reading"];
 
 export function AddGame() {
   const router = useRouter();
@@ -27,12 +31,55 @@ export function AddGame() {
   const [problem, setProblem] = useState<string>();
   const [taken, setTaken] = useState<Game>();
   const [busy, setBusy] = useState(false);
-  const close = () => router.replace("/library");
+  /** Set while starting from the Rulebook: its PDF, and the laptop's name for it once sent. */
+  const [rulebook, setRulebook] = useState<{ file?: File; sent?: string }>();
+
+  /** The laptop stops reading a PDF nobody will add a Game for. */
+  function giveUp() {
+    if (rulebook?.sent) void call("POST", "/api/rulebooks/discard", { draft: rulebook.sent }).catch(() => {});
+  }
+  const close = () => {
+    giveUp();
+    router.replace("/library");
+  };
 
   // Nothing for the first moment, until the laptop says whether there is a list.
   if (!answer) return null;
   const listed = answer.total !== null;
   const finding = listed && at === 0;
+
+  function toRulebook() {
+    setFrom(undefined);
+    setPicked(undefined);
+    if (!draft.name || from) setDraft({ ...emptyDraft, name: typed.trim() });
+    setProblem(undefined);
+    setRulebook({});
+  }
+
+  async function sendRulebook() {
+    if (rulebook!.sent) return setAt(1);
+    const { file } = rulebook!;
+    if (!file) return setProblem("Choose a PDF first.");
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      const answer = await sendDraft(file);
+      if (answer.draft) {
+        setRulebook({ file, sent: answer.draft });
+        setAt(1);
+      } else if (answer.status !== 401) setProblem(notTaken(file, answer.problem));
+    } catch {
+      setProblem(CANT_REACH);
+    }
+    setBusy(false);
+  }
+
+  /** Gives the new Game the PDF sent ahead; if the laptop lost it, it is chosen again. */
+  async function claim(gameId: number) {
+    const answer = await call<{ document?: { id: number } }>("POST", "/api/rulebooks/claim", { draft: rulebook!.sent, gameId }).catch(() => null);
+    const read = answer?.body.document ? `&read=${answer.body.document.id}` : "";
+    router.replace(`/library/${gameId}/rulebook?new=1${read}`);
+  }
 
   function toDetails(game: ListedGame | undefined) {
     // Coming back to the same choice keeps what was changed.
@@ -64,6 +111,7 @@ export function AddGame() {
     try {
       const { status, body } = await sendGame("/api/games", { ...read.details, listId: from?.id });
       // Its Rulebook comes next, or later from its page.
+      if (status === 201 && rulebook?.sent) return claim(body.game!.id);
       if (status === 201) return router.replace(`/library/${body.game!.id}/rulebook?new=1`);
       // A 401 has raised the sign-in sheet, which says why; what was typed stays.
       if (status === 401) setProblem(undefined);
@@ -75,10 +123,35 @@ export function AddGame() {
     setBusy(false);
   }
 
+  if (rulebook && at === 0)
+    return (
+      <Flow
+        key="rulebook"
+        title="Add a Game"
+        steps={fromRulebook}
+        at={0}
+        closeLabel="Close without adding"
+        onClose={close}
+        onBack={() => (giveUp(), setRulebook(undefined), setProblem(undefined))}
+        next={busy ? "Sending…" : "Next"}
+        onNext={sendRulebook}
+        busy={busy}
+        problem={problem}
+      >
+        <StepHeading sub={draft.name ? `“${draft.name}” isn't in the list, so start from its Rulebook.` : "It isn't in the list, so start from its Rulebook."}>Give it the Rulebook</StepHeading>
+        {rulebook.file ? (
+          <FileRow file={rulebook.file} onTakeOut={() => (giveUp(), setRulebook({}))} />
+        ) : (
+          <PickPdf label="Choose the Rulebook PDF" onPick={([file]) => (setRulebook({ file }), setProblem(undefined))} />
+        )}
+        <p className="mt-3 font-sans text-[14px] leading-snug text-muted">The app reads it while you type the details on the next screen. Only the name and player count are required.</p>
+      </Flow>
+    );
+
   return (
     <Flow
       title="Add a Game"
-      steps={listed ? steps : ["Details"]}
+      steps={rulebook ? fromRulebook : listed ? steps : ["Details"]}
       at={listed ? at : 0}
       closeLabel="Close without adding"
       onClose={close}
@@ -104,6 +177,7 @@ export function AddGame() {
               setPicked(game);
               setProblem(undefined);
             }}
+            onRulebook={toRulebook}
             onTypeDetails={() => {
               setPicked(undefined);
               toDetails(undefined);
