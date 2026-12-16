@@ -1,22 +1,18 @@
 // Which Rules come along with which: one that refers to a Rule, and a chapter a Question names.
+import type { RuleLinks } from "../../shared/rules.ts";
 import { sought, stem, words } from "../../shared/words.ts";
 
-export type Linkable = { id: number; number: string | null; path: { title: string }[]; text: string };
+export type Linkable = { id: number; path: { title: string }[] };
 
-/** "4.2.1", "M.3.2" or "9.2" inside a Rule's words. */
-const REFERENCE = /(?<![\w.])(?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2}(?![\w]|\.\d)/g;
-
-/** For each Rule of one book, those that refer to it by its number. */
-export function referrers(rules: Linkable[]) {
-  const byNumber = new Map(rules.flatMap((rule) => (rule.number ? [[rule.number, rule.id] as const] : [])));
-  const found = new Map<number, number[]>();
-  for (const rule of rules) {
-    for (const [number] of rule.text.matchAll(REFERENCE)) {
-      const to = byNumber.get(number);
-      if (to !== undefined && to !== rule.id) found.set(to, [...(found.get(to) ?? []), rule.id]);
-    }
+/** For each Rule, those that come along with it: notes that correct it, Rules that change it or refer to it. */
+export function alongWith(links: Map<number, RuleLinks>) {
+  const along = new Map<number, number[]>();
+  const add = (to: number, id: number) => along.set(to, [...(along.get(to) ?? []), id]);
+  for (const [id, { refs, correctedBy, changedBy }] of links) {
+    for (const ref of refs) add(ref.rule, id);
+    for (const one of [...correctedBy, ...changedBy]) add(id, one.id);
   }
-  return found;
+  return along;
 }
 
 /** Words of a chapter's name that don't single it out. */

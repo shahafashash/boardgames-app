@@ -54,7 +54,11 @@ If the Rules do not answer the Question: set answerable=false, begin "answer" wi
 export type About = { gameId: number; game: string; expansions: string[]; text: string };
 
 function prompt({ game, expansions, text }: About, rules: ModelRule[]) {
-  const numbered = rules.map((rule, i) => `[${i + 1}] ${rule.book.name}: ${rule.text}`).join("\n\n");
+  const number = (id: number) => rules.findIndex((rule) => rule.id === id) + 1;
+  const errata = (rule: ModelRule) => rule.correctedBy.map((note) => `\nCorrected by errata [${number(note.id)}], which wins over the words above.`).join("");
+  const general = (rule: ModelRule) =>
+    rule.changes.filter((one) => number(one.id)).map((one) => `\nChanges the general Rule [${number(one.id)}] for this faction or character.`).join("");
+  const numbered = rules.map((rule, i) => `[${i + 1}] ${rule.book.name}: ${rule.text}${general(rule)}${errata(rule)}`).join("\n\n");
   const inPlay = expansions.length ? ` with ${expansions.join(", ")}` : "";
   return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\nQuestion: ${text}`;
 }

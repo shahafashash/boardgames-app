@@ -3,8 +3,11 @@
 // settles keeps a Verdict. Held to a higher mutation score than the rest (scripts/guard-score.mjs).
 import { BODIES, SKETCH_KINDS, type Answer } from "../../shared/chats.ts";
 
-/** A Rule as the model was given it, in the order it was numbered from 1. */
-export type Supplied = { id: number; text: string };
+/**
+ * A Rule as the model was given it, in the order it was numbered from 1, with the errata on it and
+ * the general Rules it changes.
+ */
+export type Supplied = { id: number; text: string; correctedBy?: { id: number }[]; changes?: { id: number }[] };
 
 /** Fewer words than this are in too many Rules to show that one of them was quoted. */
 const QUOTE_MIN_WORDS = 3;
@@ -45,6 +48,23 @@ function cited(numbers: unknown, rules: Supplied[]) {
   return [...new Set(ids)];
 }
 
+/**
+ * Each cited Rule with what must be cited beside it: the general Rule it changes, and the errata
+ * that wins over either. Only Rules the model was given.
+ */
+function withTheirs(ids: number[], rules: Supplied[]) {
+  const given = new Map(rules.map((rule) => [rule.id, rule]));
+  const all = new Set<number>();
+  const add = (id: number) => {
+    const rule = given.get(id);
+    if (!rule || all.has(id)) return;
+    all.add(id);
+    for (const other of [...(rule.changes ?? []), ...(rule.correctedBy ?? [])]) add(other.id);
+  };
+  ids.forEach(add);
+  return [...all];
+}
+
 const oneOf = <T extends string>(allowed: readonly T[], value: unknown) => allowed.find((one) => one === value) ?? allowed[0]!;
 
 /** How many of the closest Rules are shown when the answer cites none. */
@@ -71,7 +91,7 @@ export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
 
   const quote = findQuote(typeof said.quote === "string" ? said.quote : "", rules);
   // A Rule quoted is a Rule relied on.
-  const cites = [...new Set([...cited(said.cited, rules), ...(quote ? [quote.rule] : [])])];
+  const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : [])], rules);
   // Settled means the model says so and can show a Rule for it.
   const settled = said.answerable === true && cites.length > 0;
   const caption = clean(said.caption);

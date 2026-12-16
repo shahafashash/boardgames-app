@@ -96,7 +96,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       const started = now().getTime();
       set(id, "state = 'searching'");
       const outcome = await answers.answer({ gameId, game, expansions, text }, signal, {
-        found: (rules) => set(id, "state = 'writing', found = ?", JSON.stringify(rules.map(({ text: _, ...rule }) => rule))),
+        found: (rules) => set(id, "state = 'writing', found = ?", JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
         writing: (partial) => (writing.set(id, partial), tellSoon()),
       });
       // Stopped with the app: the database is closing, and the next start tidies up.

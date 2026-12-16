@@ -154,6 +154,7 @@ function Results({ gameId, found }: { gameId: number; found: Search & { query: s
                   <span className="shrink-0 font-sans text-[12px] text-muted">p.{hit.page}</span>
                 </span>
                 <span className="mt-0.5 block truncate font-sans text-[13px] text-muted">{crumbs(hit)}</span>
+                {hit.correctedBy && <span className="mt-1.5 block font-sc text-[14px] font-bold text-blood">Corrected by {hit.correctedBy}</span>}
                 {hit.snippet && (
                   <span className="mt-1.5 line-clamp-2 break-words font-serif text-[16px] leading-snug">
                     <Marked text={hit.snippet} query={words} />

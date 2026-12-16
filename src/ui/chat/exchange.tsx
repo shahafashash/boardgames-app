@@ -55,6 +55,7 @@ function Quote({ quote, found, href }: { quote: NonNullable<Answer["quote"]>; fo
       <div className="min-w-0 flex-1">
         <p className="break-words font-serif text-[17px] italic leading-snug">{quote.text}</p>
         {from && <div className="mt-1 font-sc text-[13px] font-bold tracking-wide text-[#8f241c]">{mark(from)}</div>}
+        {!!from?.correctedBy?.length && <div className="mt-0.5 font-sans text-[13px] font-bold text-[#8f241c]">Errata corrects this Rule and wins over it.</div>}
       </div>
       {from && (
         <Link href={href(from)} aria-label={`Page ${from.page} of ${from.book.name}`} className="self-start">
@@ -81,6 +82,12 @@ function RuleCards({ rules, href, title }: { rules: FoundRule[]; href: CiteHref;
                   {mark(rule)} <span className="font-sans text-[12px] font-normal text-page-muted">{rule.book.name}</span>
                 </span>
                 <span className="block break-words font-sans text-[13px] leading-tight">{rule.title}</span>
+                {rule.correctedBy?.map((note) => (
+                  <span key={note.id} className="mt-1 block whitespace-pre-line break-words font-serif text-[15px] leading-snug">
+                    <b className="font-sc text-[#8f241c]">Corrected by {note.book}: </b>
+                    {note.text}
+                  </span>
+                ))}
               </span>
             </Link>
           </motion.li>

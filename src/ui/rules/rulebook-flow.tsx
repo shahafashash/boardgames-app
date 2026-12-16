@@ -4,9 +4,12 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Game } from "@/shared/library";
-import { CANT_REACH } from "../api";
+import type { DocumentKind, RulebookDocument } from "@/shared/rules";
 import { Flow, StepHeading } from "../flow";
+import { ClosedTome } from "../plates";
 import { useSignIn } from "../signed-in";
+import { call, CANT_REACH } from "../api";
+import { ErrataNote, guessKind, KindSelect, notAPdf, PROBLEM } from "./kinds";
 import { OutlineCheckStep } from "./outline-check";
 import { notTaken, sendPdf, useDocuments } from "./documents";
 import { FileRow, PickPdf } from "./pick-pdf";
@@ -26,6 +29,12 @@ export function RulebookFlow({ game }: { game: Game }) {
   const documents = useDocuments(game.id) ?? [];
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  /** The kinds the Member set; the rest are guessed from the file's name. */
+  const [kinds, setKinds] = useState(() => new Map<File, DocumentKind>());
+  /** A file the laptop turned away as no PDF. */
+  const [refused, setRefused] = useState<File>();
+  const replacing = documents.find((document) => document.id === Number(query.get("replace")));
+  const kindOf = (file: File) => kinds.get(file) ?? replacing?.kind ?? guessKind(file.name);
   const reading = sent.length > 0 && chosen.length === 0 && !busy;
   /** The document whose outline is being checked. */
   const checking = Number(query.get("check")) || undefined;
@@ -43,14 +52,15 @@ export function RulebookFlow({ game }: { game: Game }) {
     setProblem(undefined);
     for (const file of chosen) {
       try {
-        const answer = await sendPdf(game.id, file);
+        const answer = await sendPdf(game.id, file, kindOf(file), Number(query.get("replace")) || undefined);
         if (answer.document) {
           setSent((ids) => [...ids, answer.document!.id]);
           setChosen((files) => files.filter((one) => one !== file));
           continue;
         }
+        if (answer.problem === "not-a-pdf") setRefused(file);
         // A 401 has raised the sign-in sheet, which says why.
-        if (answer.status !== 401) setProblem(notTaken(file, answer.problem));
+        else if (answer.status !== 401) setProblem(notTaken(file, answer.problem));
       } catch {
         setProblem(CANT_REACH);
       }
@@ -78,6 +88,65 @@ export function RulebookFlow({ game }: { game: Game }) {
       />
     );
 
+  const takeOut = (file: File) => setChosen((files) => files.filter((one) => one !== file));
+  const mine = documents.filter((document) => sent.includes(document.id));
+  const done = reading && mine.every((document) => document.state !== "waiting" && document.state !== "reading");
+  const failed = done ? mine.find((document) => document.state === "failed") : undefined;
+
+  /** Clears a document that couldn't be read away. */
+  async function drop(document: RulebookDocument) {
+    try {
+      const { status } = await call("POST", "/api/rulebooks/remove", { id: document.id });
+      if (status !== 200 && status !== 404) return false;
+      setSent((ids) => ids.filter((id) => id !== document.id));
+      return true;
+    } catch {
+      setProblem(CANT_REACH);
+      return false;
+    }
+  }
+
+  if (refused)
+    return (
+      <Unreadable
+        flow={{ ...shared, at: 0 }}
+        {...notAPdf(refused.name)}
+        fileName={refused.name}
+        documents={documents}
+        game={game.name}
+        next="Choose a PDF"
+        onNext={() => {
+          takeOut(refused);
+          setRefused(undefined);
+        }}
+        onLeaveOut={() => {
+          takeOut(refused);
+          setRefused(undefined);
+          if (chosen.length === 1) close();
+        }}
+      />
+    );
+
+  if (failed)
+    return (
+      <Unreadable
+        flow={{ ...shared, at: 1 }}
+        {...PROBLEM[failed.problem!]}
+        lock={failed.problem === "locked"}
+        fileName={failed.fileName}
+        documents={documents}
+        game={game.name}
+        next="Choose another PDF"
+        onNext={async () => {
+          // Back to choosing; the others go on being read.
+          if (await drop(failed)) setSent([]);
+        }}
+        onLeaveOut={async () => {
+          if ((await drop(failed)) && mine.length === 1) close();
+        }}
+      />
+    );
+
   if (reading)
     return (
       <Flow {...shared} at={1} next={toCheck ? "Check the outline" : "Done"} onNext={toCheck ? () => check(toCheck.id) : close}>
@@ -92,6 +161,25 @@ export function RulebookFlow({ game }: { game: Game }) {
       </Flow>
     );
 
+  if (replacing)
+    return (
+      <Flow {...shared} title={`Replace ${replacing.name}`} at={0} next={busy ? "Sending…" : "Read it"} onNext={read}>
+        <StepHeading sub="Choose the newer PDF. The old copy stays until this one is read.">Replace {replacing.name}</StepHeading>
+        {chosen.map((file) => (
+          <FileRow key={`${file.name}/${file.size}`} file={file} onTakeOut={() => takeOut(file)} />
+        ))}
+        {chosen.length === 0 && (
+          <PickPdf
+            label="Choose the new PDF"
+            onPick={(picked) => {
+              setChosen(picked.slice(0, 1));
+              setProblem(undefined);
+            }}
+          />
+        )}
+      </Flow>
+    );
+
   return (
     <Flow {...shared} at={0} next={busy ? "Sending…" : "Read them"} onNext={read} skip={isNew ? { label: "Not now", onSkip: close } : undefined}>
       <StepHeading sub={isNew ? `${game.name} is in the Library. Give it the Rulebook now, or later from its page.` : "One Game can have several: a rulebook, a learn-to-play booklet, errata."}>
@@ -102,7 +190,9 @@ export function RulebookFlow({ game }: { game: Game }) {
           <DocRow key={document.id} document={document} />
         ))}
         {chosen.map((file) => (
-          <FileRow key={`${file.name}/${file.size}`} file={file} onTakeOut={() => setChosen(chosen.filter((one) => one !== file))} />
+          <FileRow key={`${file.name}/${file.size}`} file={file} onTakeOut={() => takeOut(file)}>
+            <KindSelect label={`${file.name} is marked`} value={kindOf(file)} onChange={(kind) => setKinds((set) => new Map(set).set(file, kind))} />
+          </FileRow>
         ))}
       </div>
       <PickPdf
@@ -113,6 +203,50 @@ export function RulebookFlow({ game }: { game: Game }) {
           setProblem(undefined);
         }}
       />
+      <div className="mt-3">
+        <ErrataNote />
+      </div>
+    </Flow>
+  );
+}
+
+type UnreadableProps = {
+  flow: Pick<React.ComponentProps<typeof Flow>, "title" | "steps" | "at" | "closeLabel" | "onClose" | "problem" | "busy">;
+  title: string;
+  detail: string;
+  lock?: boolean;
+  fileName: string;
+  documents: RulebookDocument[];
+  game: string;
+  next: string;
+  onNext: () => void;
+  onLeaveOut: () => void;
+};
+
+/** A file that couldn't be read: which it is, what to do, and what still works. */
+function Unreadable({ flow, title, detail, lock, fileName, documents, game, next, onNext, onLeaveOut }: UnreadableProps) {
+  const ready = documents.find((document) => document.state === "ready");
+  return (
+    <Flow {...flow} next={next} onNext={onNext} skip={{ label: "Leave it out", onSkip: onLeaveOut }}>
+      <div role="alert" className="flex flex-col items-center text-center">
+        <ClosedTome lock={lock} size={126} />
+        <h1 className="mt-4 text-balance font-sc text-[28px] font-bold leading-tight">{title}</h1>
+        <p className="mt-1 break-all font-sans text-[15px] text-muted">{fileName}</p>
+        <p className="mt-3 max-w-md text-pretty font-serif text-[18px] leading-snug">{detail}</p>
+      </div>
+      {documents.length > 0 && (
+        <div className="mt-7 space-y-2">
+          <h2 className="font-sc text-[14px] tracking-[.14em] text-muted">{game}&apos;s documents</h2>
+          {documents.map((document) => (
+            <DocRow key={document.id} document={document} />
+          ))}
+          {ready && (
+            <p className="pt-1 font-sans text-[14px] leading-snug text-muted">
+              Leave it out and {game} still answers from {ready.name}. You can add this one later from About.
+            </p>
+          )}
+        </div>
+      )}
     </Flow>
   );
 }

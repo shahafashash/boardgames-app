@@ -5,7 +5,7 @@ import { sought } from "../../shared/words.ts";
 import type { openRulebooks } from "../rulebooks/index.ts";
 import { passage } from "./index.ts";
 import { rank } from "./keyword.ts";
-import { namedChapters, referrers } from "./links.ts";
+import { alongWith, namedChapters } from "./links.ts";
 import { dot, type openVectors } from "./vectors.ts";
 
 /** The numbers of the search, to be tuned by the quality check (#110). */
@@ -24,6 +24,8 @@ export const LIMITS = {
   /** Further places for linked Rules it scores at least `linkedScore`. */
   linked: 2,
   linkedScore: 0.5,
+  /** The most general Rules added because a picked Rule changes them. */
+  general: 2,
 };
 export type Limits = typeof LIMITS;
 
@@ -35,6 +37,8 @@ const TEXT_MAX = 2400;
 export type ModelRule = FoundRule & {
   /** Its number, title, headings and words. */
   text: string;
+  /** The general Rules it changes, for a faction or character. */
+  changes: { id: number }[];
 };
 
 type Rulebooks = ReturnType<typeof openRulebooks>;
@@ -98,8 +102,9 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
 
       const byId = new Map(all.map((rule) => [rule.id, rule]));
       const books = [...new Set(all.map((rule) => rule.book.id))].map((id) => all.filter((rule) => rule.book.id === id));
-      const links = new Map(books.flatMap((rules) => [...referrers(rules.map((r) => ({ ...r, text: r.doc })))]));
-      const linked = new Set(candidates.flatMap((rule) => links.get(rule.id) ?? []));
+      const links = rulebooks.links(gameId);
+      const along = alongWith(links);
+      const linked = new Set(candidates.flatMap((rule) => along.get(rule.id) ?? []));
       for (const rules of books) {
         for (const chapter of namedChapters(rules, question)) {
           const inIt = new Set(chapter);
@@ -112,11 +117,20 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
       const scored = await scores(question, pool);
       const best = order(scored);
       const more = best.slice(at.best).filter((i) => linked.has(pool[i]!.id) && scored[i]! >= at.linkedScore);
-      return [...best.slice(0, at.best), ...more.slice(0, at.linked)].map((i) => {
-        const { id, number, title, book, page, doc } = pool[i]!;
+      const picked = [...best.slice(0, at.best), ...more.slice(0, at.linked)].map((i) => pool[i]!);
+      const corrections = (rule: One) => links.get(rule.id)?.correctedBy ?? [];
+      const changes = (rule: One) => links.get(rule.id)?.changes ?? [];
+      // An exception is read with the general Rule it changes, and errata wins: whatever corrects a
+      // Rule comes right after it.
+      const general = picked.flatMap((rule) => changes(rule).map((one) => byId.get(one.id)!)).filter((rule) => !picked.includes(rule));
+      const relied = [...picked, ...[...new Set(general)].slice(0, at.general)];
+      const chosen = new Set(relied.flatMap((rule) => [rule, ...corrections(rule).map((note) => byId.get(note.id)!)]));
+      return [...chosen].map((rule) => {
+        const { id, number, title, book, page, doc } = rule;
         // It was there a moment ago; a document being replaced takes its Rules with it.
         const areas = rulebooks.rule(id)?.rule.areas ?? [];
-        return { id, number, title, book, page, areas, text: doc.slice(0, TEXT_MAX) };
+        const correctedBy = corrections(rule).map((note) => ({ id: note.id, book: note.book, text: note.text }));
+        return { id, number, title, book, page, areas, correctedBy, changes: changes(rule).map(({ id }) => ({ id })), text: doc.slice(0, TEXT_MAX) };
       });
     },
   };

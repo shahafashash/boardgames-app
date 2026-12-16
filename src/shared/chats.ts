@@ -10,6 +10,8 @@ export type FoundRule = {
   page: number;
   /** Where on that page it is printed. */
   areas: Area[];
+  /** The errata notes that correct it: they win over its words. */
+  correctedBy: { id: number; book: string; text: string }[];
 };
 
 /** The one headline every answer has. Only the Rulebook earns a Verdict. */
