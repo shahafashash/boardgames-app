@@ -39,6 +39,22 @@ async function isPdf(path: string) {
 }
 
 export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => boolean, maxBytes = PDF_MAX_BYTES): Route[] {
+  const gone = () => turnedAway(404, { problem: "game-gone" });
+
+  /** Takes the PDF being sent, under the name it came with, and hands it to `taken`. */
+  async function pdf(req: IncomingMessage, taken: (path: string, fileName: string) => Reply) {
+    const fileName = asked(req).get("name")?.split(/[/\\]/).at(-1)!.trim().slice(-FILE_NAME_MAX);
+    if (!fileName) return notUnderstood();
+    const path = rulebooks.uploadPath();
+    try {
+      if (!(await receive(req, path, maxBytes))) return turnedAway(413, { problem: "too-big" });
+      if (!(await isPdf(path))) return turnedAway(415, { problem: "not-a-pdf" });
+      return taken(path, fileName);
+    } finally {
+      await rm(path, { force: true });
+    }
+  }
+
   return [
     { method: "GET", path: "/api/rulebooks/games", handle: () => ({ status: 200, body: { games: rulebooks.gamesWithOne() } }) },
     { method: "GET", path: "/api/rulebooks", handle: ({ req }) => ({ status: 200, body: { documents: rulebooks.list(Number(asked(req).get("game"))) } }) },
@@ -46,22 +62,49 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
       method: "POST",
       path: "/api/rulebooks",
       upload: "application/pdf",
-      handle: async ({ req, me }) => {
+      handle: ({ req, me }) => {
         const gameId = Number(asked(req).get("game"));
-        const fileName = asked(req).get("name")?.split(/[/\\]/).at(-1)!.trim().slice(-FILE_NAME_MAX);
-        if (!fileName) return notUnderstood();
-        const gone = () => turnedAway(404, { problem: "game-gone" });
         if (!hasGame(gameId)) return gone();
-        const path = rulebooks.uploadPath();
-        try {
-          if (!(await receive(req, path, maxBytes))) return turnedAway(413, { problem: "too-big" });
-          if (!(await isPdf(path))) return turnedAway(415, { problem: "not-a-pdf" });
-          // It may have been removed while the PDF was on its way.
-          if (!hasGame(gameId)) return gone();
-          return { status: 201, body: { document: rulebooks.add(gameId, fileName, path, me.member.name) } };
-        } finally {
-          await rm(path, { force: true });
-        }
+        // It may have been removed while the PDF was on its way.
+        return pdf(req, (path, fileName) => (hasGame(gameId) ? { status: 201, body: { document: rulebooks.add(gameId, fileName, path, me.member.name) } } : gone()));
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/draft",
+      upload: "application/pdf",
+      handle: ({ req, me }) => pdf(req, (path, fileName) => ({ status: 201, body: { draft: rulebooks.addDraft(fileName, path, me.member.name) } })),
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/claim",
+      handle: ({ body }) => {
+        const gameId = Number(body.gameId);
+        if (!hasGame(gameId)) return gone();
+        const document = rulebooks.claim(String(body.draft), gameId);
+        return document ? { status: 201, body: { document } } : turnedAway(404, { problem: "draft-gone" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/discard",
+      handle: ({ body }) => (rulebooks.discard(String(body.draft)), { status: 200 }),
+    },
+    {
+      method: "GET",
+      path: "/api/rulebooks/outline",
+      handle: ({ req }) => {
+        const check = rulebooks.outline(Number(asked(req).get("id")));
+        return check ? { status: 200, body: check } : { status: 404 };
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/outline",
+      handle: ({ body }) => {
+        const outcome = rulebooks.settle(Number(body.id), body.levels);
+        if (outcome === "no-fit") return notUnderstood();
+        return outcome === "saved" ? { status: 200 } : { status: 409, body: { problem: "settled" } };
       },
     },
     { method: "GET", path: "/api/rules", handle: ({ req }) => ({ status: 200, body: { books: rulebooks.books(Number(asked(req).get("game"))) } }) },

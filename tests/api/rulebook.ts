@@ -6,7 +6,7 @@ import type { ServerOptions } from "../../src/server/app.ts";
 
 export const fakeDocling = [process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))];
 
-type Line = { label?: string; text: string; marker?: string; page?: number; column?: 0 | 1; cells?: string[][]; across?: [number, number] };
+type Line = { label?: string; text: string; marker?: string; page?: number; column?: 0 | 1; cells?: string[][]; across?: [number, number]; height?: number; pictured?: boolean };
 
 export const heading = (text: string, more: Partial<Line> = {}): Line => ({ label: "section_header", text, ...more });
 export const item = (text: string, more: Partial<Line> = {}): Line => ({ label: "list_item", text, ...more });
@@ -19,19 +19,21 @@ export function doclingJson(lines: Line[]) {
   const tables: unknown[] = [];
   const height = new Map<string, number>();
   const pages: Record<string, unknown> = {};
-  const children = lines.map(({ label, text, marker, page = 2, column = 0, cells, across }) => {
+  const pictures: unknown[] = [];
+  const children = lines.map(({ label, text, marker, page = 2, column = 0, cells, across, height: tall = 15, pictured }) => {
     const at = height.get(`${page}/${column}`) ?? 0;
     height.set(`${page}/${column}`, at + 1);
     pages[page] = { size: { width: 600, height: 800 }, page_no: page };
     const [l, r] = across ?? [40 + column * 280, 280 + column * 280];
-    const prov = [{ page_no: page, bbox: { l, t: 760 - at * 20, r, b: 745 - at * 20, coord_origin: "BOTTOMLEFT" } }];
+    const prov = [{ page_no: page, bbox: { l, t: 760 - at * 20, r, b: 760 - at * 20 - tall, coord_origin: "BOTTOMLEFT" } }];
     if (cells) {
       const table_cells = cells.flatMap((row, r) => row.map((cell, c) => ({ text: cell, start_row_offset_idx: r, start_col_offset_idx: c })));
       return { $ref: `#/tables/${tables.push({ label, prov, data: { table_cells }, children: [] }) - 1}` };
     }
-    return { $ref: `#/texts/${texts.push({ label, text, marker, prov, children: [] }) - 1}` };
+    const ref = { $ref: `#/texts/${texts.push({ label, text, marker, prov, children: [] }) - 1}` };
+    return pictured ? { $ref: `#/pictures/${pictures.push({ label: "picture", prov, children: [ref] }) - 1}` } : ref;
   });
-  return { body: { children }, texts, tables, groups: [], pictures: [], pages };
+  return { body: { children }, texts, tables, groups: [], pictures, pages };
 }
 
 export const pdf = (script: { pages?: number; document?: unknown; error?: string; hold?: string }) => `%PDF-1.7\n${JSON.stringify(script)}`;

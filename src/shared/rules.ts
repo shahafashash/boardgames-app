@@ -77,6 +77,12 @@ export type RuleWithBook = {
   sheets: PageOfRules[];
 };
 
-export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" };
+export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" };
+
+/** A line of the outline check: a heading a Member can move, or an example that joins the Rule above. */
+export type OutlineRow = { title: string; number: string | null; page: number; level: number; example: boolean };
+
+/** `numbered`: it numbers some of its clauses, but not as a whole tree. */
+export type OutlineCheck = { gameId: number; name: string; numbered: boolean; rows: OutlineRow[] };
 
 export const PDF_MAX_BYTES = 200 * 1024 * 1024;

@@ -3,13 +3,23 @@
 // too ("G.4"); a heading is a Rule when it has words of its own. The numbers give the outline.
 import type { Area, Heading, OutlineNode, Rule } from "../../shared/rules.ts";
 import type { Line } from "./docling.ts";
+import { cutByHeadings } from "./headings.ts";
 
 /** A Rule before it is saved: the outline points at it by its place in the list. */
 export type CutRule = Omit<Rule, "id" | "documentId">;
 
+/** A place in the outline as cut: `rule` is the Rule's place in the list. */
+export type CutNode = OutlineNode & {
+  /** A glossary entry, FAQ answer or table: it goes wherever its heading goes. */
+  entry?: true;
+  /** A heading that only marks an example, which is part of the Rule before it. */
+  example?: true;
+  children: CutNode[];
+};
+
 export type Cut = {
   rules: CutRule[];
-  outline: OutlineNode[];
+  outline: CutNode[];
   /** Whether the numbers form a complete tree, so nobody need check the outline. */
   complete: boolean;
 };
@@ -18,22 +28,22 @@ export type Cut = {
  * A numbered heading smaller than this, its own line included, is only a label. #15 measured
  * "about 20 tokens" with a model's tokenizer; our coarser count gives the same headings at 18.
  */
-const HEADING_SIZE_MIN = 18;
+export const HEADING_SIZE_MIN = 18;
 /** A clause's opening words up to a full stop are its name, when they are this short. */
 const TITLE_MAX = 60;
 
 /** "9. Vagabond" or "A. Advanced Setup", on a heading. */
 const SECTION = /^(\d{1,3}|[A-Z])\.\s+(\S.*)$/s;
 /** "9.2", "9.2.9" or "G.4". */
-const DOTTED = /^((?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2})\.?\s+(\S.*)$/s;
+export const DOTTED = /^((?:\d{1,3}|[A-Z])(?:\.\d{1,3}){1,2})\.?\s+(\S.*)$/s;
 /** "II Agitate" or "b The Vagabond", under the clause before. */
 const SUB = /^([IVX]{1,5}|[a-z])[.)]?\s+(\S.*)$/s;
 const QUESTION = /^Q\d+[.:]\s*(\S.*)$/s;
 /** Pages that only list or repeat other Rules. */
-const BACK_MATTER = /^(credits|index|key rules)\b/i;
-const CONTENTS = /^(table of )?contents$/i;
+export const BACK_MATTER = /^(credits|index|key rules)\b/i;
+export const CONTENTS = /^(table of )?contents$/i;
 /** A stray icon or page number. */
-const NOISE = /^[\W\d_]{0,6}$/;
+export const NOISE = /^[\W\d_]{0,6}$/;
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
@@ -50,7 +60,7 @@ type Unit = {
 };
 
 /** Roughly tokens: words, digits and marks. */
-const size = (text: string) => text.match(/\p{L}+|\p{N}|[^\s\p{L}\p{N}]/gu)?.length ?? 0;
+export const size = (text: string) => text.match(/\p{L}+|\p{N}|[^\s\p{L}\p{N}]/gu)?.length ?? 0;
 
 /** Splits a clause's line into its name and the rest. */
 function named(line: string): { title: string; rest: string } {
@@ -65,7 +75,7 @@ function named(line: string): { title: string; rest: string } {
 const withoutIcon = (title: string) => title.replace(/\s+([A-Z])\1$/, "");
 
 /** Adds a line's place to a Rule's, joining it to what is already in the same column. */
-function place(unit: Unit, area: Area | null) {
+export function place(unit: { areas: Area[]; pages: number[] }, area: Area | null) {
   if (!area) return;
   if (!unit.pages.includes(area.page)) unit.pages.push(area.page);
   const column = unit.areas.find((a) => a.page === area.page && Math.min(a.x1, area.x1) - Math.max(a.x0, area.x0) > Math.min(a.x1 - a.x0, area.x1 - area.x0) / 2);
@@ -167,8 +177,16 @@ function completeTree(numbers: string[]) {
   return children.size > 0 && [...children.values()].every((ends) => ends.sort((a, b) => a - b).every((end, i) => end === i + 1));
 }
 
-export function cut(lines: Line[]): Cut {
+/** A Rulebook with its clauses numbered is cut at its numbers, any other at its headings. */
+export function cutBook(lines: Line[]): Cut {
   const all = units(lines);
+  const dotted = all.filter((unit) => unit.number?.includes(".")).length;
+  const bare = all.filter((unit) => !unit.number && unit.heading).length;
+  return dotted > 0 && dotted >= bare ? cut(all) : cutByHeadings(lines);
+}
+
+/** The Rules and outline of a numbered Rulebook (#15). */
+function cut(all: Unit[]): Cut {
   const numbers = all.flatMap((unit) => (unit.number ? [unit.number] : []));
   const hasChildren = new Set(numbers.map(parentOf));
 
