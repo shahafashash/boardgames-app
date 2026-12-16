@@ -8,6 +8,7 @@ import { About } from "./about";
 import { BackHeader } from "./back-header";
 import { Crest } from "./crest";
 import { RulebookSection } from "../rules/section";
+import { TableBadge } from "../table/table-badge";
 
 const sections = [
   { key: "ask", label: "Ask", icon: MessagesSquare },
@@ -25,7 +26,10 @@ export function GamePage({ game }: { game: Game }) {
       <BackHeader title={game.name} />
       <div className="flex items-center gap-4">
         <Crest game={game} size={72} />
-        <h1 className="min-w-0 break-words font-sc text-[36px] font-bold leading-none tracking-wide lg:text-[48px]">{game.name}</h1>
+        <div className="min-w-0">
+          <h1 className="break-words font-sc text-[36px] font-bold leading-none tracking-wide lg:text-[48px]">{game.name}</h1>
+          <TableBadge game={game} />
+        </div>
       </div>
       <div
         role="tablist"

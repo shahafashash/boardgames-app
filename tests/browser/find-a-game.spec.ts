@@ -139,7 +139,8 @@ test("a Member narrows the Library on a phone", async ({ page }) => {
 });
 
 test.describe("on a laptop", () => {
-  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false });
+  // Wide enough for the Modes column.
+  test.use({ viewport: { width: 1600, height: 900 }, isMobile: false });
 
   test("the table sorts by its columns", async ({ page }) => {
     await library(page);

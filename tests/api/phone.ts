@@ -29,7 +29,7 @@ export async function app(options: Partial<ServerOptions> = {}) {
 /** One phone: it keeps its own cookies, as a browser would. */
 export function phone(url: string) {
   let cookie = "";
-  return async function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  async function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const response = await fetch(url + path, {
       method,
       headers: {
@@ -43,5 +43,7 @@ export function phone(url: string) {
     if (setCookie) cookie = setCookie.split(";")[0]!;
     const text = await response.text();
     return { status: response.status, body: text ? JSON.parse(text) : undefined, setCookie, text };
-  };
+  }
+  /** What a browser would send with the live connection too. */
+  return Object.assign(send, { url, cookie: () => cookie });
 }

@@ -92,6 +92,10 @@ describe("with its Expansions", () => {
     expect(fitted(has(x("Clockwork", { minPlayers: 1 })), { players: 1 })).toEqual({ needs: ["Clockwork"], unsure: [] });
   });
 
+  it("names the first, A to Z, of two that would each do", () => {
+    expect(fitted(has(x("Marauder", { maxPlayers: 6 }), x("Riverfolk", { maxPlayers: 6 })), { players: 6 })).toEqual({ needs: ["Marauder"], unsure: [] });
+  });
+
   it("names none when it fits without", () => {
     expect(fitted(has(x("Riverfolk", { maxPlayers: 6 })), { players: 4 })).toEqual(alone);
   });

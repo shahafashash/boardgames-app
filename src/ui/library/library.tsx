@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ScrollText, Search } from "lucid
 import { find, loosen, NOTHING, type Found, type Wanted } from "@/shared/find";
 import { bigButton, Empty, PageTitle } from "../kit";
 import { EmptyShelf } from "../plates";
+import { GameMenu, OnTableMark } from "../table/game-menu";
 import { Crest } from "./crest";
 import { countLine, needsLine, unsureLine } from "./filter-text";
 import { FilterChips } from "./filters";
@@ -113,11 +114,14 @@ function Ledger({ found, rulebooks }: { found: Found[]; rulebooks: ReadonlySet<n
   return (
     <ul className="mt-2 divide-y divide-line border-y border-line lg:hidden">
       {found.map(({ game, ...why }) => (
-        <li key={game.id}>
-          <Link href={`/library/${game.id}`} className="flex min-h-[68px] items-center gap-3 py-2">
+        <li key={game.id} className="flex items-center gap-1">
+          <Link href={`/library/${game.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2">
             <Crest game={game} size={34} />
             <span className="min-w-0 flex-1">
-              <span className="block break-words font-serif text-[19px] font-bold leading-tight">{game.name}</span>
+              <span className="block break-words font-serif text-[19px] font-bold leading-tight">
+                {game.name}
+                <OnTableMark gameId={game.id} />
+              </span>
               <span className="block font-sans text-[13px] text-muted">
                 {statsLine(game)}
                 {rulebooks.has(game.id) && " · Rulebook"}
@@ -125,6 +129,7 @@ function Ledger({ found, rulebooks }: { found: Found[]; rulebooks: ReadonlySet<n
               <Why found={{ game, ...why }} />
             </span>
           </Link>
+          <GameMenu game={game} />
         </li>
       ))}
     </ul>
@@ -133,13 +138,16 @@ function Ledger({ found, rulebooks }: { found: Found[]; rulebooks: ReadonlySet<n
 
 const orNotSet = (text: string | null) => text ?? <span className="text-muted">{NOT_SET}</span>;
 
-const COLUMNS: { by: Column; title: string; wide?: boolean }[] = [
+/** Which columns there is room for: the table goes by its own width, which the dock takes from. */
+const ROOM = { rules: "hidden @xl:table-cell", modes: "hidden @3xl:table-cell" };
+
+const COLUMNS: { by: Column; title: string; room?: string }[] = [
   { by: "name", title: "Game" },
   { by: "players", title: "Players" },
   { by: "time", title: "Time" },
   { by: "weight", title: "Weight" },
-  { by: "modes", title: "Modes", wide: true },
-  { by: "rules", title: "Rules" },
+  { by: "modes", title: "Modes", room: ROOM.modes },
+  { by: "rules", title: "Rules", room: ROOM.rules },
 ];
 
 type TableProps = { found: Found[]; rulebooks: ReadonlySet<number>; order: Order; sort: (order: Order) => void };
@@ -147,45 +155,55 @@ type TableProps = { found: Found[]; rulebooks: ReadonlySet<number>; order: Order
 function Table({ found, rulebooks, order, sort }: TableProps) {
   const router = useRouter();
   return (
-    <table className="mt-2 hidden w-full border-collapse font-sans text-[15px] lg:table">
-      <thead>
-        <tr className="border-b border-line text-left font-sc text-[14px] tracking-wider text-muted">
-          {COLUMNS.map(({ by, title, wide }) => {
-            const Arrow = order.by !== by ? ArrowUpDown : order.down ? ArrowDown : ArrowUp;
-            return (
-              <th
-                key={by}
-                aria-sort={order.by !== by ? undefined : order.down ? "descending" : "ascending"}
-                className={`pr-4 font-normal first:pl-2 ${wide ? "hidden xl:table-cell" : ""}`}
-              >
-                <button type="button" onClick={() => sort({ by, down: order.by === by && !order.down })} className="flex min-h-11 items-center gap-1">
-                  {title} <Arrow size={13} aria-hidden className={order.by === by ? "text-gold" : "opacity-50"} />
-                </button>
-              </th>
-            );
-          })}
-        </tr>
-      </thead>
-      <tbody>
-        {found.map(({ game, ...why }) => (
-          <tr key={game.id} onClick={() => router.push(`/library/${game.id}`)} className="cursor-pointer border-b border-line hover:bg-bg-2 [&>td]:pr-4">
-            <td className="py-2.5 pl-2">
-              <Link href={`/library/${game.id}`} onClick={(event) => event.stopPropagation()} className="flex items-center gap-3">
-                <Crest game={game} size={30} />
-                <span>
-                  <span className="block font-serif text-[18px] font-bold leading-tight">{game.name}</span>
-                  <Why found={{ game, ...why }} />
-                </span>
-              </Link>
-            </td>
-            <td className="whitespace-nowrap">{playersText(game)}</td>
-            <td className="whitespace-nowrap">{orNotSet(timeText(game))}</td>
-            <td className="whitespace-nowrap">{orNotSet(weightText(game))}</td>
-            <td className="hidden xl:table-cell">{orNotSet(game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || null)}</td>
-            <td>{rulebooks.has(game.id) ? <ScrollText size={17} className="text-gold" aria-label="Has a Rulebook" /> : <span className="text-muted">—</span>}</td>
+    <div className="@container mt-2 hidden lg:block">
+      <table className="w-full border-collapse font-sans text-[15px]">
+        <thead>
+          <tr className="border-b border-line text-left font-sc text-[14px] tracking-wider text-muted">
+            {COLUMNS.map(({ by, title, room = "" }) => {
+              const Arrow = order.by !== by ? ArrowUpDown : order.down ? ArrowDown : ArrowUp;
+              return (
+                <th
+                  key={by}
+                  aria-sort={order.by !== by ? undefined : order.down ? "descending" : "ascending"}
+                  className={`pr-2 font-normal first:pl-2 @xl:pr-4 ${room}`}
+                >
+                  <button type="button" onClick={() => sort({ by, down: order.by === by && !order.down })} className="flex min-h-11 items-center gap-1">
+                    {title} <Arrow size={13} aria-hidden className={order.by === by ? "text-gold" : "hidden opacity-50 @xl:block"} />
+                  </button>
+                </th>
+              );
+            })}
+            <th />
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {found.map(({ game, ...why }) => (
+            <tr key={game.id} onClick={() => router.push(`/library/${game.id}`)} className="cursor-pointer border-b border-line hover:bg-bg-2 [&>td]:pr-2 @xl:[&>td]:pr-4">
+              <td className="py-2.5 pl-2">
+                <Link href={`/library/${game.id}`} onClick={(event) => event.stopPropagation()} className="flex items-center gap-3">
+                  <Crest game={game} size={30} />
+                  <span>
+                    <span className="block font-serif text-[18px] font-bold leading-tight">
+                      {game.name}
+                      <OnTableMark gameId={game.id} />
+                      {rulebooks.has(game.id) && <ScrollText size={15} className="ml-1.5 inline text-gold @xl:hidden" aria-label="Has a Rulebook" />}
+                    </span>
+                    <Why found={{ game, ...why }} />
+                  </span>
+                </Link>
+              </td>
+              <td className="whitespace-nowrap">{playersText(game)}</td>
+              <td className="whitespace-nowrap">{orNotSet(timeText(game))}</td>
+              <td className="whitespace-nowrap">{orNotSet(weightText(game))}</td>
+              <td className={ROOM.modes}>{orNotSet(game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || null)}</td>
+              <td className={ROOM.rules}>{rulebooks.has(game.id) ? <ScrollText size={17} className="text-gold" aria-label="Has a Rulebook" /> : <span className="text-muted">—</span>}</td>
+              <td className="w-11">
+                <GameMenu game={game} beside />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
