@@ -3,17 +3,11 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { Check, FileText } from "lucide-react";
-import { STAGES, type ReadingProblem, type RulebookDocument, type Stage } from "@/shared/rules";
+import { STAGES, type RulebookDocument, type Stage } from "@/shared/rules";
 import { bigButton } from "../kit";
+import { KIND_LABEL, PROBLEM, unreadLine } from "./kinds";
 
 const STAGE_LABEL: Record<Stage, string> = { pages: "Reading the pages", clauses: "Finding the numbered clauses", rules: "Cutting it into Rules" };
-
-const PROBLEM: Record<ReadingProblem, string> = {
-  locked: "It's locked with a password. Add a copy without one.",
-  damaged: "The file is damaged. Add another copy.",
-  "no-rules": "No Rules were found in it. Add another copy.",
-  "no-reader": "The laptop isn't set up to read Rulebooks. Set it up, then add it again.",
-};
 
 const TAG: Record<RulebookDocument["state"], string> = {
   waiting: "Waiting",
@@ -25,8 +19,8 @@ const TAG: Record<RulebookDocument["state"], string> = {
 
 const duration = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`);
 
-export function DocRow({ document }: { document: RulebookDocument }) {
-  const { name, fileName, pages, state, rules, problem } = document;
+export function DocRow({ document, children }: { document: RulebookDocument; children?: React.ReactNode }) {
+  const { name, fileName, pages, state, rules, problem, unread, kind } = document;
   const wrong = state === "failed" || state === "check";
   return (
     <div className={`rounded-md border bg-bg-2 px-3 py-2.5 ${state === "failed" ? "border-blood" : "border-line"}`}>
@@ -38,13 +32,19 @@ export function DocRow({ document }: { document: RulebookDocument }) {
             {fileName}
             {pages ? ` · ${pages} pages` : ""}
           </div>
+          {!children && <div className="font-sc text-[13px] text-muted">{KIND_LABEL[kind]}</div>}
         </div>
         <span className={`shrink-0 text-right font-sans text-[12.5px] ${wrong ? "text-blood" : "text-muted"}`}>
           {TAG[state]}
-          {state === "ready" && <span className="block">{rules} Rules</span>}
+          {state === "ready" && <span className="block">{rules === 1 ? "1 Rule" : `${rules} Rules`}</span>}
         </span>
       </div>
-      {problem && <p className="mt-2 font-sans text-[14px] leading-snug">{PROBLEM[problem]}</p>}
+      {problem && (
+        <p className="mt-2 font-sans text-[14px] leading-snug">
+          {PROBLEM[problem].title}. {PROBLEM[problem].detail}
+        </p>
+      )}
+      {unread.length > 0 && (state === "ready" || state === "check") && <p className="mt-2 font-sans text-[14px] leading-snug">{unreadLine(unread)}</p>}
       {state === "check" && (
         <>
           <p className="mt-2 font-sans text-[14px] leading-snug">Its Rules open once the outline is saved or accepted.</p>
@@ -53,6 +53,7 @@ export function DocRow({ document }: { document: RulebookDocument }) {
           </Link>
         </>
       )}
+      {children}
     </div>
   );
 }
@@ -86,7 +87,9 @@ function Progress({ document }: { document: RulebookDocument }) {
           </li>
         ))}
       </ol>
-      <p className="mt-3 font-sans text-[13px] leading-snug text-muted">You can leave this screen. It goes on reading.</p>
+      <p className="mt-3 font-sans text-[13px] leading-snug text-muted">
+        You can leave this screen. It goes on reading.{document.replaces !== null && " The old copy stays until this one is read."}
+      </p>
     </div>
   );
 }

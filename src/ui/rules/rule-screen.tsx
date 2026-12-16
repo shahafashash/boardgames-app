@@ -2,15 +2,16 @@
 // One Rule: its path, number, title and page, then its own words and sub-clauses, and the printed
 // page it came from: under them on a phone, beside them on a laptop.
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Game } from "@/shared/library";
-import type { Rule, RuleStep, RuleWithBook } from "@/shared/rules";
+import type { Rule, RuleLinks, RuleStep, RuleWithBook } from "@/shared/rules";
 import { call, CANT_REACH } from "../api";
 import { BackHeader } from "../library/back-header";
 import { PageBeside } from "./page";
+import { Corrected, Linked, Related } from "./rule-links";
 
 export function RuleScreen({ game }: { game: Game }) {
   const { rule } = useParams<{ rule: string }>();
@@ -40,7 +41,8 @@ export function RuleScreen({ game }: { game: Game }) {
       <div className="@container">
         <div className="mx-auto max-w-2xl @xl:grid @xl:max-w-none @xl:grid-cols-[minmax(0,1fr)_min(22rem,40%)] @xl:items-start @xl:gap-6">
           <div>
-            <Parchment key={found.rule.id} rule={found.rule} book={found.book.name} />
+            <Parchment key={found.rule.id} gameId={game.id} rule={found.rule} book={found.book.name} links={found.links} />
+            <Related gameId={game.id} links={found.links} />
             <nav aria-label="Rules in book order" className="mt-3 grid grid-cols-2 gap-2">
               <Step gameId={game.id} to={found.prev} />
               <Step gameId={game.id} to={found.next} forward />
@@ -78,7 +80,8 @@ function Step({ gameId, to, forward }: { gameId: number; to: RuleStep | null; fo
 const marked = /^[IVX]+$/;
 
 /** Lines of the text, with a table's rows ("a | b") set as the table they were. */
-function Words({ text }: { text: string }) {
+function Words({ text, gameId, refs }: { text: string; gameId: number; refs: RuleLinks["refs"] }) {
+  const linked = (words: string) => <Linked text={words} gameId={gameId} refs={refs} />;
   const blocks: (string | string[][])[] = [];
   for (const line of text ? text.split("\n") : []) {
     if (!line.includes(" | ")) blocks.push(line);
@@ -88,7 +91,7 @@ function Words({ text }: { text: string }) {
   return blocks.map((block, i) =>
     typeof block === "string" ? (
       <p key={i} className="mt-2 font-serif text-[19px] leading-relaxed first:mt-0">
-        {block}
+        {linked(block)}
       </p>
     ) : (
       <table key={i} className="mt-3 w-full border-collapse font-sans text-[15px] first:mt-0">
@@ -97,7 +100,7 @@ function Words({ text }: { text: string }) {
             <tr key={r} className="border-b border-page-muted/30">
               {row.map((cell, c) => (
                 <td key={c} className="py-1 pr-3 align-top">
-                  {cell}
+                  {linked(cell)}
                 </td>
               ))}
             </tr>
@@ -108,7 +111,12 @@ function Words({ text }: { text: string }) {
   );
 }
 
-function Parchment({ rule, book }: { rule: Rule; book: string }) {
+function Parchment({ gameId, rule, book, links }: { gameId: number; rule: Rule; book: string; links: RuleLinks }) {
+  // A reference to a sub-clause opens its clause at it.
+  const asked = useSearchParams().get("sub");
+  const at = asked === null ? null : Number(asked);
+  const sought = useRef<HTMLLIElement>(null);
+  useEffect(() => sought.current?.scrollIntoView({ block: "center" }), [at]);
   return (
     <motion.article initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="grain rounded-sm bg-page px-4 py-4 text-page-ink shadow-[0_14px_40px_rgba(0,0,0,.35)] sm:px-6">
       <p className="font-sans text-[13px] leading-snug text-page-muted">{rule.path.map((h) => (h.number ? `${h.number} ${h.title}` : h.title)).join(" › ") || book}</p>
@@ -120,13 +128,19 @@ function Parchment({ rule, book }: { rule: Rule; book: string }) {
         {book} · {rule.pages.length > 1 ? `pages ${rule.pages[0]}–${rule.pages.at(-1)}` : `page ${rule.page}`}
       </p>
       {(rule.text || rule.subs.length > 0) && <div className="my-3 h-px bg-page-muted/30" />}
-      <Words text={rule.text} />
+      <Corrected gameId={gameId} notes={links.correctedBy} />
+      <Words text={rule.text} gameId={gameId} refs={links.refs} />
       {rule.subs.length > 0 && (
         <ul aria-label="Sub-clauses" className="mt-3 space-y-2 border-l-2 border-[#8f241c]/30 pl-3">
           {rule.subs.map((sub, i) => (
-            <li key={i} className={`font-serif text-[17px] leading-snug ${marked.test(sub.mark) ? "" : "ml-5"}`}>
+            <li
+              key={i}
+              ref={i === at ? sought : undefined}
+              aria-current={i === at || undefined}
+              className={`font-serif text-[17px] leading-snug ${marked.test(sub.mark) ? "" : "ml-5"} aria-current:rounded-sm aria-current:bg-[#d9a520]/25`}
+            >
               <b className={`mr-1.5 text-[#8f241c] ${marked.test(sub.mark) ? "font-sc" : "font-serif"}`}>{sub.mark}</b>
-              {sub.text}
+              <Linked text={sub.text} gameId={gameId} refs={links.refs} />
             </li>
           ))}
         </ul>
