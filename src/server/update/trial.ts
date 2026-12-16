@@ -3,8 +3,10 @@
 // The contract, which must not change: exit 0 when this version is fit to switch to; otherwise a
 // line "trial: <what to tell the Host>" and exit 1.
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { appMigrations } from "../app.ts";
 import type { Env } from "../data-dir.ts";
 import { openDatabase } from "../db.ts";
@@ -34,7 +36,9 @@ export async function trial(dataDir: string, { appDir, env = process.env }: { ap
   await new Promise<void>((resolve) => stand.listen(0, "127.0.0.1", resolve));
   try {
     checkBuilt(appDir);
-    const { default: next } = await import("next");
+    // The Next that was installed for this version.
+    const found = createRequire(join(appDir, "package.json")).resolve("next");
+    const { default: next } = (await import(pathToFileURL(found).href)) as { default: typeof import("next").default };
     const pages = next({ dev: false, dir: appDir });
     await pages.prepare();
     const handle = pages.getRequestHandler();

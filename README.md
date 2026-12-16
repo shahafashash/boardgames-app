@@ -24,12 +24,19 @@ Reading Rulebooks needs Docling, which is Python: install [uv](https://docs.astr
 
 `GAMENIGHT_DATA_DIR` is the folder all saved data lives in (default `~/Library/Application Support/gamenight`; `npm run dev` uses a temporary one). `PORT` sets the port.
 
+## Releasing
+
+`gamenight update` takes the latest GitHub release. Set `version` in `package.json` (and the lock file: `npm version 0.2.0 --no-git-tag-version`), merge, then release that commit as `v0.2.0`.
+
+Three things in a release are used by the version before it, so keep them as they are: `src/server/update/trial.ts` (run on a copy of the data: exit 0, or `trial: <why>` and exit 1), `src/server/gamenight/cli.ts` (what starts), and the `build` and `setup:docling` scripts. `launch.ts` and `installed.ts` run from the Host's first clone and never get newer there: don't change the shape of `current.json` or `switch.json`.
+
 ## How it fits together
 
 ```
 src/server/app.ts      one HTTP server: /api is ours, the rest goes to the Next pages
 src/server/main.ts     the entry point for development and tests
 src/server/gamenight/  the `gamenight` command (bin/gamenight.js)
+src/server/update/     `gamenight update`, and the launcher that picks which version runs
 src/server/model/      the one way to Ollama
 src/server/laptop.ts   tells the laptop's own connections from a phone's
 src/server/<module>/   a module: index.ts is its interface, routes.ts puts it on the API

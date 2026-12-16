@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repo = fileURLToPath(new URL("../..", import.meta.url));
+// The source as written: in Stryker's sandbox, not its rewritten copy, which `edit` couldn't change.
+const repo = fileURLToPath(new URL("../..", import.meta.url)).replace(/\.stryker-tmp\/[^/]+\//, "");
 
 /** The app's own files, without what npm and the build add. */
 export async function copyApp(to: string, version = "0.1.0") {
@@ -81,7 +82,9 @@ export async function fakeGitHub() {
   let latest: { tag: string; packed: Buffer } | undefined;
   let answer: number | undefined;
   let cut = false;
+  let held: { path: string; asked: () => void } | undefined;
   const server = createHttpServer((req, res) => {
+    if (req.url === held?.path) return held!.asked(); // Never answered.
     if (answer) return void res.writeHead(answer).end("{}");
     if (!latest) return void res.writeHead(404).end("{}");
     if (req.url === "/latest")
@@ -100,6 +103,8 @@ export async function fakeGitHub() {
     /** A tag with no files behind it, for tags that must be refused before any download. */
     name: (tag: string) => void (latest = { tag, packed: Buffer.from("not a tarball") }),
     respond: (status: number) => void (answer = status),
+    /** Leaves a path unanswered, and settles when it is asked for. */
+    hold: (path: string) => new Promise<void>((asked) => (held = { path, asked })),
     cutDownloads: () => void (cut = true),
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
   };

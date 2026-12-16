@@ -1,69 +1,14 @@
 // The third test seam: `gamenight update`, with fake releases over real-shaped saved data.
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
-import { installation } from "../../src/server/update/installed.ts";
-import { updateGamenight, type UpdateOptions } from "../../src/server/update/index.ts";
 import { fakeOllama } from "../fakes/ollama.ts";
-import { copyApp, fakeGitHub, fakeNpm, freePort, type Release } from "../fakes/releases.ts";
-import { fakeTools, running } from "../fakes/tools.ts";
-import { app, freshDataDir, phone } from "./phone.ts";
-import { attach, fakeDocling, numbered, read, rulebook } from "./rulebook.ts";
-
-const APP = "src/server/app.ts";
-/** A release whose saved data is stored differently: one more migration, after all of today's. */
-const migration = (sql: string): Release["edit"] => ({
-  [APP]: (text) => text.replace("...rulebooksMigrations];", `...rulebooksMigrations, { id: "later-1", sql: ${JSON.stringify(sql)} }];`),
-});
-const converts = migration("ALTER TABLE games ADD COLUMN shelf TEXT; UPDATE games SET shelf = 'hall'");
-/** Changes real rows and then fails, as a conversion with a mistake in it would. */
-const failsToConvert = migration("DELETE FROM games; ALTER TABLE nowhere ADD COLUMN x TEXT");
-const wontStart: Release["edit"] = { [APP]: (text) => text.replace("}: ServerOptions) {", '}: ServerOptions) {\n  throw new Error("broken");') };
-
-/** The Host's laptop: the app as cloned, a Member's saved data, a fake GitHub and fake programs. */
-async function laptop({ saved = true } = {}) {
-  const home = realpathSync(await freshDataDir());
-  const appDir = join(home, "clone");
-  const dataDir = join(home, "gamenight");
-  await copyApp(appDir);
-  const github = await fakeGitHub();
-  onTestFinished(() => void github.close());
-  const tools = await fakeTools();
-  onTestFinished(tools.remove);
-  await fakeNpm(tools.env.PATH);
-  const said: string[] = [];
-  const env = { ...tools.env, GAMENIGHT_RELEASES: github.url, OLLAMA_HOST: `127.0.0.1:${await freePort()}` };
-  const options: UpdateOptions = { dataDir, appDir, env, port: await freePort(), say: (line) => void said.push(line) };
-  if (saved) await save(dataDir);
-  const update = (more: Partial<UpdateOptions> = {}) => updateGamenight({ ...options, ...more });
-  const kept = async () => (await readdir(home)).filter((name) => name.startsWith("gamenight-before-"));
-  const current = () => readFile(join(`${dataDir}-app`, "current.json"), "utf8").then((text) => JSON.parse(text).tag as string, () => undefined);
-  return { home, appDir, dataDir, github, tools, said, env, options, update, kept, current };
-}
-
-/** Saved data as the app really makes it: a Member, a Game and a Rulebook read into Rules. */
-async function save(dataDir: string) {
-  const server = await app({ dataDir, docling: fakeDocling });
-  const maya = phone(server.url);
-  await maya("POST", "/api/members", { name: "Maya", pin: "4711" });
-  const { game } = (await maya("POST", "/api/games", { name: "Root", minPlayers: 2, maxPlayers: 4 })).body;
-  await attach(maya, game.id, rulebook(numbered));
-  await read(maya, game.id);
-  await server.close();
-}
-
-/** Everything in the database, and the names of the files beside it. */
-async function everything(dataDir: string) {
-  const db = new DatabaseSync(join(dataDir, "gamenight.db"));
-  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
-  const rows = Object.fromEntries(tables.map(({ name }) => [String(name), db.prepare(`SELECT * FROM "${String(name)}"`).all()]));
-  db.close();
-  return { rows, documents: (await readdir(join(dataDir, "documents"))).sort() };
-}
+import { fakeGitHub, freePort } from "../fakes/releases.ts";
+import { running } from "../fakes/tools.ts";
+import { APP, converts, everything, failsToConvert, laptop, save, wontStart } from "./update-laptop.ts";
 
 describe("gamenight update", { timeout: 60_000 }, () => {
   test("converts a copy of the data, switches to the new version and keeps the data as it was", async () => {
@@ -306,6 +251,36 @@ describe("gamenight update", { timeout: 60_000 }, () => {
     expect(existsSync(dataDir)).toBe(true);
   });
 
+  test("says so when Rulebook reading can't be set up for the new version", async () => {
+    const { update, github, appDir, current } = await laptop();
+    await mkdir(join(appDir, "tools", ".venv"), { recursive: true });
+    await github.publish({ tag: "v0.2.0", npm: { fail: "run setup:docling" } });
+
+    await expect(update()).rejects.toThrow("v0.2.0 couldn't be got ready.");
+    expect(await current()).toBeUndefined();
+  });
+
+  test.each(["/latest", "/tarball"])("Ctrl+C while waiting for %s says nothing changed", async (path) => {
+    const { update, github, current, env } = await laptop();
+    await github.publish({ tag: "v0.2.0" });
+    const stopping = new AbortController();
+    const asked = github.hold(path);
+
+    const updating = update({ signal: stopping.signal, env });
+    await asked;
+    stopping.abort();
+
+    await expect(updating).rejects.toThrow(path === "/latest" ? /abort/i : "Update stopped. Your saved data");
+    expect(await current()).toBeUndefined();
+  });
+
+  test("passes on what the new version says is wrong", async () => {
+    const { update, github } = await laptop();
+    await github.publish({ tag: "v0.2.0", edit: { "src/server/update/trial.ts": (t) => t.replace("  try {\n    openDatabase", '  throw new Stop("Only for the next one.");\n  try {\n    openDatabase') } });
+
+    await expect(update()).rejects.toThrow(/^Only for the next one\.\nWhat went wrong is in /);
+  });
+
   test.each(["ci", "run build"] as const)("Ctrl+C during %s stops everything and leaves things as they were", async (step) => {
     const { update, github, tools, dataDir, current } = await laptop();
     await github.publish({ tag: "v0.2.0", npm: { hang: step } });
@@ -324,158 +299,3 @@ describe("gamenight update", { timeout: 60_000 }, () => {
   });
 });
 
-/** The command as the Host types it, from the folder they cloned. */
-async function installed() {
-  const host = await laptop();
-  const model = await fakeOllama();
-  onTestFinished(() => void model.close());
-  const env = { ...host.env, OLLAMA_HOST: model.url, GAMENIGHT_DATA_DIR: host.dataDir, GAMENIGHT_PORT: String(host.options.port), GAMENIGHT_NAME: "testnight" };
-  // Installed and built, as docs/setup.md has it.
-  for (const step of [["ci"], ["run", "build"]]) execFileSync(join(env.PATH, "npm"), step, { cwd: host.appDir, env: env as unknown as NodeJS.ProcessEnv });
-
-  function type(...args: string[]) {
-    const command = spawn(process.execPath, [join(host.appDir, "bin", "gamenight.js"), ...args], { env: env as unknown as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    command.stdout.on("data", (chunk) => (output += chunk));
-    command.stderr.on("data", (chunk) => (output += chunk));
-    const exited = new Promise<number | null>((resolve) => command.once("exit", resolve));
-    onTestFinished(async () => {
-      // Ctrl+C, so that it takes its own programs with it.
-      command.kill("SIGINT");
-      await exited;
-    });
-    return {
-      command,
-      exited,
-      output: () => output,
-      shows: (text: string) => vi.waitFor(() => expect(output).toContain(text), { timeout: 30_000 }),
-    };
-  }
-  /** What the app that is running says about a Member signing in with the saved PIN. */
-  const signsIn = async () => (await phone(`http://127.0.0.1:${host.options.port}`)("POST", "/api/sign-ins", { memberId: 1, pin: "4711" })).status;
-  return { ...host, env, type, signsIn };
-}
-
-/** A release that says which version it is as it starts. */
-const announced = (tag: string): Release => ({
-  tag,
-  edit: { ...converts, "src/server/gamenight/index.ts": (t) => t.replace("say(`Game Night is running.", `say("This is ${tag}.");\n    say(\`Game Night is running.`) },
-});
-
-describe("the gamenight command and updates", { timeout: 90_000 }, () => {
-  test("update starts the new version, and so does gamenight from then on", async () => {
-    const { type, github, signsIn } = await installed();
-    await github.publish(announced("v0.2.0"));
-
-    const updating = type("update");
-    await updating.shows("Press Ctrl+C to end the night.");
-    expect(updating.output()).toContain("Updated to v0.2.0.");
-    expect(updating.output()).toContain("This is v0.2.0.");
-    expect(await signsIn()).toBe(200);
-    updating.command.kill("SIGINT");
-    expect(await updating.exited).toBe(0);
-    expect(updating.output()).toContain("Stopped. The model's memory is free.");
-
-    const later = type();
-    await later.shows("Press Ctrl+C to end the night.");
-    expect(later.output()).toContain("This is v0.2.0.");
-  });
-
-  test("update with nothing newer says so and starts nothing", async () => {
-    const { type } = await installed();
-
-    const updating = type("update");
-
-    expect(await updating.exited).toBe(0);
-    expect(updating.output()).toBe("Looking for a newer version.\nYou have the newest version, v0.1.0.\n");
-  });
-
-  test("gamenight never looks for an update by itself", async () => {
-    const { type, github, tools, current } = await installed();
-    await github.publish(announced("v0.2.0"));
-    const before = await tools.lines();
-
-    const night = type();
-    await night.shows("Press Ctrl+C to end the night.");
-
-    expect(night.output()).not.toContain("v0.2.0");
-    expect((await tools.lines()).filter((line) => line.startsWith("npm"))).toEqual(before);
-    expect(await current()).toBeUndefined();
-  });
-
-  test.each(["SIGINT", "SIGKILL"] as const)("an update interrupted with %s leaves an app that starts with all its data", async (signal) => {
-    const { type, github, tools, signsIn, dataDir } = await installed();
-    await github.publish({ tag: "v0.2.0", npm: { hang: "run build" } });
-    const before = await everything(dataDir);
-    const updating = type("update");
-    await vi.waitFor(() => readFile(`${tools.env.FAKE_LOG}.hung`), { timeout: 30_000 });
-
-    updating.command.kill(signal);
-    await updating.exited;
-
-    if (signal === "SIGINT") expect(updating.output()).toContain("Update stopped. Your saved data and the version you had are as they were.");
-    else process.kill(Number(await readFile(`${tools.env.FAKE_LOG}.hung`, "utf8")), "SIGKILL");
-    expect(await everything(dataDir)).toEqual(before);
-    await type().shows("Press Ctrl+C to end the night.");
-    expect(await signsIn()).toBe(200);
-  });
-
-  test("says what to type for anything else, and what to do when the updated app has gone", async () => {
-    const { type, github, dataDir } = await installed();
-    const wrong = type("upgrade");
-    expect(await wrong.exited).toBe(1);
-    expect(wrong.output()).toContain("gamenight update to get the newest version");
-
-    await github.publish(announced("v0.2.0"));
-    const first = type("update");
-    await first.shows("Press Ctrl+C to end the night.");
-    first.command.kill("SIGINT");
-    await first.exited;
-    await rm(join(`${dataDir}-app`, "versions", "v0.2.0"), { recursive: true });
-
-    const night = type();
-    expect(await night.exited).toBe(1);
-    expect(night.output()).toContain("The updated app is missing. Type gamenight update.");
-    await type("update").shows("This is v0.2.0.");
-  });
-});
-
-// A switch is two renames and a note of which version runs. Power can fail between any of them.
-describe("a switch that was cut off", () => {
-  async function cutOff(done: "nothing" | "data moved aside" | "new data in place" | "version noted") {
-    const home = await freshDataDir();
-    const data = join(home, "gamenight");
-    const saved = { data, converted: `${data}-converted`, kept: `${data}-before-v0.2.0` };
-    const make = async (dir: string, holds: string) => (await mkdir(dir), writeFile(join(dir, "holds"), holds));
-    await mkdir(`${data}-app`);
-    await writeFile(join(`${data}-app`, "switch.json"), JSON.stringify({ tag: "v0.2.0", ...saved }));
-    if (done === "nothing") await Promise.all([make(data, "old"), make(saved.converted, "new")]);
-    if (done === "data moved aside") await Promise.all([make(saved.kept, "old"), make(saved.converted, "new")]);
-    if (done === "new data in place" || done === "version noted") await Promise.all([make(saved.kept, "old"), make(data, "new")]);
-    if (done === "version noted") await writeFile(join(`${data}-app`, "current.json"), JSON.stringify({ tag: "v0.2.0" }));
-    const holds = (dir: string) => readFile(join(dir, "holds"), "utf8").catch(() => undefined);
-    return { app: installation(data), saved, holds };
-  }
-
-  test.each(["nothing", "data moved aside", "new data in place"] as const)("goes back to the old data and version (%s done)", async (done) => {
-    const { app, saved, holds } = await cutOff(done);
-
-    expect(app.toRun()).toBeUndefined();
-
-    expect(await holds(saved.data)).toBe("old");
-    // The converted copy is still there for the next update to replace.
-    expect(await holds(saved.converted)).toBe("new");
-    expect(app.toRun()).toBeUndefined();
-    expect(await holds(saved.data)).toBe("old");
-  });
-
-  test("stands once the new version is noted", async () => {
-    const { app, saved, holds } = await cutOff("version noted");
-
-    expect(app.toRun()).toBe(app.folder("v0.2.0"));
-
-    expect(await holds(saved.data)).toBe("new");
-    expect(await holds(saved.kept)).toBe("old");
-    expect(existsSync(join(app.home, "switch.json"))).toBe(false);
-  });
-});

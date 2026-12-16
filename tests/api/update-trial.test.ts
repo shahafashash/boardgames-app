@@ -1,0 +1,85 @@
+// What a new version does to show it is fit, run here in this process.
+import { execFileSync } from "node:child_process";
+import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { trial } from "../../src/server/update/trial.ts";
+import { fakeOllama } from "../fakes/ollama.ts";
+import type { Release } from "../fakes/releases.ts";
+import { app, phone } from "./phone.ts";
+import { everything, laptop } from "./update-laptop.ts";
+
+import { attach, fakeDocling, numbered, rulebook } from "./rulebook.ts";
+
+describe("a new version's trial of itself", { timeout: 60_000 }, () => {
+  async function fresh(npm: Release["npm"] = {}) {
+    const host = await laptop();
+    await writeFile(join(host.appDir, "fake-npm.json"), JSON.stringify(npm));
+    for (const step of [["ci"], ["run", "build"]]) execFileSync(join(host.env.PATH, "npm"), step, { cwd: host.appDir, env: host.env as unknown as NodeJS.ProcessEnv });
+    const run = (env: Record<string, string> = {}) => trial(host.dataDir, { appDir: host.appDir, env: { ...host.env, ...env } });
+    return { ...host, run };
+  }
+
+  test("passes, leaving the saved data as it found it", async () => {
+    const { run, dataDir, tools } = await fresh();
+    const before = await everything(dataDir);
+
+    await run();
+
+    expect(await everything(dataDir)).toEqual(before);
+    expect((await tools.lines()).filter((line) => !line.startsWith("npm"))).toEqual([]);
+  });
+
+  test("doesn't start reading a Rulebook that is waiting", async () => {
+    const { run, dataDir, home } = await fresh();
+    const server = await app({ dataDir, docling: fakeDocling });
+    const maya = phone(server.url);
+    await maya("POST", "/api/sign-ins", { memberId: 1, pin: "4711" });
+    await attach(maya, 1, rulebook(numbered, { hold: join(home, "never") }), "Second.pdf");
+    await server.close();
+
+    await run();
+
+    const db = new DatabaseSync(join(dataDir, "gamenight.db"));
+    expect(db.prepare("SELECT state, problem FROM documents ORDER BY id DESC LIMIT 1").get()).toEqual({ state: "reading", problem: null });
+    db.close();
+  });
+
+  test.each([
+    ["broken" as const, "The new version didn't start."],
+    [500, "The new version didn't start."],
+  ])("fails when its pages are %s", async (pages, told) => {
+    const { run } = await fresh({ pages });
+
+    await expect(run()).rejects.toThrow(told);
+  });
+
+  test("fails when it wasn't built", async () => {
+    const { run, appDir } = await fresh();
+    await rm(join(appDir, ".next"), { recursive: true });
+
+    await expect(run()).rejects.toThrow("The new version didn't start.");
+  });
+
+  test("fails when the data can't be opened", async () => {
+    const { run, dataDir } = await fresh();
+    await writeFile(join(dataDir, "gamenight.db"), "not a database");
+    await rm(join(dataDir, "gamenight.db-wal"), { force: true });
+
+    await expect(run()).rejects.toThrow("The new version couldn't convert your saved data.");
+  });
+
+  test("accepts the models a running Ollama has, and names those it lacks", async () => {
+    const { run } = await fresh();
+    const model = await fakeOllama({ models: ["gemma4:12b", "qwen3-embedding:0.6b", "plain:latest"] });
+    onTestFinished(() => void model.close());
+
+    await run({ OLLAMA_HOST: model.url });
+    await run({ OLLAMA_HOST: model.url, GAMENIGHT_MODEL: "plain" });
+    await expect(run({ OLLAMA_HOST: model.url, GAMENIGHT_MODEL: "one", GAMENIGHT_EMBED_MODEL: "two" })).rejects.toThrow(
+      'Run "ollama pull one" and "ollama pull two", then type gamenight update again.',
+    );
+    expect(model.loaded.size).toBe(0);
+  });
+});
