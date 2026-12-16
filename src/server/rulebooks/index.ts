@@ -67,7 +67,10 @@ type Job = { id?: number; draft?: Draft; stop: () => void };
 
 const named = (fileName: string) => fileName.replace(/\.pdf$/i, "").replaceAll("_", " ").trim() || "Rulebook";
 
-export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling }: { dataDir: string; docling: string[] }) {
+/** `ready` is told whenever a document's Rules are saved. */
+type Options = { dataDir: string; docling: string[]; ready?: () => void };
+
+export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling, ready }: Options) {
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
@@ -135,6 +138,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     const saved = JSON.stringify(outline, (key, value) => (key === "rule" && value !== null ? ids[value] : value));
     db.prepare("UPDATE documents SET state = 'ready', outline = ? WHERE id = ?").run(saved, id);
     db.exec("COMMIT");
+    ready?.();
   }
 
   /** Cuts what Docling made of a document. */

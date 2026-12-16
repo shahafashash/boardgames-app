@@ -1,0 +1,148 @@
+// What the model writes is checked before any of it reaches a phone.
+import { describe, expect, test } from "vitest";
+import type { Question } from "../../src/shared/chats.ts";
+import { askAndHear, askingTable } from "./chat.ts";
+import { item, heading } from "./rulebook.ts";
+
+const tie = "Who rules a burrow when moles are tied?";
+const said = {
+  quote: "",
+  verdict: "No one",
+  caption: "",
+  answer: "A tie leaves it without a ruler.",
+  body: "text",
+  cited: [1],
+  answerable: true,
+  ask_back: "",
+  suggestion: "Flip a coin.",
+  visual: { kind: "none", brief: "" },
+};
+
+/** One table whose model writes whatever the test last gave it. */
+async function table() {
+  let written: object | string = said;
+  const made = await askingTable({ model: { write: () => written } });
+  return {
+    ...made,
+    async hear(changes: Record<string, unknown> | string = {}, text = tie) {
+      written = typeof changes === "string" ? changes : { ...said, ...changes };
+      return askAndHear(made.maya, made.game, text);
+    },
+  };
+}
+
+const ids = (question: Question, ...numbers: number[]) => numbers.map((n) => question.found[n - 1]!.id);
+
+describe("citations", () => {
+  test("a citation outside the supplied Rules never reaches a phone", async () => {
+    const { hear } = await table();
+    const question = await hear({ cited: [2, 0, -1, 99, 1.5, "1", 2, 1], answer: "See [99] and [1, 2] here [3-4]." });
+    expect(question.found.length).toBeLessThan(99);
+    expect(question.answer!.cites).toEqual(ids(question, 2, 1));
+    expect(question.answer!.text).toBe("See and here.");
+  });
+
+  test("an answer that cites no supplied Rule is not settled: no Verdict, only the closest Rules", async () => {
+    const { hear } = await table();
+    const question = await hear({ cited: [99] });
+    expect(question.answer).toMatchObject({ kind: "not-covered", verdict: "", suggestion: "Flip a coin." });
+    expect(question.answer!.cites).toEqual(ids(question, 1, 2, 3));
+  });
+
+  test("citations that aren't a list are none", async () => {
+    const { hear } = await table();
+    expect((await hear({ cited: 1 })).answer!.kind).toBe("not-covered");
+  });
+});
+
+describe("quotes", () => {
+  test("a quote is shown in the Rule's own words, whatever its case and punctuation", async () => {
+    const { hear } = await table();
+    const question = await hear({ quote: "“Whoever HAS the most moles, in a burrow rules it”", cited: [] });
+    const rulers = question.found.find((rule) => rule.title === "Rulers")!;
+    expect(question.answer!.quote).toEqual({ text: "Whoever has the most moles in a burrow rules it", rule: rulers.id });
+    // Quoting a Rule is relying on it.
+    expect(question.answer!.cites).toContain(rulers.id);
+    expect(question.answer!.kind).toBe("verdict");
+  });
+
+  test.each([
+    ["words no Rule has", "a tie means everybody rules it"],
+    ["words of a Rule with one left out", "a tie means rules it"],
+    ["too few words to show anything", "a tie"],
+    ["half a word", "a tie means nobody rules i"],
+    ["words from two Rules", "rules it. Stubborn. Badgers rule"],
+  ])("%s are never shown as a quote", async (_, quote) => {
+    const { hear } = await table();
+    const question = await hear({ quote });
+    expect(question.answer!.quote).toBeNull();
+    expect(question.answer!.kind).toBe("verdict");
+  });
+
+  test("a quote across a line break is one line", async () => {
+    const { maya, game } = await askingTable({
+      lines: [heading("1. Burrows"), item("1.1 Digging. Dig once a turn,\nunder your own burrows.")],
+      model: { write: () => ({ ...said, quote: "a turn, under your own burrows." }) },
+    });
+    expect((await askAndHear(maya, game, "Where do I dig?")).answer!.quote!.text).toBe("a turn, under your own burrows.");
+  });
+});
+
+describe("the headline", () => {
+  test("a Verdict never appears on an answer marked not answerable, and nothing is quoted as a ruling", async () => {
+    const { hear } = await table();
+    const question = await hear({ answerable: false, quote: "a tie means nobody rules it" });
+    expect(question.answer).toMatchObject({ kind: "not-covered", verdict: "", quote: null, suggestion: "Flip a coin." });
+    expect(question.answer!.cites).toContain(question.found[0]!.id);
+  });
+
+  test.each([undefined, "true", 1])("answerable is only true when the model says true, not %j", async (answerable) => {
+    const { hear } = await table();
+    expect((await hear({ answerable })).answer!.verdict).toBe("");
+  });
+
+  test("a settled answer has no suggestion", async () => {
+    const { hear } = await table();
+    expect((await hear()).answer).toMatchObject({ kind: "verdict", verdict: "No one", caption: "", suggestion: "", askBack: "" });
+  });
+
+  test("a question back drops the Verdict, and stands in for a missing answer", async () => {
+    const { hear } = await table();
+    const question = await hear({ ask_back: "In a battle?", answer: "" });
+    expect(question.answer).toMatchObject({ kind: "ask-back", verdict: "", askBack: "In a battle?", text: "In a battle?" });
+  });
+
+  test("a settled answer that only shows something leads with its Caption", async () => {
+    const { hear } = await table();
+    expect((await hear({ verdict: "", caption: "The order of a turn" })).answer).toMatchObject({ kind: "caption", caption: "The order of a turn", verdict: "" });
+    expect((await hear({ caption: "The order of a turn" })).answer).toMatchObject({ kind: "verdict", caption: "" });
+  });
+
+  test("a settled answer without a Verdict or Caption still leads with something", async () => {
+    const { hear } = await table();
+    expect((await hear({ verdict: " " })).answer).toMatchObject({ kind: "verdict", verdict: "See the Rule" });
+  });
+});
+
+describe("the rest of the shape", () => {
+  test("an unknown body or Sketch kind counts as none", async () => {
+    const { hear } = await table();
+    expect((await hear({ body: "poem", visual: { kind: "mural", brief: "all of it" } })).answer).toMatchObject({ body: "text", sketch: { kind: "none", brief: "all of it" } });
+    expect((await hear({ body: "steps", visual: { kind: "grid", brief: "the clans [2]" } })).answer).toMatchObject({ body: "steps", sketch: { kind: "grid", brief: "the clans" } });
+    expect((await hear({ visual: null })).answer!.sketch).toEqual({ kind: "none", brief: "" });
+    expect((await hear({ visual: "grid" })).answer!.sketch).toEqual({ kind: "none", brief: "" });
+  });
+
+  test.each([
+    ["not JSON", "The tie goes to the badgers."],
+    ["JSON that isn't an object", "null"],
+    ["a number", "7"],
+    ["an empty answer", JSON.stringify({ ...said, answer: "  " })],
+    ["an answer that isn't words", JSON.stringify({ ...said, answer: 7 })],
+  ])("%s is no answer", async (_, written) => {
+    const { hear } = await table();
+    const question = await hear(written);
+    expect(question.answer).toBeNull();
+    expect(["stopped", "failed"]).toContain(question.state);
+  });
+});

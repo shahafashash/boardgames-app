@@ -2,6 +2,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
+import { openAnswers } from "./answers/index.ts";
+import { chatsMigrations, openChats } from "./chats/index.ts";
+import { chatRoutes } from "./chats/routes.ts";
 import { openDatabase } from "./db.ts";
 import { api } from "./http.ts";
 import { LIVE_PATH } from "../shared/live.ts";
@@ -13,16 +16,21 @@ import { openGameList } from "./library/list/index.ts";
 import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { openLive, type Topic } from "./live/index.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
+import { modelsFrom, ollamaUrl, openOllama, type Models } from "./model/index.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 import { nowPlayingMigrations, openNowPlaying } from "./now-playing/index.ts";
 import { nowPlayingRoutes } from "./now-playing/routes.ts";
 import { openPick, pickMigrations, type PickOptions } from "./pick/index.ts";
 import { pickRoutes } from "./pick/routes.ts";
+import { openModelQueue } from "./queue/index.ts";
+import { openReranker, projectReranker } from "./reranker/index.ts";
 import { projectDocling } from "./rulebooks/converter.ts";
 import { openRulebooks, rulebooksMigrations } from "./rulebooks/index.ts";
 import { rulebookRoutes } from "./rulebooks/routes.ts";
 import { openRuleSearch } from "./search/index.ts";
+import { openModelSearch, type Limits } from "./search/model-search.ts";
 import { searchRoutes } from "./search/routes.ts";
+import { openVectors, searchMigrations } from "./search/vectors.ts";
 
 export type ServerOptions = {
   /** Where all saved data lives, apart from the app's code. */
@@ -41,6 +49,12 @@ export type ServerOptions = {
   pages?: (req: IncomingMessage, res: ServerResponse) => void;
   /** The command that turns a PDF into Docling's JSON. Tests set a fake one. */
   docling?: string[];
+  /** Where Ollama is and which models to use. Left out, as the environment says. */
+  ollama?: { url: string; models: Models };
+  /** The command that scores passages. Tests set a fake one. */
+  reranker?: string[];
+  /** The numbers of the model's search. */
+  limits?: Partial<Limits>;
   /** The largest PDF taken. */
   pdfMaxBytes?: number;
   /** How often open pages are looked after. Tests hurry it. */
@@ -65,11 +79,23 @@ export async function startServer({
   liveEveryMs,
   draw,
   spinMs,
+  ollama = { url: ollamaUrl(process.env.OLLAMA_HOST), models: modelsFrom(process.env) },
+  reranker = projectReranker,
+  limits,
 }: ServerOptions) {
-  const db = openDatabase(dataDir, [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations]);
+  const migrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations];
+  const db = openDatabase(dataDir, migrations);
   const members = openMembers(db, now);
   const library = openLibrary(db, openGameList(dataDir));
-  const rulebooks = openRulebooks(db, now, { dataDir, docling });
+  const model = openOllama(ollama.url, ollama.models);
+  const scorer = openReranker(reranker);
+  const stopping = new AbortController();
+  // `prepare` is made below, and is only called once something has been read.
+  const rulebooks = openRulebooks(db, now, { dataDir, docling, ready: () => prepare() });
+  const search = openModelSearch({ rulebooks, vectors: openVectors(db, ollama.models.embedModel, model.embed), rerank: scorer.score, limits });
+  /** Embeds what has been read ahead of the first Question; without a model now, it is done then. */
+  const prepare = () => void search.prepare(stopping.signal).catch(() => {});
+  const queue = openModelQueue();
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const nowPlaying = openNowPlaying(db, now, {
     find: library.find,
@@ -77,12 +103,20 @@ export async function startServer({
   });
   // `live` is made below; the Pick only calls this later, when a Wheel has stopped.
   const pick = openPick(db, now, { library, nowPlaying, draw, spinMs, changed: () => live.changed() });
+  const chats = openChats(db, now, {
+    answers: openAnswers({ search, ollama: model }),
+    queue,
+    nameOf: (gameId) => library.find(gameId)?.name,
+    changed: () => live.changed(),
+  });
+  const readable = (gameId: number) => rulebooks.list(gameId).some((document) => document.state === "ready");
   const fromLaptop = connectionIsFrom(laptopAddresses);
   const routes = [
     ...memberRoutes(members, fromLaptop),
     ...libraryRoutes(library, { removed: rulebooks.sweep, inPick: pick.shortlisted }),
     ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
     ...searchRoutes(openRuleSearch(rulebooks)),
+    ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable }),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),
@@ -93,6 +127,8 @@ export async function startServer({
     ["now-playing", () => nowPlaying.get()],
     ["pick", (_, me) => pick.state(me.member)],
     ["documents", (gameId) => rulebooks.list(Number(gameId))],
+    ["chat", (id) => chats.get(Number(id))],
+    ["chats", (gameId) => chats.of(Number(gameId))],
   ]);
   const live = openLive(whoIs(members), topics, liveEveryMs);
 
@@ -114,16 +150,31 @@ export async function startServer({
     live.close();
     pick.close();
     rulebooks.close();
+    closeModel();
     db.close();
     throw error;
   });
+  // Only for a laptop that has read something: the reranker loads while nobody is waiting.
+  if (rulebooks.gamesWithOne().length) {
+    scorer.warm();
+    prepare();
+  }
   const listening = (server.address() as AddressInfo).port;
   let closed: Promise<void> | undefined;
+
+  /** Ends what is being asked of the models. */
+  function closeModel() {
+    stopping.abort();
+    queue.close();
+    chats.close();
+    scorer.close();
+  }
 
   async function stop() {
     live.close();
     pick.close();
     rulebooks.close();
+    closeModel();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     db.close();
