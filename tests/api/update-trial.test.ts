@@ -1,10 +1,10 @@
 // What a new version does to show it is fit, run here in this process.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
-import { trial } from "../../src/server/update/trial.ts";
+import { trial, waitingReader } from "../../src/server/update/trial.ts";
 import { fakeOllama } from "../fakes/ollama.ts";
 import type { Release } from "../fakes/releases.ts";
 import { app, phone } from "./phone.ts";
@@ -44,6 +44,27 @@ describe("a new version's trial of itself", { timeout: 60_000 }, () => {
     const db = new DatabaseSync(join(dataDir, "gamenight.db"));
     expect(db.prepare("SELECT state, problem FROM documents ORDER BY id DESC LIMIT 1").get()).toEqual({ state: "reading", problem: null });
     db.close();
+  });
+
+  test("its stand-in reader goes when the trial is killed", async () => {
+    // Docling's process is started in a group of its own, so stopping the trial's group misses it.
+    const start = `const child = require("node:child_process").spawn(process.execPath, ${JSON.stringify(waitingReader.slice(1))}, { detached: true, stdio: "ignore" }); console.log(child.pid); setInterval(() => {}, 1000);`;
+    const standIn = spawn(process.execPath, ["-e", start], { stdio: ["ignore", "pipe", "inherit"] });
+    const pid = Number(await new Promise((resolve) => standIn.stdout.once("data", resolve)));
+    const alive = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    onTestFinished(() => void (alive() && process.kill(pid, "SIGKILL")));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(alive()).toBe(true);
+
+    standIn.kill("SIGKILL");
+
+    await expect.poll(alive, { timeout: 10_000 }).toBe(false);
   });
 
   /** What went wrong goes to update.log, by way of the console. */

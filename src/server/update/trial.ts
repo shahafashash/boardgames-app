@@ -14,6 +14,10 @@ import { checkBuilt, startGamenight } from "../gamenight/index.ts";
 import { modelsFrom, ollamaUrl, openOllama } from "../model/index.ts";
 import { Stop } from "../stop.ts";
 
+/** A reader that never finishes, so a Rulebook waiting to be read stays waiting. It is not in the
+ *  trial's process group, so it goes by itself when the process that started it has gone. */
+export const waitingReader = [process.execPath, "-e", "const by = process.ppid; setInterval(() => process.ppid === by || process.exit(), 500)"];
+
 export async function trial(dataDir: string, { appDir, env = process.env }: { appDir: string; env?: Env }) {
   try {
     openDatabase(dataDir, appMigrations).close();
@@ -48,8 +52,7 @@ export async function trial(dataDir: string, { appDir, env = process.env }: { ap
       env: { ...env, OLLAMA_HOST: `127.0.0.1:${(stand.address() as AddressInfo).port}`, PATH: "/nowhere" },
       port: 0,
       pages: (req, res) => void handle(req, res),
-      // A reader that never finishes: a Rulebook waiting to be read stays waiting.
-      docling: [process.execPath, "-e", "setInterval(() => {}, 1000)"],
+      docling: waitingReader,
       interfaces: () => ({}),
       say: () => {},
     });
