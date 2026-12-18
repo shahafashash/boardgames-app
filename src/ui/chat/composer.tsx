@@ -66,7 +66,8 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
   return (
     <form onSubmit={submit}>
       {!elsewhere && <AskedPanel gameId={gameId} asked={asked} busy={sending || lost} ask={() => void go(() => send(text.trim(), own))} />}
-      {chip}
+      {/* A Question typed over again follows nothing, so nothing says it does. */}
+      {!own && chip}
       {elsewhere && (
         <div role="group" aria-label="This names another Game" className="mb-2 rounded-md border border-line bg-bg-2 p-3 shadow-[0_-10px_30px_rgba(0,0,0,.35)]">
           <div className="font-sc text-[13px] tracking-[.14em] text-gold">This names another Game</div>

@@ -71,6 +71,8 @@ test("an earlier answer is offered, flagged and marked out of date, on a phone",
     await expect(panel).toContainText("Asked before · same Question");
     await expect(panel).toContainText(/Maya · \d\d:\d\d/);
     await expect(panel).toContainText("A tie leaves the burrow without a ruler.");
+    await expect(panel).toContainText("Same Game, same Expansions in play");
+    await expect(sheet.getByText("Following up on")).toHaveCount(0);
     await shot(page, "phone-asked");
     await panel.getByRole("button", { name: "Open that answer" }).dispatchEvent("click");
     await expect(panel).toHaveCount(0);
@@ -109,6 +111,7 @@ test("an earlier answer is offered, flagged and marked out of date, on a phone",
     await page.getByRole("textbox", { name: "Look up a Rule" }).fill(tie);
     const before = page.getByRole("region", { name: "Asked before" });
     await expect(before).toContainText("No one");
+    await before.scrollIntoViewIfNeeded();
     await shot(page, "phone-search");
     await before.getByRole("button").first().dispatchEvent("click");
     await expect(sheet.getByRole("article")).toHaveCount(2);

@@ -81,6 +81,7 @@ export function AskedPanel({ gameId, asked, ask, busy }: { gameId: number; asked
         </div>
         <p className="mt-1 break-words font-serif text-[16px] italic leading-snug">&ldquo;{best.question}&rdquo;</p>
         <p className="mt-1 line-clamp-3 break-words font-serif text-[16px] leading-snug">{gist(best)}</p>
+        <div className="mt-1 font-sans text-[12px] text-page-muted">Same Game, same Expansions in play</div>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => openAnswer(gameId, best)} className="min-h-11 rounded-md bg-gold px-2 font-sc text-[15px] font-bold tracking-wide text-gold-ink">
