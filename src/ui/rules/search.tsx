@@ -2,10 +2,11 @@
 // Looking up a word or a number, over the contents: the index's terms, then the Rules, as you type.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Search as Glass, X } from "lucide-react";
+import { Feather, Search as Glass, X } from "lucide-react";
 import type { Search, IndexTerm, RuleHit } from "@/shared/search";
 import { marked } from "@/shared/words";
 import { call, CANT_REACH } from "../api";
+import { openChat } from "../chat/open";
 
 /** What was being looked up, so coming back from a Rule finds the results as they were left. */
 const left = new Map<number, string>();
@@ -85,7 +86,18 @@ export function RuleSearch({ gameId, ready, children }: { gameId: number; ready:
             {CANT_REACH}
           </p>
         ) : (
-          found?.query && <Results gameId={gameId} found={found} />
+          found?.query && (
+            <>
+              <Results gameId={gameId} found={found} />
+              <button
+                type="button"
+                onClick={() => openChat(gameId, "tonight", found.query.trim())}
+                className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-md border border-gold font-sc text-[16px] font-bold text-gold"
+              >
+                <Feather size={17} aria-hidden /> Ask it as a Question
+              </button>
+            </>
+          )
         )}
       </div>
     </div>
@@ -142,6 +154,7 @@ function Results({ gameId, found }: { gameId: number; found: Search & { query: s
                   <span className="shrink-0 font-sans text-[12px] text-muted">p.{hit.page}</span>
                 </span>
                 <span className="mt-0.5 block truncate font-sans text-[13px] text-muted">{crumbs(hit)}</span>
+                {hit.correctedBy && <span className="mt-1.5 block font-sc text-[14px] font-bold text-blood">Corrected by {hit.correctedBy}</span>}
                 {hit.snippet && (
                   <span className="mt-1.5 line-clamp-2 break-words font-serif text-[16px] leading-snug">
                     <Marked text={hit.snippet} query={words} />

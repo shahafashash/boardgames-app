@@ -14,7 +14,10 @@ const handle = pages.getRequestHandler();
 // Another command in Docling's place, for tests of the whole app.
 const docling = process.env.GAMENIGHT_DOCLING ? (JSON.parse(process.env.GAMENIGHT_DOCLING) as string[]) : undefined;
 
-const server = await startServer({ dataDir, port, docling, pages: (req, res) => void handle(req, res) });
+// And in the reranker's.
+const reranker = process.env.GAMENIGHT_RERANKER ? (JSON.parse(process.env.GAMENIGHT_RERANKER) as string[]) : undefined;
+
+const server = await startServer({ dataDir, port, docling, reranker, pages: (req, res) => void handle(req, res) });
 console.log(`Game Night is on port ${server.port}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

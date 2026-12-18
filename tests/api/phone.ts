@@ -3,7 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
+import { fileURLToPath } from "node:url";
 import { startServer, type ServerOptions } from "../../src/server/app.ts";
+
+export const fakeReranker = [process.execPath, fileURLToPath(new URL("../fakes/reranker.mjs", import.meta.url))];
 
 export async function freshDataDir() {
   const dir = await mkdtemp(join(tmpdir(), "gamenight-test-"));
@@ -21,7 +24,8 @@ export function clock(start = "2026-12-15T19:48:00.000Z") {
 }
 
 export async function app(options: Partial<ServerOptions> = {}) {
-  const server = await startServer({ dataDir: options.dataDir ?? (await freshDataDir()), host: "127.0.0.1", ...options });
+  // Never the project's real reranker: every test that starts the app gets the fake.
+  const server = await startServer({ dataDir: options.dataDir ?? (await freshDataDir()), host: "127.0.0.1", reranker: fakeReranker, ...options });
   onTestFinished(() => server.close());
   return server;
 }

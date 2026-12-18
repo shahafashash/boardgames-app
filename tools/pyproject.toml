@@ -1,5 +1,6 @@
-# The Python the app needs beside Node: Docling turns a Rulebook's PDF into JSON.
-# `npm run setup:docling` installs it into tools/.venv and fetches its models into tools/models.
+# The Python the app needs beside Node: Docling turns a Rulebook's PDF into JSON, and the reranker
+# picks the Rules a Question gets. `npm run setup:docling` and `npm run setup:reranker` install it
+# into tools/.venv and fetch the models into tools/models.
 [project]
 name = "game-night-tools"
 version = "0.1.0"
@@ -8,6 +9,8 @@ dependencies = [
   "docling==2.159.0",
   "rapidocr==3.10.1",
   "onnxruntime",
+  "torch==2.15.0",
+  "transformers==5.27.1",
 ]
 
 [tool.uv]

@@ -34,6 +34,14 @@ Needs an Apple silicon Mac with 16 GB of memory and about 20 GB free. The intern
    npm run setup:docling
    ```
 
+6. To answer Questions, install the reranker, which picks the Rules an answer is written from (a download of about 1.2 GB):
+
+   ```sh
+   npm run setup:reranker
+   ```
+
+   Without it Questions are still answered, from less well chosen Rules.
+
 Keep the folder where it is: `gamenight` runs from it.
 
 ## Each Game Night
