@@ -92,7 +92,7 @@ function flowchart(said: Record<string, unknown>): Flowchart | null {
     kind: "flowchart",
     title: short(said.title),
     // An arrow that leads to nothing drawn is left out.
-    phases: phases.map(({ name, steps }) => ({ name, steps: steps.map((step): Step => ({ ...step, goTo: named(step.goTo, targets) })) })),
+    phases: phases.map(({ name, steps }) => ({ name, steps: steps.map((step): Step => ({ ...step, goTo: step.decision ? named(step.goTo, targets) : "" })) })),
     repeats: named(said.repeats, names),
     endsWhen: short(said.ends_when),
   };

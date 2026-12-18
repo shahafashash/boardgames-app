@@ -66,7 +66,7 @@ If the Rules do not answer the Question (all but "full"): set answerable=false, 
 "suggestion" is "" when the Rules answer the Question.
 "ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question. If the Member is replying to your question back, never ask back again: answer.
 
-"visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show. When the Member asks for a picture, a drawing, a chart or a Sketch, "visual" is never "none".`;
+"visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show. When the Member asks for a picture, a drawing, a chart or a Sketch, "visual" is never "none". A request only to draw or compare what was already said asks for no new ruling: "verdict" is "" and "caption" names what is shown.`;
 
 /** An exchange an earlier Question had: what was asked, what it was told, and the Rules it was written from. */
 export type Earlier = { question: string; answer: Answer; found: number[] };

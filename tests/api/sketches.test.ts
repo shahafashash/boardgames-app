@@ -241,15 +241,15 @@ describe("what may be drawn", () => {
     const chart = check({
       title: "Turn [2]",
       phases: [
-        { name: "Dig", steps: [{ label: "Dig [1]", decision: "yes", if_yes_go_to: "fill" }, { label: "Rest", if_yes_go_to: "the pub" }] },
-        { name: "Fill", steps: [{ label: "Fill", if_yes_go_to: "REST" }] },
+        { name: "Dig", steps: [{ label: "Dig [1]", decision: true, if_yes_go_to: "fill" }, { label: "Rest", decision: true, if_yes_go_to: "the pub" }, { label: "Wash", decision: "yes", if_yes_go_to: "Fill" }] },
+        { name: "Fill", steps: [{ label: "Fill", decision: true, if_yes_go_to: "REST" }] },
       ],
       repeats: "dig",
     });
     expect(chart).toMatchObject({
       title: "Turn",
       repeats: "Dig",
-      phases: [{ steps: [{ label: "Dig", decision: false, goTo: "Fill" }, { goTo: "" }] }, { steps: [{ goTo: "Rest" }] }],
+      phases: [{ steps: [{ label: "Dig", decision: true, goTo: "Fill" }, { goTo: "" }, { label: "Wash", decision: false, goTo: "" }] }, { steps: [{ goTo: "Rest" }] }],
     });
     expect(check({ phases: [{ name: "Dig", steps: steps("Dig", "Fill") }], repeats: "Fill" })).toMatchObject({ repeats: "" });
   });
