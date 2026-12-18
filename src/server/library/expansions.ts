@@ -28,12 +28,11 @@ const expansion = (row: Row): Expansion => ({
   maxPlayers: row.max_players as number | null,
   bestWith: row.best_with as number | null,
   time: row.min_minutes === null ? null : { min: Number(row.min_minutes), max: Number(row.max_minutes) },
-  weight: row.weight as number | null,
   modes: JSON.parse(String(row.modes)),
 });
 
 const columns = (d: ExpansionDetails) =>
-  [d.name, d.minPlayers, d.maxPlayers, d.bestWith, d.time?.min ?? null, d.time?.max ?? null, d.weight, JSON.stringify(d.modes)] as const;
+  [d.name, d.minPlayers, d.maxPlayers, d.bestWith, d.time?.min ?? null, d.time?.max ?? null, JSON.stringify(d.modes)] as const;
 
 export function openExpansions(db: DatabaseSync) {
   /** A Game's Expansions, A to Z. */
@@ -57,7 +56,7 @@ export function openExpansions(db: DatabaseSync) {
       if (exists) return { exists };
       const { lastInsertRowid } = db
         .prepare(
-          "INSERT INTO expansions (name, min_players, max_players, best_with, min_minutes, max_minutes, weight, modes, changed_by, game_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO expansions (name, min_players, max_players, best_with, min_minutes, max_minutes, modes, changed_by, game_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .run(...columns(details), by, gameId);
       return { added: { id: Number(lastInsertRowid), version: 1, ...details } };
@@ -76,7 +75,7 @@ export function openExpansions(db: DatabaseSync) {
       const exists = named(Number(now.game_id), details.name);
       if (exists && exists.id !== id) return { exists };
       db.prepare(
-        "UPDATE expansions SET name = ?, min_players = ?, max_players = ?, best_with = ?, min_minutes = ?, max_minutes = ?, weight = ?, modes = ?, changed_by = ?, version = version + 1 WHERE id = ?",
+        "UPDATE expansions SET name = ?, min_players = ?, max_players = ?, best_with = ?, min_minutes = ?, max_minutes = ?, modes = ?, changed_by = ?, version = version + 1 WHERE id = ?",
       ).run(...columns(details), by, id);
       return { edited: { id, version: version + 1, ...details } };
     },

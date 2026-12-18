@@ -38,10 +38,9 @@ export const MODE_LABEL: Record<Mode, string> = { competitive: "Competitive", co
 export const rangeText = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`);
 export const playersText = (game: GameDetails) => rangeText(game.minPlayers, game.maxPlayers);
 export const timeText = (game: GameDetails) => (game.time ? `${rangeText(game.time.min, game.time.max)} min` : null);
-export const weightText = (game: GameDetails, places = 2) => game.weight?.toFixed(places) ?? null;
 
 export const NOT_SET = "not set";
 
-/** The one line under a name: "2–4 players · 60–90 min · weight 2.9". */
+/** The one line under a name: "2–4 pl · 60–90 min". */
 export const statsLine = (game: GameDetails) =>
-  [`${playersText(game)} pl`, timeText(game) ?? `time ${NOT_SET}`, weightText(game, 1) ?? `weight ${NOT_SET}`].join(" · ");
+  `${playersText(game)} pl · ${timeText(game) ?? `time ${NOT_SET}`}`;

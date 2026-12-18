@@ -9,7 +9,6 @@ export type ExpansionChanges = {
   maxPlayers: number | null;
   bestWith: number | null;
   time: GameDetails["time"];
-  weight: number | null;
   /** The Modes it adds. */
   modes: Mode[];
 };
@@ -28,12 +27,11 @@ const set = <T>(values: (T | null)[]) => values.filter((value) => value !== null
 
 /**
  * The Game as it plays with these Expansions: lowest fewest to highest most players, all their
- * Modes, the highest time and weight, and best with from the base unless exactly one sets it.
+ * Modes, the highest time, and best with from the base unless exactly one sets it.
  */
 export function combine(base: GameDetails, inPlay: ExpansionChanges[]): GameDetails {
   const all = [base, ...inPlay];
   const times = set(all.map((one) => one.time));
-  const weights = set(all.map((one) => one.weight));
   const best = set(inPlay.map((one) => one.bestWith));
   return {
     name: base.name,
@@ -41,12 +39,11 @@ export function combine(base: GameDetails, inPlay: ExpansionChanges[]): GameDeta
     maxPlayers: Math.max(...set(all.map((one) => one.maxPlayers))),
     bestWith: best.length === 1 ? best[0]! : base.bestWith,
     time: times.length ? { min: Math.max(...times.map((time) => time.min)), max: Math.max(...times.map((time) => time.max)) } : null,
-    weight: weights.length ? Math.max(...weights) : null,
     modes: MODES.filter((mode) => all.some((one) => one.modes.includes(mode))),
   };
 }
 
-export type Changed = "players" | "bestWith" | "time" | "weight" | "modes";
+export type Changed = "players" | "bestWith" | "time" | "modes";
 
 /** What differs when the Game is played with this one Expansion. */
 export function changedBy(base: GameDetails, expansion: ExpansionChanges): Changed[] {
@@ -56,7 +53,6 @@ export function changedBy(base: GameDetails, expansion: ExpansionChanges): Chang
     players: alone.minPlayers !== with_.minPlayers || alone.maxPlayers !== with_.maxPlayers,
     bestWith: alone.bestWith !== with_.bestWith,
     time: alone.time?.min !== with_.time?.min || alone.time?.max !== with_.time?.max,
-    weight: alone.weight !== with_.weight,
     modes: alone.modes.length !== with_.modes.length,
   };
   return (Object.keys(differs) as Changed[]).filter((key) => differs[key]);

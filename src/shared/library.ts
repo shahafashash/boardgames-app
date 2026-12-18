@@ -16,7 +16,6 @@ export type GameDetails = {
   /** Minutes; the two are equal when the Game has one time. */
   time: { min: number; max: number } | null;
   /** From 1 to 5. */
-  weight: number | null;
   modes: Mode[];
 };
 

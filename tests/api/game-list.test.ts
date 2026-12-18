@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { buildGameList } from "../../src/server/library/list/build.ts";
@@ -18,7 +19,7 @@ async function withList(games: MadeUp[]) {
 }
 
 describe("searching the game list", () => {
-  it("shows a Game's name, year, players, time, weight, best with, Modes and Expansion names", async () => {
+  it("shows a Game's name, year, players, time, best with, Modes and Expansion names", async () => {
     const { search } = await withList([lanterns]);
 
     expect(await search("lant")).toEqual({
@@ -32,13 +33,41 @@ describe("searching the game list", () => {
           maxPlayers: 4,
           bestWith: 2,
           time: { min: 30, max: 90 },
-          weight: 2.94,
           modes: ["coop", "solo"],
           expansions: ["Lantern Vale: The Long Night", "Lantern Vale: Ferryman's Toll"],
           inLibrary: null,
         },
       ],
     });
+  });
+});
+
+describe("weight, which the group doesn't use", () => {
+  const stored = (dataDir: string) => {
+    const db = new DatabaseSync(join(dataDir, "game-list.db"));
+    const columns = db.prepare("PRAGMA table_info(games)").all().map((column) => column.name);
+    return { db, columns };
+  };
+
+  it("is not stored in the list", async () => {
+    const { dataDir } = await withList([lanterns]);
+
+    const { db, columns } = stored(dataDir);
+    db.close();
+    expect(columns).toContain("max_minutes");
+    expect(columns).not.toContain("weight");
+  });
+
+  it("is not told from a list that was set up with it", async () => {
+    const { dataDir, search } = await withList([lanterns]);
+    const { db } = stored(dataDir);
+    db.exec("ALTER TABLE games ADD COLUMN weight REAL; UPDATE games SET weight = 2.94");
+    db.close();
+
+    const [found] = (await search("lant")).games;
+
+    expect(found.name).toBe("Lantern Vale");
+    expect(found).not.toHaveProperty("weight");
   });
 });
 
@@ -55,7 +84,6 @@ describe("what the list says about a Game", () => {
       maxPlayers: null,
       bestWith: null,
       time: null,
-      weight: null,
       modes: [],
       expansions: [],
       inLibrary: null,
@@ -77,16 +105,6 @@ describe("what the list says about a Game", () => {
     ["the two in order when they are swapped", [90, 60], { min: 60, max: 90 }],
   ])("has %s", async (_, time, expected) => {
     expect((await only({ time: time as [number, number] })).time).toEqual(expected);
-  });
-
-  it.each([
-    [1, 1],
-    [5, 5],
-    [3.8142, 3.81],
-    [0.5, null],
-    [5.5, null],
-  ])("reads weight %s as %s", async (weight, expected) => {
-    expect((await only({ weight })).weight).toBe(expected);
   });
 
   it("drops a most that is fewer than the fewest", async () => {

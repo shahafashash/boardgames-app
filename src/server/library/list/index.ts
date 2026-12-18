@@ -28,7 +28,6 @@ const listed = (row: Row): Omit<ListedGame, "inLibrary"> => ({
   maxPlayers: row.max_players as number | null,
   bestWith: row.best_with as number | null,
   time: row.min_minutes === null ? null : { min: Number(row.min_minutes), max: Number(row.max_minutes) },
-  weight: row.weight as number | null,
   modes: (["coop", "solo"] satisfies Mode[]).filter((mode) => row[mode]),
   expansions: JSON.parse(String(row.expansions)),
 });

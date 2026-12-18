@@ -10,7 +10,7 @@ import { AddDocumentCard, Documents } from "../rules/about-documents";
 import { useDocuments } from "../rules/documents";
 import { useNowPlaying } from "../table/now-playing";
 import { note, saysLine, shortName } from "./expansion-text";
-import { MODE_LABEL, NOT_SET, playersText, timeText, weightText } from "./games";
+import { MODE_LABEL, NOT_SET, playersText, timeText } from "./games";
 import { RemoveFromLibrary } from "./remove";
 
 const taperRule = <div className="my-2 h-[3px] bg-linear-to-r from-blood to-transparent" />;
@@ -23,7 +23,6 @@ function StatBlock({ game }: { game: Game }) {
   const rows: [term: string, value: string, noted: string][] = [
     ["Players", playersText(game), players || best ? `${players}, best ${bestWith}${best}` : ` (best ${bestWith})`],
     ["Time", timeText(game) ?? NOT_SET, note(game, "time")],
-    ["Weight", game.weight === null ? NOT_SET : `${weightText(game)} / 5`, note(game, "weight")],
     ["Modes", game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || NOT_SET, note(game, "modes")],
   ];
   return (
@@ -103,7 +102,7 @@ export function About({ game }: { game: Game }) {
         <h2 className="font-sc text-[19px] tracking-wide text-gold">Change {game.name}</h2>
         <ul className="mt-2 grid gap-2 lg:grid-cols-3">
           <li>
-            <Change href={`/library/${game.id}/edit`} icon={<Pencil size={18} />} title="Edit details" sub="Players, time, weight, Modes" />
+            <Change href={`/library/${game.id}/edit`} icon={<Pencil size={18} />} title="Edit details" sub="Players, time, Modes" />
           </li>
           <li>
             <Change href={`/library/${game.id}/expansions/add`} icon={<Layers size={18} />} title="Add an Expansion" sub="From the list, or typed in" />
@@ -125,7 +124,7 @@ function RemoveGame({ game, documents }: { game: Game; documents: string[] }) {
   const chats = useLive<ChatSummary[]>(`chats:${game.id}`) ?? [];
   const asked = chats.reduce((sum, chat) => sum + chat.questions, 0);
   // What goes with it. Tutorials join this list as the app gains them.
-  const goesWith = ["Its details: players, time, weight and Modes", ...game.expansions.map((expansion) => `The Expansion ${expansion.name}`)];
+  const goesWith = ["Its details: players, time and Modes", ...game.expansions.map((expansion) => `The Expansion ${expansion.name}`)];
   if (documents.length > 0) goesWith.push(`Its Rulebook: ${documents.join(", ")}`);
   if (chats.length > 0) goesWith.push(`Its Chats: ${chats.length === 1 ? "1 Chat" : `${chats.length} Chats`}, ${asked === 1 ? "1 Question" : `${asked} Questions`}`);
   if (onTable) goesWith.push("Its place on the table, which is cleared for everyone");

@@ -11,7 +11,6 @@ export type MadeUp = {
   /** Best votes per player count, as the dump's poll has them. */
   best?: Record<string, number>;
   time?: [number, number];
-  weight?: number;
   mechanics?: string[];
   expansions?: string[];
   ratings?: number;
@@ -35,7 +34,7 @@ export const COLUMNS = ["id", "description", "yearpublished", "minplayers", "max
 
 export function madeUpCsv(games: MadeUp[]) {
   const rows = games.map((g) =>
-    [g.id, `Line one of "${g.name}",\nline two`, g.year ?? 0, g.players?.[0] ?? 0, g.players?.[1] ?? 0, poll(g.best), 0, g.time?.[0] ?? 0, g.time?.[1] ?? 0, list(g.mechanics), list(g.expansions), g.ratings ?? 0, g.weight ?? 0, g.name].map(cell).join(","),
+    [g.id, `Line one of "${g.name}",\nline two`, g.year ?? 0, g.players?.[0] ?? 0, g.players?.[1] ?? 0, poll(g.best), 0, g.time?.[0] ?? 0, g.time?.[1] ?? 0, list(g.mechanics), list(g.expansions), g.ratings ?? 0, 2.9415, g.name].map(cell).join(","),
   );
   return [COLUMNS.join(","), ...rows, ""].join("\r\n");
 }
@@ -54,7 +53,6 @@ export const lanterns: MadeUp = {
   players: [1, 4],
   best: { "1": 3, "2": 90, "3": 40, "4": 5, "4+": 200 },
   time: [30, 90],
-  weight: 2.9415,
   mechanics: ["Cooperative Game", "Dice Rolling", "Solo / Solitaire Game"],
   expansions: ["Lantern Vale: The Long Night", "Lantern Vale: Ferryman's Toll"],
   ratings: 900,

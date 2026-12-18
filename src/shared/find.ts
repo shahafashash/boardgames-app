@@ -7,22 +7,18 @@ import type { Game, GameDetails, Mode } from "./library.ts";
 export const TIME_LIMITS = [30, 60, 120] as const;
 export type TimeLimit = (typeof TIME_LIMITS)[number];
 
-export const WEIGHT_BANDS = ["light", "medium", "heavy"] as const;
-export type WeightBand = (typeof WEIGHT_BANDS)[number];
-
 /** What a Game is asked to be. Null, or no Modes, asks nothing. */
 export type DetailFilters = {
   players: number | null;
   time: TimeLimit | null;
-  weight: WeightBand | null;
   /** Any one of them will do. */
   modes: Mode[];
 };
 
-export const ANY: DetailFilters = { players: null, time: null, weight: null, modes: [] };
+export const ANY: DetailFilters = { players: null, time: null, modes: [] };
 
 /** A detail that was asked about, but that nobody has filled in. */
-export type Unsure = "time" | "weight" | "modes";
+export type Unsure = "time" | "modes";
 
 export type Fit = {
   /** The Expansions needed for it, A to Z; none when the Game fits alone. */
@@ -30,26 +26,20 @@ export type Fit = {
   unsure: Unsure[];
 };
 
-const bandOf = (weight: number): WeightBand => (weight < 2 ? "light" : weight < 3 ? "medium" : "heavy");
-
 /**
- * One Expansion at most is needed for the players, one for a Mode and one for the weight;
- * time only ever gets longer with more of them.
+ * One Expansion at most is needed for the players and one for a Mode; time only ever gets longer
+ * with more of them.
  */
-const MOST_NEEDED = 3;
+const MOST_NEEDED = 2;
 
 /** How one way of playing answers what is asked; null when it doesn't. */
 function judge(game: GameDetails, played: GameDetails, wanted: DetailFilters): Unsure[] | null {
-  const { players, time, weight, modes } = wanted;
+  const { players, time, modes } = wanted;
   const unsure: Unsure[] = [];
   if (players !== null && (players < played.minPlayers || players > played.maxPlayers)) return null;
   if (time !== null) {
     if (!played.time) unsure.push("time");
     else if (played.time.max > time) return null;
-  }
-  if (weight !== null) {
-    if (played.weight === null) unsure.push("weight");
-    else if (bandOf(played.weight) !== weight) return null;
   }
   if (modes.length && !modes.some((mode) => played.modes.includes(mode))) {
     // With no Modes of its own, nobody can say the Game isn't played that way.
@@ -92,13 +82,12 @@ export const NOTHING: Wanted = { ...ANY, name: "", rulebook: false };
 
 /** In the order they are shown. */
 export type Filter = keyof Wanted;
-const FILTERS: Filter[] = ["name", "players", "time", "weight", "modes", "rulebook"];
+const FILTERS: Filter[] = ["name", "players", "time", "modes", "rulebook"];
 
 const on: Record<Filter, (wanted: Wanted) => boolean> = {
   name: (wanted) => wanted.name.trim() !== "",
   players: (wanted) => wanted.players !== null,
   time: (wanted) => wanted.time !== null,
-  weight: (wanted) => wanted.weight !== null,
   modes: (wanted) => wanted.modes.length > 0,
   rulebook: (wanted) => wanted.rulebook,
 };

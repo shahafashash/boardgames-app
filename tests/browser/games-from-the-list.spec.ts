@@ -25,17 +25,17 @@ test("a Member adds a Game from the list", async ({ page, baseURL, dataDir }) =>
   // Set up while the app runs: it is used at once.
   await setUpList(dataDir, [
     lanterns,
-    { id: 102, name: "Lantern Keep", year: 2001, players: [2, 2], time: [20, 20], weight: 1.5, ratings: 5 },
+    { id: 102, name: "Lantern Keep", year: 2001, players: [2, 2], time: [20, 20], ratings: 5 },
   ]);
   await join(page, "Maya");
   await page.getByRole("link", { name: "Add a Game" }).tap();
   const box = page.getByRole("textbox", { name: "Name of the Game" });
   const row = page.getByRole("button", { name: /Lantern Vale/ });
 
-  await test.step("a few letters find it, with its year, players, time and weight", async () => {
+  await test.step("a few letters find it, with its year, players and time", async () => {
     await expect(page.getByText("2 Games, from BoardGameGeek's list.")).toBeVisible();
     await box.fill("lant");
-    await expect(row).toHaveText(/2019 · 1–4 players · 30–90 min · weight 2\.9/);
+    await expect(row).toHaveText(/2019 · 1–4 players · 30–90 min$/);
   });
 
   await test.step("picking it fills in its details, marked as from the list and all editable", async () => {
@@ -47,7 +47,7 @@ test("a Member adds a Game from the list", async ({ page, baseURL, dataDir }) =>
     await expect(page.getByLabel("Most players")).toHaveValue("4");
     await expect(page.getByLabel("Best with")).toHaveValue("2");
     await expect(page.getByLabel("Time in minutes")).toHaveValue("30–90");
-    await expect(page.getByLabel("Weight")).toHaveValue("2.94");
+    await expect(page.getByLabel("Weight")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Co-op" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Solo" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Competitive" })).toHaveAttribute("aria-pressed", "false");

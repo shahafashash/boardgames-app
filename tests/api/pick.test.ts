@@ -11,10 +11,10 @@ async function table(options: Parameters<typeof app>[0] = {}) {
   const danId = (await dan("POST", "/api/members", { name: "Dan", pin: "1234" })).body.member.id;
   const add = async (name: string, details: object = {}) =>
     (await maya("POST", "/api/games", { name, minPlayers: 2, maxPlayers: 4, ...details })).body.game;
-  const root = await add("Root", { weight: 3.8, time: { min: 60, max: 90 }, modes: ["competitive"], expansions: ["The Riverfolk Expansion"] });
-  const cascadia = await add("Cascadia", { weight: 1.8, time: { min: 30, max: 45 }, modes: ["competitive", "solo"] });
-  const spirit = await add("Spirit Island", { weight: 4, modes: ["coop"] });
-  const codenames = await add("Codenames", { minPlayers: 4, maxPlayers: 8, weight: 1.3, modes: ["coop"] });
+  const root = await add("Root", { time: { min: 60, max: 90 }, modes: ["competitive"], expansions: ["The Riverfolk Expansion"] });
+  const cascadia = await add("Cascadia", { time: { min: 30, max: 45 }, modes: ["competitive", "solo"] });
+  const spirit = await add("Spirit Island", { time: { min: 90, max: 120 }, modes: ["coop"] });
+  const codenames = await add("Codenames", { minPlayers: 4, maxPlayers: 8, modes: ["coop"] });
   return { server, maya, dan, mayaId, danId, add, games: { root, cascadia, spirit, codenames } };
 }
 
@@ -34,7 +34,7 @@ describe("starting a Pick", () => {
     expect((await maya("POST", "/api/pick", { players: 3 })).status).toBe(201);
 
     const { open } = await theirs.state("pick", (state) => expect(state.open).not.toBeNull());
-    expect(open).toMatchObject({ starter: { id: mayaId, name: "Maya" }, players: 3, step: "filters", time: null, weight: null, modes: [], shortlist: [], spin: null });
+    expect(open).toMatchObject({ starter: { id: mayaId, name: "Maya" }, players: 3, step: "filters", time: null, modes: [], shortlist: [], spin: null });
     expect(names(open.fitting)).toEqual(["Cascadia", "Root", "Spirit Island"]);
     expect(open.leftOut).toEqual([{ name: "Codenames", why: ["players"] }]);
   });
@@ -56,7 +56,7 @@ async function pickAt(step: "filters" | "shortlist" | "way" | "wheel", options: 
   return { ...all, id };
 }
 
-const none = { time: null, weight: null, modes: [] };
+const none = { time: null, modes: [] };
 
 describe("there is one Pick at a time", () => {
   test("a second one can't be started, by anyone", async () => {
@@ -121,28 +121,28 @@ describe("the filters", () => {
     ]);
   });
 
-  test("the starter's time, weight and Modes show on every phone as they are chosen", async () => {
+  test("the starter's time and Modes show on every phone as they are chosen", async () => {
     const { maya, dan, id } = await pickAt("filters");
     const theirs = await listen(dan, "pick");
-    const chosen = { time: 60, weight: "light", modes: ["solo", "competitive"] };
+    const chosen = { time: 60, modes: ["solo", "competitive"] };
     expect((await maya("POST", "/api/pick/filters", { id, ...chosen })).status).toBe(200);
     const { open } = await theirs.state("pick", (state) => expect(state.open.time).toBe(60));
-    expect(open).toMatchObject({ step: "filters", weight: "light", modes: ["competitive", "solo"] });
+    expect(open).toMatchObject({ step: "filters", modes: ["competitive", "solo"] });
     expect(names(open.fitting)).toEqual(["Cascadia"]);
     expect(open.leftOut).toEqual([
       { name: "Codenames", why: ["modes"] },
-      { name: "Root", why: ["time", "weight"] },
-      { name: "Spirit Island", why: ["weight", "modes"] },
+      { name: "Root", why: ["time"] },
+      { name: "Spirit Island", why: ["time", "modes"] },
     ]);
   });
 
   test("a Game that fails only the filters taken together says so", async () => {
     const { maya, add, id } = await pickAt("filters");
-    const game = await add("Gloomhaven", { modes: ["coop"], weight: 1.5, expansions: ["Jaws of the Lion"] });
+    const game = await add("Gloomhaven", { modes: ["coop"], time: { min: 30, max: 45 }, expansions: ["Jaws of the Lion"] });
     const [jaws] = game.expansions;
-    // Only Jaws of the Lion makes it solo, and that makes it heavy.
-    await maya("POST", "/api/expansions/edit", { id: jaws.id, version: jaws.version, name: jaws.name, modes: ["solo"], weight: 4.5 });
-    await maya("POST", "/api/pick/filters", { id, time: null, weight: "light", modes: ["solo"] });
+    // Only Jaws of the Lion makes it solo, and that makes it long.
+    await maya("POST", "/api/expansions/edit", { id: jaws.id, version: jaws.version, name: jaws.name, modes: ["solo"], time: { min: 150, max: 180 } });
+    await maya("POST", "/api/pick/filters", { id, time: 60, modes: ["solo"] });
     const { open } = await pickNow(maya);
     expect(open.leftOut).toContainEqual({ name: "Gloomhaven", why: ["together"] });
   });
@@ -150,7 +150,7 @@ describe("the filters", () => {
   test("only the starter sets them, only on that step, and only to real choices", async () => {
     const { maya, dan, id } = await pickAt("filters");
     expect(await dan("POST", "/api/pick/filters", { id, ...none })).toMatchObject({ status: 403, body: { problem: "not-the-starter" } });
-    for (const wrong of [{ time: 45 }, { weight: "huge" }, { modes: "coop" }, { modes: ["team"] }, { time: undefined }, { weight: undefined }, { modes: undefined }]) {
+    for (const wrong of [{ time: 45 }, { modes: "coop" }, { modes: ["team"] }, { time: undefined }, { modes: undefined }]) {
       expect(await maya("POST", "/api/pick/filters", { id, ...none, ...wrong })).toMatchObject({ status: 400, body: { problem: "not-understood" } });
     }
     expect(await maya("POST", "/api/pick/filters", { id: id + 1, ...none })).toMatchObject({ status: 404, body: { problem: "pick-gone" } });
@@ -344,7 +344,7 @@ describe("the Wheel", () => {
       endedAt: "2026-12-15T19:50:00.000Z",
       spin: { wheel: expect.any(Array), land: 0 },
       winner: { id: games.root.id, name: "Root" },
-      played: { name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: null, time: { min: 60, max: 90 }, weight: 3.8, modes: ["competitive"] },
+      played: { name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: null, time: { min: 60, max: 90 }, modes: ["competitive"] },
       needs: [],
       replaced: "Cascadia",
     });
