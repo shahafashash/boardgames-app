@@ -130,7 +130,7 @@ describe("a question back", () => {
     const { hear, ollama, maya, game } = await table();
     const first = await hear({ ask_back: "In a battle?", answer: "It depends." }, {}, "can I dig");
     expect(first.answer!.kind).toBe("ask-back");
-    const reply = await askAndHear(maya, game, "yes in a battle");
+    const reply = await askAndHear(maya, game, "yes in a battle", { chatId: first.id && undefined, follows: first.id });
     // The model sees both, and what it asked.
     const prompt = ollama.chats.at(-1)!.messages.at(-1)!.content;
     expect(prompt).toContain("Earlier Question: can I dig");
@@ -138,7 +138,7 @@ describe("a question back", () => {
     expect(prompt).toContain("The Member's reply: yes in a battle");
     // The model asked again anyway: the app answers instead.
     expect(reply.answer).toMatchObject({ kind: "verdict", askBack: "" });
-    // The Question after that is a Question again.
+    // Without the link it is a Question again.
     await askAndHear(maya, game, "and a new one");
     expect(ollama.chats.at(-1)!.messages.at(-1)!.content).toContain("Question: and a new one");
     expect(ollama.chats.at(-1)!.messages.at(-1)!.content).not.toContain("Earlier Question");

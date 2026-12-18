@@ -9,6 +9,7 @@ import { Avatar } from "../kit";
 import { Candle } from "../plates";
 import { clockTime } from "../time";
 import { Forms } from "./forms";
+import { FollowsLine } from "./history";
 import { BrokenSeal, EmptySeal, KindSeal, SHOWN } from "./seals";
 
 /** About how long an answer takes, for the line that fills while waiting. */
@@ -272,6 +273,8 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
 
 type ExchangeProps = {
   question: Question;
+  /** The Question whose answer this one follows up on. */
+  follows?: Question;
   href: CiteHref;
   again: () => void;
   /** Ends the answer being written. */
@@ -280,16 +283,17 @@ type ExchangeProps = {
   cancel: (() => void) | null;
 };
 
-export function Exchange({ question, href, again, stop, cancel }: ExchangeProps) {
+export function Exchange({ question, follows, href, again, stop, cancel }: ExchangeProps) {
   const { by, state, answer } = question;
   return (
-    <article aria-label={`${by.name}'s Question`} className="scroll-mt-4">
+    <article id={`q-${question.id}`} aria-label={`${by.name}'s Question`} className="scroll-mt-4">
       <div className="flex items-center gap-2">
         <Avatar {...by} size={22} />
         <span className="font-sc text-[14px] tracking-wider text-page-muted">
           {by.name} asks · {clockTime(question.askedAt)}
         </span>
       </div>
+      {follows && <FollowsLine of={follows} />}
       <p className="mt-1.5 break-words font-serif text-[21px] italic leading-snug">&ldquo;{question.text}&rdquo;</p>
 
       {state === "queued" ? (

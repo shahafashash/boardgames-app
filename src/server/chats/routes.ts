@@ -20,11 +20,11 @@ export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, r
       method: "POST",
       path: "/api/questions",
       handle: ({ body, me }) => {
-        const { gameId, chatId, expansions } = body;
+        const { gameId, chatId, follows, fresh, expansions } = body;
         const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
         const whole = (value: unknown) => value === undefined || Number.isSafeInteger(value);
         const list = expansions === undefined || (Array.isArray(expansions) && expansions.every(Number.isSafeInteger));
-        if (!Number.isSafeInteger(gameId) || !whole(chatId) || !list || !text) return refused(400, { problem: "not-understood" });
+        if (!Number.isSafeInteger(gameId) || !whole(chatId) || !whole(follows) || (fresh !== undefined && typeof fresh !== "boolean") || !list || !text) return refused(400, { problem: "not-understood" });
         if (text.length > QUESTION_MAX) return turnedAway(413, { problem: "too-long" });
         const game = find(gameId as number);
         if (!game) return turnedAway(404, { problem: "game-gone" });
@@ -33,7 +33,7 @@ export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, r
         const on = table();
         const inPlay = (expansions as number[] | undefined) ?? (on?.game.id === game.id ? on.inPlay : []);
         const asked = chats.ask(
-          { gameId: game.id, chatId: chatId as number | undefined, text, expansions: game.expansions.filter((one) => inPlay.includes(one.id)).map(({ id, name }) => ({ id, name })) },
+          { gameId: game.id, chatId: chatId as number | undefined, follows: follows as number | undefined, fresh: fresh as boolean | undefined, text, expansions: game.expansions.filter((one) => inPlay.includes(one.id)).map(({ id, name }) => ({ id, name })) },
           { id: me.member.id, name: me.member.name },
         );
         if (!("problem" in asked)) return { status: 201, body: asked };

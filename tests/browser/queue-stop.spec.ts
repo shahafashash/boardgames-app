@@ -118,6 +118,14 @@ test("on a phone: Stop keeps the Question, and Ask again asks it once more", asy
   await sheet.getByRole("button", { name: "Ask", exact: true }).tap();
   await expect(sheet.getByText("Waking the model").first()).toBeVisible();
   await shot(page, "phone-waking");
+  // A Chat of its own for a second Question, which waits; cancelled, that Chat is gone with it.
+  await sheet.getByRole("button", { name: "New Chat" }).tap();
+  await sheet.getByRole("textbox", { name: "Ask a Question" }).fill(next);
+  await sheet.getByRole("button", { name: "Ask", exact: true }).tap();
+  await expect(sheet.getByRole("status").filter({ hasText: "Queued" })).toHaveText("Queued · asks after Maya's answer");
+  await sheet.getByRole("button", { name: "Cancel" }).tap();
+  await expect(sheet.getByText(`“${question}”`)).toBeVisible();
+  await expect(sheet.getByText("This Chat isn't there any more.")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Stop" }).tap();
   await expect(sheet.getByText("The answer stopped")).toBeVisible();
   await shot(page, "phone-stopped");

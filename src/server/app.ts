@@ -150,6 +150,7 @@ export async function startServer({
     ["documents", (gameId) => rulebooks.list(Number(gameId))],
     ["chat", (id) => chats.get(Number(id))],
     ["chats", (gameId) => chats.of(Number(gameId))],
+    ["all-chats", () => chats.all()],
   ]);
   const live = openLive(whoIs(members), topics, liveEveryMs);
 

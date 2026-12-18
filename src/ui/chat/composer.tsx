@@ -1,8 +1,9 @@
 "use client";
 // Where a Question is typed. What is typed is kept while the Chat is closed or the sign-in renewed.
 import { useState } from "react";
-import { Feather, Send } from "lucide-react";
+import { ArrowUpRight, Feather, Send } from "lucide-react";
 import { QUESTION_MAX } from "@/shared/chats";
+import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { useLaptop } from "../live";
 import { setDraft, useDraft } from "./open";
@@ -12,9 +13,19 @@ type Props = {
   placeholder: string;
   /** Sends it; gives what went wrong, if anything did. */
   send: (text: string) => Promise<number | undefined>;
+  /** What the Question follows up on, above the field. */
+  chip?: React.ReactNode;
+  /** The Game this Chat is about, and the other Game a typed Question names, if one. */
+  gameName: string;
+  other?: (text: string) => Game | undefined;
+  /** Asks it in the other Game's Chat; gives what went wrong, if anything did. */
+  askThere?: (game: Game, text: string) => Promise<number | undefined>;
 };
 
-export function Composer({ gameId, placeholder, send }: Props) {
+/** What went wrong, in words. A sign-in that ended is asked for over the screen instead. */
+const trouble = (status: number | undefined) => (status === undefined ? CANT_REACH : status === 409 ? "That Game has no Rulebook to read yet." : "The laptop didn't take that. Try again.");
+
+export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere }: Props) {
   const { lost } = useLaptop();
   const text = useDraft(gameId);
   const [problem, setProblem] = useState("");
@@ -25,19 +36,43 @@ export function Composer({ gameId, placeholder, send }: Props) {
     setProblem("");
   };
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!text.trim() || sending || lost) return;
+  /** Another Game is named: the Member says where to ask before anything is sent. */
+  const elsewhere = other?.(text);
+
+  async function go(sendIt: () => Promise<number | undefined>) {
     setSending(true);
-    const status = await send(text.trim());
+    const status = await sendIt();
     setSending(false);
     if (status === 201) return type("");
-    // A sign-in that ended is asked for over the screen; the Question stays.
-    if (status !== 401) setProblem(status === undefined ? CANT_REACH : "The laptop didn't take that. Try again.");
+    // The Question stays.
+    if (status !== 401) setProblem(trouble(status));
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!text.trim() || sending || lost || elsewhere) return;
+    await go(() => send(text.trim()));
   }
 
   return (
     <form onSubmit={submit}>
+      {chip}
+      {elsewhere && (
+        <div role="group" aria-label="This names another Game" className="mb-2 rounded-md border border-line bg-bg-2 p-3 shadow-[0_-10px_30px_rgba(0,0,0,.35)]">
+          <div className="font-sc text-[13px] tracking-[.14em] text-gold">This names another Game</div>
+          <p className="mt-1 font-serif text-[17px] leading-snug">
+            {gameName}&apos;s Rulebooks can&apos;t answer for <b>{elsewhere.name}</b>. Ask in a {elsewhere.name} Chat instead?
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button type="button" disabled={sending || lost} onClick={() => void go(() => askThere!(elsewhere, text.trim()))} className="flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-gold px-2 font-sc text-[15px] font-bold tracking-wide text-gold-ink disabled:opacity-50">
+              Ask in {elsewhere.name} <ArrowUpRight size={16} aria-hidden />
+            </button>
+            <button type="button" disabled={sending || lost} onClick={() => void go(() => send(text.trim()))} className="min-h-11 rounded-md border border-line px-2 font-sc text-[15px] tracking-wide disabled:opacity-50">
+              Ask here anyway
+            </button>
+          </div>
+        </div>
+      )}
       <div role="alert" className="px-4 font-sans text-[14px] text-blood not-empty:pb-1.5">
         {problem}
       </div>

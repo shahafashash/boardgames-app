@@ -1,6 +1,6 @@
 "use client";
 // Ask on a Game's page: the way into tonight's Chat, the Chats before, or something to start with.
-import { Feather } from "lucide-react";
+import { Feather, Plus } from "lucide-react";
 import type { ChatSummary } from "@/shared/chats";
 import type { Game } from "@/shared/library";
 import { useLive } from "../live";
@@ -39,7 +39,15 @@ export function AskSection({ game }: { game: Game }) {
         </>
       )}
       {!!chats?.length && (
-        <ul aria-label="Chats" className="mt-4 divide-y divide-line border-y border-line">
+        <div className="mt-4 flex items-center justify-between">
+          <h3 className="font-sc text-[14px] tracking-[.16em] text-gold">Chats</h3>
+          <button type="button" onClick={() => openChat(game.id, "new")} aria-label="New Chat" className="grid h-11 w-11 place-items-center rounded-full border border-gold/60 text-gold">
+            <Plus size={20} aria-hidden />
+          </button>
+        </div>
+      )}
+      {!!chats?.length && (
+        <ul aria-label="Chats" className="divide-y divide-line border-y border-line">
           {chats.map((chat) => (
             <li key={chat.id}>
               <button type="button" onClick={() => openChat(game.id, chat.id)} className="block min-h-16 w-full py-2.5 text-left">

@@ -77,7 +77,7 @@ export function closeChat() {
 }
 
 /** Asks. Undefined when the laptop couldn't be reached; otherwise its status and the Chat it went to. */
-export async function ask(body: { gameId: number; text: string; chatId?: number; expansions?: number[] }) {
+export async function ask(body: { gameId: number; text: string; chatId?: number; fresh?: boolean; follows?: number; expansions?: number[] }) {
   try {
     const { status, body: said } = await call<{ chatId?: number; problem?: string }>("POST", "/api/questions", body);
     return { status, ...said };
