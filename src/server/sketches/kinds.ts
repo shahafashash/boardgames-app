@@ -32,11 +32,17 @@ export const SHAPES: Record<Drawn, { guide: string; format: object }> = {
   },
 };
 
-const ASKED = /\b(draw|sketch|diagram|picture|flow ?chart|chart|show me)\b/i;
+// Games are full of drawing and showing cards, so those words ask for a picture only as a request.
+const ASKED = [
+  /\b(flow ?chart|diagram)\b/i,
+  /\ba (sketch|chart|picture|drawing)\b/i,
+  /^\s*((please|can you|could you) )?(draw|sketch|show) (me|us|it|that|this)\b/i,
+  /^\s*((please|can you|could you) )?(draw|sketch) (a|an|the|how)\b(?!.*\b(card|tile|die|dice|token)s?\b)/i,
+];
 const COMPARING = /\b(compar\w*|versus|vs|differ\w*|side by side)\b/i;
 
 /** Whether the Member's words ask to be shown something. */
-export const asksForSketch = (text: string) => ASKED.test(text);
+export const asksForSketch = (text: string) => ASKED.some((one) => one.test(text));
 
 /** Whether it asks to be shown what was said before, so that it can't be read on its own. */
 export const pointsBack = (text: string) => asksForSketch(text) && /\b(it|that|this|those|them|these)\b/i.test(text);

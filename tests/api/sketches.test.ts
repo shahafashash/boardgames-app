@@ -176,10 +176,23 @@ describe("asking for a Sketch", () => {
     ["A diagram of digging?", "flowchart"],
     ["Can I see a flow chart?", "flowchart"],
     ["Show me how the Moles differ from the Badgers", "grid"],
-    ["Draw moles versus badgers", "grid"],
+    ["Please draw me moles versus badgers", "grid"],
+    ["Could you show us a turn?", "flowchart"],
+    ["Could you draw how a burrow fills?", "flowchart"],
     ["A chart comparing the clans", "grid"],
   ])("“%s” gets a %s though the model saw no use in one", (question, kind) => {
     expect(wanted(question, { kind: "verdict", sketch: { kind: "none", brief: "" } })).toBe(kind);
+  });
+
+  test.each([
+    "Can I draw a card twice?",
+    "Draw the top card first?",
+    "If I draw it, must I play it?",
+    "Do I show my hand?",
+    "What does the picture on a card mean?",
+    "When do the Moles show me their acorns?",
+  ])("“%s” is about the game, not a request for a picture", (question) => {
+    expect(wanted(question, { kind: "verdict", sketch: { kind: "none", brief: "" } })).toBeNull();
   });
 
   test("otherwise the model's kind stands, and only under something ruled or shown", () => {
