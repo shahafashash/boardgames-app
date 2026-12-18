@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { FOLLOW_EXCHANGES, headline, type Answer, type AnswerKind, type AskedBefore, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type SketchKind, type Unfinished } from "../../shared/chats.ts";
 import type { Earlier, openAnswers, Outcome } from "../answers/index.ts";
 import type { Migration } from "../db.ts";
+import type { openKeeper } from "../model/keeper.ts";
 import type { openModelQueue } from "../queue/index.ts";
 import { matches, vectorsFor, type Vectors } from "./asked-before.ts";
 import type { Flagged } from "./export.ts";
@@ -55,6 +56,8 @@ type Row = Record<string, string | number | null>;
 type Parts = {
   answers: ReturnType<typeof openAnswers>;
   queue: ReturnType<typeof openModelQueue>;
+  /** Whether the model is up, and starting it again when it is not. */
+  keeper: Pick<ReturnType<typeof openKeeper>, "alive" | "start" | "awake" | "woke">;
   /** The Game's name, or nothing when it is gone. */
   nameOf: (gameId: number) => string | undefined;
   /** Something a phone may be showing is different. */
@@ -76,14 +79,16 @@ export type Asked = {
   expansions: { id: number; name: string }[];
 };
 
-export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, nameOf, changed, changes, vectors }: Parts) {
+export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, keeper, nameOf, changed, changes, vectors }: Parts) {
   // A Question the last run didn't finish will get no answer now.
-  db.prepare("UPDATE questions SET state = CASE WHEN partial IS NULL THEN 'failed' ELSE 'stopped' END WHERE state IN ('queued', 'searching', 'writing')").run();
+  db.prepare("UPDATE questions SET state = CASE WHEN partial IS NULL THEN 'failed' ELSE 'stopped' END WHERE state IN ('queued', 'searching', 'waking', 'writing')").run();
 
   const tonight = (time: number) => nightOf(time) === nightOf(now().getTime());
 
   /** What is being written, ahead of what is saved: the database takes it when the answer ends. */
   const writing = new Map<number, Unfinished>();
+  /** The queue's number for each Question that has yet to end. */
+  const jobs = new Map<number, number>();
   let telling: NodeJS.Timeout | undefined;
   const tellSoon = () => (telling ??= setTimeout(() => ((telling = undefined), changed()), TELL_MS));
 
@@ -97,6 +102,9 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
   const question = (row: Row, outdated: ReturnType<typeof outdating>): Question => {
     const id = Number(row.id);
     const json = (column: string) => (row[column] === null ? null : JSON.parse(String(row[column])));
+    // Only a Question still waiting has anything ahead of it; the queue numbers its jobs from 1.
+    const before = queue.ahead(jobs.get(id) ?? 0);
+    const last = before.at(-1);
     return {
       id,
       by: { id: Number(row.by_id), name: String(row.by_name) },
@@ -108,6 +116,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       answer: json("answer"),
       partial: writing.get(id) ?? json("partial"),
       seconds: row.seconds as number | null,
+      ahead: last ? { count: before.length, by: last.label ?? null } : null,
       follows: row.follows === null ? null : Number(row.follows),
       // Before it was recorded, a link is taken to have been a follow-up.
       followed: row.follows !== null && row.followed !== 0,
@@ -126,7 +135,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     const partial = writing.get(id);
     writing.delete(id);
     if ("answer" in outcome) set(id, "state = 'answered', answer = ?, partial = NULL, seconds = ?", JSON.stringify(outcome.answer), seconds);
-    else if ("stopped" in outcome) set(id, "state = 'stopped', partial = ?, seconds = ?", JSON.stringify(partial), seconds);
+    else if ("stopped" in outcome) set(id, "state = 'stopped', partial = ?, seconds = ?", partial ? JSON.stringify(partial) : null, seconds);
     else set(id, "state = 'failed', seconds = ?", seconds);
   }
 
@@ -143,20 +152,51 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     return out;
   }
 
-  function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null) {
-    queue.add(async (signal) => {
-      const game = nameOf(gameId);
-      if (!game) return; // Removed while the Question waited.
-      const started = now().getTime();
+  /** Asks the model, and once more after starting it again if it had stopped. */
+  async function work(id: number, gameId: number, expansions: string[], text: string, follows: number | null, signal: AbortSignal) {
+    const game = nameOf(gameId);
+    if (!game) return; // Removed while the Question waited.
+    const started = now().getTime();
+    /** Waking: the first Question since the model started has it to do before it writes. */
+    let waking = false;
+    let outcome: Outcome;
+    for (let attempt = 0; ; attempt++) {
       set(id, "state = 'searching'");
-      const outcome = await answers.answer({ gameId, game, expansions, text, history: earlier(follows) }, signal, {
-        found: (rules, followed) => set(id, "state = 'writing', followed = ?, found = ?", followed ? 1 : 0, JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
-        writing: (partial) => (writing.set(id, partial), tellSoon()),
+      outcome = await answers.answer({ gameId, game, expansions, text, history: earlier(follows) }, signal, {
+        found: (rules, followed) => {
+          waking = !keeper.awake();
+          set(id, "state = ?, followed = ?, found = ?", waking ? "waking" : "writing", followed ? 1 : 0, JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule)));
+        },
+        writing: (partial) => {
+          writing.set(id, partial);
+          keeper.woke();
+          if (waking) ((waking = false), set(id, "state = 'writing'"));
+          tellSoon();
+        },
       });
-      // Stopped with the app: the database is closing, and the next start tidies up.
-      if (signal.aborted) return;
-      ended(id, Math.round((now().getTime() - started) / 1000), outcome);
-    });
+      if (signal.aborted || "answer" in outcome || (await keeper.alive())) break;
+      // The model has stopped: it is started again, and the Question tried once more unless it had begun to write.
+      const up = await keeper.start(signal);
+      if (!up || "stopped" in outcome || attempt === 1) break;
+    }
+    if ("answer" in outcome) keeper.woke();
+    // Stopped with the app: the database is closing, and the next start tidies up.
+    if (signal.aborted && signal.reason !== "member" && !("answer" in outcome)) return;
+    ended(id, Math.round((now().getTime() - started) / 1000), signal.aborted && !("answer" in outcome) ? { stopped: true } : outcome);
+  }
+
+  function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null, by: string) {
+    const job = queue.add(
+      async (signal) => {
+        try {
+          await work(id, gameId, expansions, text, follows, signal);
+        } finally {
+          jobs.delete(id);
+        }
+      },
+      { kind: "question", label: by },
+    );
+    jobs.set(id, job);
   }
 
   const chatRow = (id: number) => db.prepare("SELECT * FROM chats WHERE id = ?").get(id) as Row | undefined;
@@ -217,7 +257,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
           .prepare("INSERT INTO questions (chat_id, by_id, by_name, asked_at, text, expansions, state, follows) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)")
           .run(chat, by.id, by.name, at, text, JSON.stringify(expansions), before ? Number(before.id) : null).lastInsertRowid,
       );
-      answer(id, gameId, expansions.map((one) => one.name), text, before ? Number(before.id) : null);
+      answer(id, gameId, expansions.map((one) => one.name), text, before ? Number(before.id) : null, by.name);
       return { chatId: chat, questionId: id };
     },
 
@@ -255,6 +295,27 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         }
       }
       return [...cited.values()].sort((a, b) => b.times - a.times);
+    },
+
+    /** Ends the answer being written, keeping what is written of it. Whether there was one to end. */
+    stop(id: number): boolean {
+      const job = jobs.get(id);
+      const state = (db.prepare("SELECT state FROM questions WHERE id = ?").get(id) as Row | undefined)?.state;
+      return job !== undefined && state !== "queued" && queue.cancel(job, "member") === "running";
+    },
+
+    /** Takes back a Question that is still waiting, if it is the Member's own. */
+    cancel(id: number, by: number): "cancelled" | "gone" | "not-yours" {
+      const row = db.prepare("SELECT chat_id, by_id, state FROM questions WHERE id = ?").get(id) as Row | undefined;
+      const job = jobs.get(id);
+      if (!row || row.state !== "queued" || job === undefined) return "gone";
+      if (row.by_id !== by) return "not-yours";
+      queue.cancel(job);
+      jobs.delete(id);
+      db.prepare("DELETE FROM questions WHERE id = ?").run(id);
+      // A Chat with nothing left in it is gone too.
+      db.prepare("DELETE FROM chats WHERE id = ? AND NOT EXISTS (SELECT 1 FROM questions WHERE chat_id = chats.id)").run(row.chat_id);
+      return "cancelled";
     },
 
     /** Marks an answer as wrong, or takes that back. False when there is no such answer. */

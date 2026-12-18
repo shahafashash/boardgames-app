@@ -48,6 +48,8 @@ Keep the folder where it is: `gamenight` runs from it.
 
 Type `gamenight` in Terminal. It starts the app and the model and opens the laptop's page, which has the codes friends scan. Plug the laptop in and leave the lid open. Press Ctrl+C to end the night.
 
+If the model stops, Game Night starts it again by itself and asks the Question once more. If Questions still end in "No answer came", press Ctrl+C in Terminal and type `gamenight` again. Your Chats are kept.
+
 The first time, macOS may ask whether `node` may accept incoming connections. Allow it, or no phone can join.
 
 ## Updating

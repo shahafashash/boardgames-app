@@ -1,5 +1,5 @@
 "use client";
-// Ask on a Game's page: the way into tonight's Chat, the Chats before, or something to start with.
+// Ask on a Game's page: the way into tonight's Chat, and the Chats before.
 import { Feather, Plus } from "lucide-react";
 import type { ChatSummary } from "@/shared/chats";
 import type { Game } from "@/shared/library";
@@ -9,18 +9,10 @@ import { clockTime } from "../time";
 import { chatName } from "./chat-view";
 import { Marks } from "./marks";
 import { MiniSeal } from "./seals";
-import { ask, openChat } from "./open";
-import { Starters } from "./starters";
+import { openChat } from "./open";
 
 export function AskSection({ game }: { game: Game }) {
   const chats = useLive<ChatSummary[]>(`chats:${game.id}`);
-
-  async function start(text: string) {
-    const said = await ask({ gameId: game.id, text });
-    if (said?.status === 201) openChat(game.id, said.chatId!);
-    // Kept in the field, where asking it says what is wrong.
-    else openChat(game.id, "tonight", text);
-  }
 
   return (
     <div className="mx-auto max-w-xl">
@@ -34,9 +26,8 @@ export function AskSection({ game }: { game: Game }) {
             <div className="shrink-0">
               <BlankPage size={62} />
             </div>
-            <p className="font-serif text-[18px] leading-snug text-muted">Nobody has asked about it yet. Try one of these, or use your own words.</p>
+            <p className="font-serif text-[18px] leading-snug text-muted">Nobody has asked about it yet.</p>
           </div>
-          <Starters onPick={start} tone="screen" />
         </>
       )}
       {!!chats?.length && (

@@ -90,18 +90,13 @@ export async function startGamenight({
   try {
     const models = modelsFrom(env);
     const host = ollamaUrl(env.OLLAMA_HOST);
-    const server = await startServer({ dataDir, port, name, pages, docling, interfaces, ollama: { url: host, models } }).catch(async (error: NodeJS.ErrnoException) => {
-      if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
-      throw error;
-    });
-    undo.push(server.close);
-
     const ollama = openOllama(host, models);
+    /** The Ollama this command started, if it did. One already running is left as it is. */
+    let serve: ReturnType<typeof run> | undefined;
 
-    if (!(await ollama.reachable())) {
-      say("Starting Ollama.");
-      const serve = run("ollama", ["serve"], { ...env, OLLAMA_HOST: host, OLLAMA_NUM_PARALLEL: "1", OLLAMA_KEEP_ALIVE: "-1" });
-      undo.push(serve.stop);
+    /** Starts Ollama and waits until it answers. */
+    async function launch() {
+      serve = run("ollama", ["serve"], { ...env, OLLAMA_HOST: host, OLLAMA_NUM_PARALLEL: "1", OLLAMA_KEEP_ALIVE: "-1" });
       let gone: "missing" | "ended" | undefined;
       void serve.ended.then((how) => (gone = how));
       const giveUp = Date.now() + ollamaWaitMs;
@@ -110,6 +105,26 @@ export async function startGamenight({
         if (gone === "ended" || Date.now() > giveUp) throw new Stop("Ollama didn't start. Open the Ollama app, then type gamenight again.");
         await pause(100, undefined, { signal });
       }
+    }
+
+    // When the model stops during the night: Ollama has gone, so ours is started in its place.
+    async function relaunch() {
+      if (await ollama.reachable()) return;
+      say("Starting Ollama again.");
+      await serve?.stop();
+      await launch();
+    }
+
+    const server = await startServer({ dataDir, port, name, pages, docling, interfaces, ollama: { url: host, models }, relaunch }).catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
+      throw error;
+    });
+    undo.push(server.close);
+
+    undo.push(() => serve?.stop());
+    if (!(await ollama.reachable())) {
+      say("Starting Ollama.");
+      await launch();
     }
 
     const missing = await ollama.missing(signal);

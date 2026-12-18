@@ -98,6 +98,37 @@ describe("asked before", () => {
     expect(offered[0]!.askedAt).toBe(new Date(time.now().getTime() - 60_000).toISOString());
   });
 
+  test("closer comes before later, and of two asked at one moment the later comes first", async () => {
+    const made = await table({ now: clock().now });
+    const words = "kappa lambda sigma theta omega delta gamma";
+    const exact = await askAndHear(made.maya, made.game, `${words} tie`);
+    const one = await askAndHear(made.maya, made.game, `${words} vortex`);
+    const two = await askAndHear(made.maya, made.game, `${words} quartz`);
+    expect((await asked(made, `${words} tie`)).map((found) => found.questionId)).toEqual([exact.id, two.id, one.id]);
+  });
+
+  test("follow-ups with the same words are each offered when what they followed differs, though it is not offered itself", async () => {
+    const made = await table();
+    const words = "kappa lambda sigma theta omega delta gamma";
+    const parents = [await askAndHear(made.maya, made.game, `${words} tie`), await askAndHear(made.maya, made.game, `${words} moles tie`)];
+    const follows = [];
+    for (const parent of parents) follows.push(await askAndHear(made.maya, made.game, "and tied moles then, anyway?", { follows: parent.id }));
+    const now = await askAndHear(made.maya, made.game, `${words} burrow tie`);
+    const offered = () => asked(made, "and tied moles then, anyway?", { follows: now.id });
+    expect((await offered()).map((found) => found.questionId).sort()).toEqual(follows.map((one) => one.id).sort());
+    for (const parent of parents) await made.maya("POST", "/api/questions/flag", { questionId: parent.id, flagged: true });
+    expect(await offered()).toHaveLength(2);
+  });
+
+  test("eight letters are enough to look, and spare spaces don't count", async () => {
+    const made = await table();
+    await askAndHear(made.maya, made.game, "mole tie");
+    expect(await questions(made, "  mole   tie  ")).toEqual(["mole tie"]);
+    expect(await questions(made, "  mole tie")).toEqual(["mole tie"]);
+    await askAndHear(made.maya, made.game, "mole ti");
+    expect(await questions(made, "  mole    ti  ")).toEqual([]);
+  });
+
   test("a few letters, another Game and a Game that isn't there are offered nothing", async () => {
     const made = await table();
     await askAndHear(made.maya, made.game, "moles tie");
@@ -168,8 +199,11 @@ describe("asked before", () => {
     const models = ["gemma4:12b", "qwen3-embedding:0.6b"];
     const made = await table({ model: { models } });
     await askAndHear(made.maya, made.game, tie);
+    // The earlier Question is embedded already; what is typed next can't be.
+    await asked(made, "something about tied moles");
     models.pop();
-    expect(await questions(made, "who rules a burrow when moles are tied")).toEqual([tie]);
+    expect(await questions(made, "who rules  a burrow, when moles are tied")).toEqual([tie]);
+    expect(await questions(made, "who rules a burrow when moles aretied")).toEqual([]);
     expect(await questions(made, "tied moles: who rules a burrow when are?")).toEqual([]);
   });
 
@@ -187,7 +221,7 @@ describe("flagging an answer as wrong", () => {
   test("any Member flags and unflags it, and every phone sees who did", async () => {
     const made = await table();
     const first = await askAndHear(made.maya, made.game, tie);
-    expect(first.flagged).toBeNull();
+    expect(first).toMatchObject({ flagged: null, followed: false });
     const dan = phone(made.server.url);
     await dan("POST", "/api/members", { name: "Dan", pin: "1234" });
     const { chatId } = (await ask(made.maya, made.game, "How often may I dig?")).body;
@@ -220,6 +254,10 @@ describe("flagging an answer as wrong", () => {
     expect((await made.maya("POST", "/api/questions/flag", { questionId: "1", flagged: true })).status).toBe(400);
     expect((await made.maya("POST", "/api/questions/flag", { questionId: failed.id })).status).toBe(400);
     expect((await phone(made.server.url)("POST", "/api/questions/flag", { questionId: failed.id, flagged: true })).status).toBe(401);
+    // A Chat whose latest Question has no answer is listed all the same.
+    const heard = await listen(made.maya, "all-chats");
+    await heard.state<ChatSummary[]>("all-chats", ([one]) => expect(one!.last).toMatchObject({ flagged: false, outdated: false }));
+    heard.stop();
   });
 });
 
@@ -252,10 +290,28 @@ describe("when the Rulebook changes", () => {
     expect(after.questions.find((one) => one.id === first.id)).toMatchObject({ outdated: true, answer: { verdict: "No one" } });
     expect(after.questions.find((one) => one.id === dig.id)).toMatchObject({ outdated: false });
     expect(await questions(made, tie)).toEqual([]);
+    const listed = await listen(made.maya, "all-chats");
+    await listed.state<ChatSummary[]>("all-chats", ([one]) => expect(one!.last.outdated).toBe(false));
+    listed.stop();
     expect(await questions(made, "How often may I dig?")).toEqual(["How often may I dig?"]);
     // Asked again after the change, the answer is current.
     time.advance({ minutes: 5 });
     expect(await askAndHear(made.maya, made.game, tie)).toMatchObject({ outdated: false });
+  });
+
+  test("one changed Rule among those cited is enough, and the list of Chats says so", async () => {
+    const time = clock();
+    const made = await table({ now: time.now, limits: { best: 3, linked: 0, general: 0 }, model: { write: () => ({ ...said, cited: [1, 2] }) } });
+    const first = await askAndHear(made.maya, made.game, tie);
+    expect(first.answer!.cites).toHaveLength(2);
+    time.advance({ minutes: 5 });
+    const [old] = await documents(made.maya, made.game);
+    await made.maya("POST", `/api/rulebooks?game=${made.game}&name=Law.pdf&replaces=${old.id}`, rulebook(changed), { "content-type": "application/pdf" });
+    await read(made.maya, made.game);
+    expect((await chat(made, 1)).questions[0]).toMatchObject({ outdated: true });
+    const listed = await listen(made.maya, "all-chats");
+    await listed.state<ChatSummary[]>("all-chats", ([one]) => expect(one!.last.outdated).toBe(true));
+    listed.stop();
   });
 
   test("an answer citing a removed Rule may be out of date too", async () => {

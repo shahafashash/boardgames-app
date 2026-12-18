@@ -1,24 +1,16 @@
 // Ctrl+C on the real command while a Rulebook is being read. Needs `next build` first.
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { startServer } from "../../src/server/app.ts";
 import { fakeOllama } from "../fakes/ollama.ts";
+import { freePort } from "../fakes/ports.ts";
 import { fakeTools } from "../fakes/tools.ts";
 
 const docling = [process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))];
-
-async function freePort() {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
 
 test("Ctrl+C while a Rulebook is being read leaves it to be read next time", async () => {
   test.setTimeout(120_000);

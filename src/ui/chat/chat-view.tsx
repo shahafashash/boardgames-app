@@ -11,11 +11,11 @@ import { useGames } from "../library/games";
 import { shortName } from "../library/expansion-text";
 import { useLive } from "../live";
 import { useNowPlaying } from "../table/now-playing";
+import { useSignIn } from "../signed-in";
 import { Composer } from "./composer";
 import { Exchange } from "./exchange";
 import { blocksOf, DividerRow, FoldedRow, FollowChip, Index, pageOf, FOLD_OVER } from "./history";
-import { ask, openChat, places, showAnswer, useWanted, useWide, type ChatRef } from "./open";
-import { Starters } from "./starters";
+import { ask, openChat, places, showAnswer, stopQuestion, takeBack, useWanted, useWide, type ChatRef } from "./open";
 
 type Props = {
   game: Game;
@@ -44,6 +44,7 @@ export function ChatView({ game, chat, ...rest }: Props) {
 function Page({ game, id, started, before, after, header, crestless }: Omit<Props, "chat"> & { id: number | undefined }) {
   const chat = useLive<Chat | null>(`chat:${id ?? 0}`);
   const table = useNowPlaying();
+  const { me } = useSignIn();
   const wide = useWide();
   const [picked, setPicked] = useState<number[]>();
   const inPlay = picked ?? (table?.game.id === game.id ? table.inPlay : []);
@@ -95,6 +96,13 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
     requestAnimationFrame(() => scroller.current?.querySelector(`#q-${questionId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
+  /** A Chat goes with its only Question: the screen moves on to the one to carry on with. */
+  async function cancel(questionId: number) {
+    const only = questions.length === 1;
+    await takeBack(questionId);
+    if (only && new URL(window.location.href).searchParams.has("chat")) openChat(game.id, "tonight");
+  }
+
   // Sent here for one answer: it is brought up once the page has it.
   const wanted = useWanted();
   const here = questions.some((question) => question.id === wanted);
@@ -108,8 +116,8 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   const href = (question: Question) => (rule: FoundRule) =>
     `/library/${game.id}/rules/${rule.id}?in=${id}&cited=${question.id}${wide ? `&of=${game.id}&chat=${id}` : ""}`;
 
-  /** Whose answer the model is busy with, for those waiting behind it. */
-  const busy = questions.find((question) => question.state === "searching" || question.state === "writing");
+  /** Someone's answer is being written: a Question typed now waits its turn. */
+  const busy = questions.some((question) => ["searching", "waking", "writing"].includes(question.state) || question.ahead);
   const played = game.expansions.filter((one) => (last ? last.expansions.some((e) => e.id === one.id) : inPlay.includes(one.id))).map((one) => shortName(one.name, game.name));
   const page = pageOf(questions, opened, (name) => shortName(name, game.name));
   const blocks = blocksOf(page);
@@ -143,7 +151,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
           <div className="mx-auto flex max-w-[1000px] gap-8">
             <div className="grain min-w-0 max-w-[720px] flex-1 rounded-sm bg-page px-4 pt-5 pb-6 text-page-ink shadow-[0_18px_50px_rgba(0,0,0,.35)] @lg:px-7">
               {questions.length === 0 ? (
-                <Fresh game={game} inPlay={inPlay} pick={setPicked} send={send} />
+                <Fresh game={game} inPlay={inPlay} pick={setPicked} />
               ) : (
                 <div className="space-y-9">
                   {blocks.map((block, n) => {
@@ -164,7 +172,17 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
                         </section>
                       );
                     const { open: question } = block;
-                    return <Exchange key={question.id} question={question} follows={questions.find((one) => one.id === question.follows)} ahead={busy && busy.id !== question.id ? busy.by.name : null} href={href(question)} again={() => again(question)} />;
+                    return (
+                      <Exchange
+                        key={question.id}
+                        question={question}
+                        follows={questions.find((one) => one.id === question.follows)}
+                        href={href(question)}
+                        again={() => again(question)}
+                        stop={() => void stopQuestion(question.id)}
+                        cancel={question.by.id === me.member.id ? () => cancel(question.id) : null}
+                      />
+                    );
                   })}
                 </div>
               )}
@@ -192,7 +210,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   );
 }
 
-function Fresh({ game, inPlay, pick, send }: { game: Game; inPlay: number[]; pick: (ids: number[]) => void; send: (text: string) => void }) {
+function Fresh({ game, inPlay, pick }: { game: Game; inPlay: number[]; pick: (ids: number[]) => void }) {
   return (
     <>
       <div className="flex items-center gap-2 font-sc text-[26px] font-bold leading-none text-[#8f241c]">
@@ -221,7 +239,6 @@ function Fresh({ game, inPlay, pick, send }: { game: Game; inPlay: number[]; pic
           </div>
         </>
       )}
-      <Starters onPick={send} tone="page" />
     </>
   );
 }

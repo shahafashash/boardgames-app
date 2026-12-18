@@ -39,5 +39,16 @@ export function convert(command: string[], pdf: string, out: string, pageImages:
       resolve({ problem });
     });
   });
-  return { done, stop: () => void (child.pid && child.kill("SIGKILL")) };
+  return {
+    done,
+    stop: () => void (child.pid && child.kill("SIGKILL")),
+    /** Holds the reader (and anything it started) where it is, or lets it go on. A stopped one can still be killed. */
+    pause(on: boolean) {
+      try {
+        if (child.pid && child.exitCode === null) process.kill(-child.pid, on ? "SIGSTOP" : "SIGCONT");
+      } catch {
+        // It has just ended.
+      }
+    },
+  };
 }

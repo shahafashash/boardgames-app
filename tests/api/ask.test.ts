@@ -66,7 +66,7 @@ describe("watching an answer come", () => {
     // Every Member sees it, not only the one who asked.
     const heard = await listen(noa, topic);
     const waiting = await heard.state<Chat>(topic, (chat) => expect(chat.questions[0]!.found.length).toBeGreaterThan(0));
-    expect(waiting.questions[0]).toMatchObject({ state: "writing", answer: null, partial: null, text: tie });
+    expect(waiting.questions[0]).toMatchObject({ state: "waking", answer: null, partial: null, text: tie });
 
     before.open();
     const midway = await heard.state<Chat>(topic, (chat) => expect(chat.questions[0]!.partial?.text).toMatch(/^A tie leaves/));
@@ -74,7 +74,7 @@ describe("watching an answer come", () => {
     expect(written.answer.startsWith(partial.text)).toBe(true);
     expect(partial.text.length).toBeLessThan(written.answer.length);
     expect(partial.quote).toMatchObject({ text: "a tie means nobody rules it." });
-    expect(midway.questions[0]!.answer).toBeNull();
+    expect(midway.questions[0]).toMatchObject({ state: "writing", answer: null });
     // Nothing that hasn't been checked: no Verdict while it is written.
     expect(JSON.stringify(midway)).not.toContain("No one");
 
@@ -122,7 +122,7 @@ describe("watching an answer come", () => {
     const { chatId } = (await ask(maya, game, tie)).body;
     await ask(maya, game, "What pays for a dig?");
     const heard = await listen(maya, `chat:${chatId}`);
-    const chat = await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(chat.questions[0]!.state).toBe("writing"));
+    const chat = await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(chat.questions[0]!.state).toBe("waking"));
     expect(chat.questions[1]!.state).toBe("queued");
     expect(ollama.chats).toHaveLength(1);
     first.open();
