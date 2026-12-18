@@ -34,7 +34,7 @@ const written: Record<string, object> = {
 test.use({
   model: {
     write: (body: ChatBody) => {
-      const asked = /(?:^|\n)(?:Question|The Member's reply): (\w+)/.exec(body.messages.at(-1)!.content)![1]!;
+      const asked = /(?:^|\n)(?:Follow-up Question|Question|The Member's reply): (\w+)/.exec(body.messages.at(-1)!.content)![1]!;
       return written[asked]!;
     },
   },

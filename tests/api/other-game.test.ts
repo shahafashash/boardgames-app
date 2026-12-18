@@ -48,4 +48,23 @@ describe("a Question that names another Game", () => {
   test("a Game is never another to itself", () => {
     expect(namesOtherGame("Wingspan eggs", [wingspan], wingspan)).toBeUndefined();
   });
+
+  test("a name after a dash or a colon is a subtitle, and a short name still counts at three letters", () => {
+    const games = [root, { id: 9, name: "Pandemic - Legacy" }, { id: 10, name: "Ark" }, { id: 11, name: "Ab" }];
+    expect(namesOtherGame("is pandemic hard", games, root)?.name).toBe("Pandemic - Legacy");
+    expect(namesOtherGame("is the ark big", games, root)?.name).toBe("Ark");
+    expect(namesOtherGame("pandemic-legacy rules", games, root)?.name).toBe("Pandemic - Legacy");
+    expect(namesOtherGame("is ab big", games, root)).toBeUndefined();
+  });
+
+  test("a Question naming this Game with a longer name or only its subtitle is about this Game", () => {
+    const here = { id: 4, name: "Everdell: Pearlbrook" };
+    expect(namesOtherGame("Everdell wingspan", [here, wingspan], here)).toBeUndefined();
+    expect(namesOtherGame("Pearlbrook and wingspan", [here, wingspan], here)?.name).toBe("Wingspan");
+  });
+
+  test("of two names of the same length, the first in the Library", () => {
+    const games = [{ id: 20, name: "Alpha Beta" }, { id: 21, name: "Gamma Delta" }];
+    expect(namesOtherGame("alpha beta or gamma delta", games, root)?.id).toBe(20);
+  });
 });
