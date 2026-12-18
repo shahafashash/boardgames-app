@@ -59,7 +59,8 @@ test("a Member ticks Expansions, says what one changes, and removes it", async (
     await page.getByRole("radio", { name: /Ferryman's Toll/ }).tap();
     await page.getByRole("button", { name: "Next" }).tap();
     await expect(page.getByRole("heading", { name: "What does it change?" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /no change/ })).toHaveCount(4);
+    await expect(page.getByRole("button", { name: /no change/ })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /^Weight/ })).toHaveCount(0);
     await page.getByRole("button", { name: /^Players/ }).tap();
     await page.getByLabel("Most players").fill("6");
     await page.getByRole("button", { name: /^Best with/ }).tap();
