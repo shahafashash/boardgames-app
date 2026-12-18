@@ -137,7 +137,7 @@ test("on a phone: Stop keeps the Question, and Ask again asks it once more", asy
 test.describe("a model that has gone", () => {
   test.use({ model: { write: () => written, crash: () => true } });
 
-  test("the Question is kept with the Rules found, and the laptop's page offers to start the model again", async ({ page, ollama }) => {
+  test("the Question is kept with the Rules found", async ({ page, ollama }) => {
     ollama.canLoad(false);
     await setUp(page);
     await page.goto("/library");
@@ -151,16 +151,5 @@ test.describe("a model that has gone", () => {
     await expect(sheet.getByText("Still nothing the second time? Tell the Host")).toBeVisible();
     await shot(page, "phone-no-answer");
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/laptop");
-    await expect(page.getByRole("alert").filter({ hasText: "The model has stopped" })).toBeVisible();
-    await shot(page, "laptop-model-stopped");
-    await page.getByRole("button", { name: "Start the model again" }).dispatchEvent("click");
-    await expect(page.getByText("It didn't start. Close other apps to free memory, then try again.")).toBeVisible();
-    await shot(page, "laptop-model-wont-start");
-
-    ollama.canLoad(true);
-    await page.getByRole("button", { name: "Start the model again" }).dispatchEvent("click");
-    await expect(page.getByText("The model has stopped")).toHaveCount(0);
   });
 });

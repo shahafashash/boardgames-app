@@ -16,7 +16,6 @@ import { Composer } from "./composer";
 import { Exchange } from "./exchange";
 import { blocksOf, DividerRow, FoldedRow, FollowChip, Index, pageOf, FOLD_OVER } from "./history";
 import { ask, openChat, places, stopQuestion, takeBack, useWide, type ChatRef } from "./open";
-import { Starters } from "./starters";
 
 type Props = {
   game: Game;
@@ -140,7 +139,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
           <div className="mx-auto flex max-w-[1000px] gap-8">
             <div className="grain min-w-0 max-w-[720px] flex-1 rounded-sm bg-page px-4 pt-5 pb-6 text-page-ink shadow-[0_18px_50px_rgba(0,0,0,.35)] @lg:px-7">
               {questions.length === 0 ? (
-                <Fresh game={game} inPlay={inPlay} pick={setPicked} send={send} />
+                <Fresh game={game} inPlay={inPlay} pick={setPicked} />
               ) : (
                 <div className="space-y-9">
                   {blocks.map((block, n) => {
@@ -197,7 +196,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   );
 }
 
-function Fresh({ game, inPlay, pick, send }: { game: Game; inPlay: number[]; pick: (ids: number[]) => void; send: (text: string) => void }) {
+function Fresh({ game, inPlay, pick }: { game: Game; inPlay: number[]; pick: (ids: number[]) => void }) {
   return (
     <>
       <div className="flex items-center gap-2 font-sc text-[26px] font-bold leading-none text-[#8f241c]">
@@ -226,7 +225,6 @@ function Fresh({ game, inPlay, pick, send }: { game: Game; inPlay: number[]; pic
           </div>
         </>
       )}
-      <Starters onPick={send} tone="page" />
     </>
   );
 }

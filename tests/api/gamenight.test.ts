@@ -7,7 +7,9 @@ import { checkBuilt, startGamenight, Stop, type Options } from "../../src/server
 import { fakeOllama } from "../fakes/ollama.ts";
 import { freePort, onFreePort } from "../fakes/ports.ts";
 import { fakeTools, running, type Tool } from "../fakes/tools.ts";
+import { askAndHear, law } from "./chat.ts";
 import { freshDataDir, phone } from "./phone.ts";
+import { attach, fakeDocling, read, rulebook } from "./rulebook.ts";
 
 const wifi = (address: string) => ({ en0: [{ address, family: "IPv4" as const, internal: false }] });
 
@@ -147,14 +149,19 @@ describe("gamenight", { timeout: 30_000 }, () => {
 
   test("starts Ollama again when it has gone in the night, and stops that one at the end too", async () => {
     const { start, tools, url, said } = await laptop({ tools: ["open", "caffeinate", "dns-sd", "ollama"], ollama: "not running" });
-    const app = await start();
+    const app = await start({ docling: fakeDocling });
+    const maya = phone(url());
+    await maya("POST", "/api/members", { name: "Maya", pin: "4711" });
+    const { game } = (await maya("POST", "/api/games", { name: "Root", minPlayers: 2, maxPlayers: 4 })).body;
+    await attach(maya, game.id, rulebook(law));
+    await read(maya, game.id);
     const [first] = await ran(tools, "ollama");
     process.kill(first!.pid, "SIGKILL");
     await eventually(() => expect(running(first!.pid)).toBe(false));
 
-    const again = await fetch(`${url()}/api/model/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const question = await askAndHear(maya, game.id, "Who rules a burrow when moles are tied?");
 
-    expect(await again.json()).toEqual({ down: false });
+    expect(question.state).toBe("answered");
     expect(said).toContain("Starting Ollama again.");
     const serves = await ran(tools, "ollama", 2);
     expect(running(serves[1]!.pid)).toBe(true);

@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
-import { LoaderCircle, Plug, RotateCcw } from "lucide-react";
+import { Plug } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { JoinCodes } from "@/shared/join-codes";
-import type { ModelState } from "@/shared/model";
 import { call } from "./api";
 import { Flourish, Wordmark } from "./kit";
 import { Candle } from "./plates";
@@ -18,7 +17,6 @@ type State = JoinCodes | "loading" | "elsewhere" | "stopped";
 
 export function LaptopScreen() {
   const [state, setState] = useState<State>("loading");
-  const [down, setDown] = useState(false);
 
   useEffect(() => {
     let next: ReturnType<typeof setTimeout>;
@@ -28,10 +26,7 @@ export function LaptopScreen() {
         ({ status, body }) => (status === 200 ? body : status === 403 ? "elsewhere" : "stopped"),
         () => "stopped" as const,
       );
-      // Only a laptop that is showing the codes is asked about its model.
-      const model = typeof found === "object" ? await call<ModelState>("GET", "/api/model").then(({ status, body }) => status === 200 && body.down, () => false) : false;
       if (left) return;
-      setDown(model);
       setState(found);
       next = setTimeout(look, EVERY_MS);
     }
@@ -57,18 +52,16 @@ export function LaptopScreen() {
             To start it again, type <b className="font-sans">gamenight</b> in Terminal.
           </Away>
         ) : (
-          <Join {...state} down={down} started={setDown} />
+          <Join {...state} />
         )}
       </main>
     </MotionConfig>
   );
 }
 
-function Join({ name, number, down, started }: JoinCodes & { down: boolean; started: (down: boolean) => void }) {
+function Join({ name, number }: JoinCodes) {
   return (
     <>
-      {/* First: the Host has something to do before anything else. */}
-      {down && <ModelDown started={started} />}
       <Wordmark size={30} />
       <div className="mt-1">
         <Flourish />
@@ -96,37 +89,6 @@ function Join({ name, number, down, started }: JoinCodes & { down: boolean; star
       </div>
       <OpenApp className="mt-3">Use Game Night on this laptop</OpenApp>
     </>
-  );
-}
-
-/** The model stopped and starting it again did not work: the Host can try again from here. */
-function ModelDown({ started }: { started: (down: boolean) => void }) {
-  const [trying, setTrying] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function start() {
-    setTrying(true);
-    setFailed(false);
-    const now = await call<ModelState>("POST", "/api/model/start", {}).then(
-      ({ status, body }) => (status === 200 ? body.down : true),
-      () => true,
-    );
-    setTrying(false);
-    setFailed(now);
-    started(now);
-  }
-
-  return (
-    <div role="alert" className="mb-6 flex max-w-xl flex-col items-start gap-3 rounded-lg border border-blood/70 bg-bg-2 p-4 text-left">
-      <p className="font-sans text-[16px] leading-snug">
-        <b>The model has stopped.</b> Questions are kept, but none can be answered until it is running.
-      </p>
-      {failed && <p className="font-sans text-[14px] leading-snug text-muted">It didn&apos;t start. Close other apps to free memory, then try again.</p>}
-      <button type="button" onClick={() => void start()} disabled={trying} className="flex h-11 items-center gap-2 rounded-md border border-gold px-4 font-sc text-[16px] font-bold text-gold disabled:opacity-60">
-        {trying ? <LoaderCircle size={17} className="animate-spin" aria-hidden /> : <RotateCcw size={17} aria-hidden />}
-        {trying ? "Starting…" : "Start the model again"}
-      </button>
-    </div>
   );
 }
 

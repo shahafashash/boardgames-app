@@ -18,7 +18,6 @@ import { openLive, type Topic } from "./live/index.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { modelsFrom, ollamaUrl, openOllama, type Models } from "./model/index.ts";
 import { openKeeper } from "./model/keeper.ts";
-import { modelRoutes } from "./model/routes.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 import { nowPlayingMigrations, openNowPlaying } from "./now-playing/index.ts";
 import { nowPlayingRoutes } from "./now-playing/routes.ts";
@@ -114,7 +113,7 @@ export async function startServer({
       { kind: "background" },
     );
   };
-  const keeper = openKeeper({ ollama: model, relaunch, changed: () => live.changed() });
+  const keeper = openKeeper({ ollama: model, relaunch });
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const nowPlaying = openNowPlaying(db, now, {
     find: library.find,
@@ -138,7 +137,6 @@ export async function startServer({
     ...searchRoutes(openRuleSearch(rulebooks)),
     ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable }),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
-    ...modelRoutes({ keeper, fromLaptop, stopping: stopping.signal }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),
   ];

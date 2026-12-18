@@ -165,7 +165,6 @@ describe("a model that stops", () => {
     expect(ollama.chats).toHaveLength(2);
     // Started again as it was first: kept in memory, at the context size the app asks for.
     expect(ollama.loaded.get("gemma4:12b")).toEqual({ keepAlive: -1, numCtx: 8192 });
-    expect((await phone(maya.url)("GET", "/api/model")).body).toEqual({ down: false });
   });
 
   test("the second try says it is waking again, as the model has only just started", async () => {
@@ -216,28 +215,14 @@ describe("a model that stops", () => {
     expect(ollama.chats).toHaveLength(2);
   });
 
-  test("that cannot be started again leaves the laptop's page to offer it, and the Host starting it brings it back", async () => {
-    const { maya, game, ollama, server } = await askingTable({ model: { write: () => ruling, crash: (_, n) => n === 1 } });
+  test("that cannot be started again gives 'No answer came', and the next Question tries starting it once more", async () => {
+    const { maya, game, ollama } = await askingTable({ model: { write: () => ruling, crash: (_, n) => n === 1 } });
     ollama.canLoad(false);
-    const laptop = phone(server.url);
-    expect((await laptop("GET", "/api/model")).body).toEqual({ down: false });
-    const question = await askAndHear(maya, game, tie);
-    expect(question.state).toBe("failed");
+    expect((await askAndHear(maya, game, tie)).state).toBe("failed");
     expect(ollama.chats).toHaveLength(1);
-    expect((await laptop("GET", "/api/model")).body).toEqual({ down: true });
-    expect((await laptop("POST", "/api/model/start", {})).body).toEqual({ down: true });
 
     ollama.canLoad(true);
-    expect((await laptop("POST", "/api/model/start", {})).body).toEqual({ down: false });
-    expect((await laptop("GET", "/api/model")).body).toEqual({ down: false });
     expect((await askAndHear(maya, game, dig)).state).toBe("answered");
-  });
-
-  test("a phone is not the laptop: it cannot see the model's state or start it", async () => {
-    const { server } = await askingTable({ laptopAddresses: () => ["10.9.9.9"] });
-    const other = phone(server.url);
-    expect(await other("GET", "/api/model")).toMatchObject({ status: 403, body: { problem: "not-the-laptop" } });
-    expect(await other("POST", "/api/model/start", {}, { "x-forwarded-for": "10.9.9.9" })).toMatchObject({ status: 403 });
   });
 });
 
