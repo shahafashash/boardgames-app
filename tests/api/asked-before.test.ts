@@ -62,6 +62,7 @@ describe("asked before", () => {
         text: said.answer,
         cite: expect.objectContaining({ number: "2.3", page: expect.any(Number) }),
         same: true,
+        followed: false,
       },
     ]);
     expect(made.ollama.chats).toHaveLength(chats);

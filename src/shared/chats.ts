@@ -116,6 +116,8 @@ export type AskedBefore = {
   cite: { number: string | null; page: number } | null;
   /** So close that it reads as the same Question. */
   same: boolean;
+  /** It was a follow-up itself. */
+  followed: boolean;
 };
 
 /** The fewest letters that are looked for among earlier Questions. */

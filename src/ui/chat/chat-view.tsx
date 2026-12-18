@@ -72,9 +72,9 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   /** The answer a Question typed now follows up on: the Chat's last, once it is answered. */
   const following = last?.state === "answered" && last.answer && last.id !== parted ? last : undefined;
 
-  async function send(text: string) {
+  async function send(text: string, own?: boolean) {
     // Never into tonight's Chat when this one is a new one: it is made with its first Question.
-    const said = await ask({ gameId: game.id, text, chatId: id, fresh: id === undefined || undefined, follows: following?.id, expansions: id === undefined ? inPlay : undefined });
+    const said = await ask({ gameId: game.id, text, chatId: id, fresh: id === undefined || undefined, follows: own ? undefined : following?.id, expansions: id === undefined ? inPlay : undefined });
     if (said?.status === 201 && id === undefined) started(said.chatId!);
     return said?.status;
   }

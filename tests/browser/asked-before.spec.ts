@@ -83,6 +83,8 @@ test("an earlier answer is offered, flagged and marked out of date, on a phone",
     await panel.getByRole("button", { name: "Ask anyway · ~30 s" }).dispatchEvent("click");
     await expect(sheet.getByRole("article")).toHaveCount(2);
     await expect(sheet.getByRole("heading", { name: "No one." })).toHaveCount(2);
+    // The same Question over again follows nothing.
+    await expect(sheet.getByText(/following up on/)).toHaveCount(0);
   });
 
   await test.step("an answer is flagged as wrong, stays with its warning, and is not offered", async () => {
@@ -155,7 +157,7 @@ test.describe("on a laptop", () => {
     await expect(dock.getByText("Flagged by Maya · it may be wrong")).toBeVisible();
     await shot(page, "laptop-flagged");
 
-    await page.getByRole("button", { name: "Settings (signed in as Maya)" }).click();
+    await page.getByRole("button", { name: /^Settings/ }).first().click();
     const link = page.getByRole("dialog", { name: "Settings" }).getByRole("link", { name: /Flagged answers/ });
     await expect(link).toBeVisible();
     await shot(page, "laptop-settings");

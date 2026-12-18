@@ -291,6 +291,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         text: one.answer!.text,
         cite: one.found.find((rule) => one.answer!.cites.includes(rule.id)) ?? null,
         same,
+        followed: one.followed,
       }));
     },
 

@@ -12,8 +12,8 @@ import { setDraft, useDraft } from "./open";
 type Props = {
   gameId: number;
   placeholder: string;
-  /** Sends it; gives what went wrong, if anything did. */
-  send: (text: string) => Promise<number | undefined>;
+  /** Sends it; gives what went wrong, if anything did. `own`: it follows nothing. */
+  send: (text: string, own?: boolean) => Promise<number | undefined>;
   /** What the Question follows up on, above the field. */
   chip?: React.ReactNode;
   /** The Game this Chat is about, and the other Game a typed Question names, if one. */
@@ -45,6 +45,9 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
 
   const asked = useAsked({ gameId, text, follows, expansions });
 
+  /** A Question typed over again is not following up on the answer it got. */
+  const own = !!asked[0]?.same && !asked[0].followed;
+
   async function go(sendIt: () => Promise<number | undefined>) {
     setSending(true);
     const status = await sendIt();
@@ -57,12 +60,12 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!text.trim() || sending || lost || elsewhere) return;
-    await go(() => send(text.trim()));
+    await go(() => send(text.trim(), own));
   }
 
   return (
     <form onSubmit={submit}>
-      {!elsewhere && <AskedPanel gameId={gameId} asked={asked} busy={sending || lost} ask={() => void go(() => send(text.trim()))} />}
+      {!elsewhere && <AskedPanel gameId={gameId} asked={asked} busy={sending || lost} ask={() => void go(() => send(text.trim(), own))} />}
       {chip}
       {elsewhere && (
         <div role="group" aria-label="This names another Game" className="mb-2 rounded-md border border-line bg-bg-2 p-3 shadow-[0_-10px_30px_rgba(0,0,0,.35)]">
