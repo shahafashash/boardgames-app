@@ -1,0 +1,97 @@
+// Questions, their answers and the Chats they are kept in, as the laptop sends them to phones.
+import type { Area } from "./rules.ts";
+
+/** A Rule a Question's search found, as it was then: a citation stays readable if the Rulebook changes. */
+export type FoundRule = {
+  id: number;
+  number: string | null;
+  title: string;
+  book: { id: number; name: string };
+  page: number;
+  /** Where on that page it is printed. */
+  areas: Area[];
+  /** The errata notes that correct it: they win over its words. */
+  correctedBy: { id: number; book: string; text: string }[];
+};
+
+/** The one headline every answer has. Only the Rulebook earns a Verdict. */
+export type AnswerKind = "verdict" | "caption" | "not-covered" | "ask-back";
+
+export const BODIES = ["text", "steps", "sum", "table", "base_vs_expansion"] as const;
+export type Body = (typeof BODIES)[number];
+
+export const SKETCH_KINDS = ["none", "flowchart", "scene", "anatomy", "grid"] as const;
+export type SketchKind = (typeof SKETCH_KINDS)[number];
+
+/** An answer as the model's guards let it through. */
+export type Answer = {
+  kind: AnswerKind;
+  /** "" unless the kind is "verdict". */
+  verdict: string;
+  /** "" unless the kind is "caption". */
+  caption: string;
+  /** The deciding words, exactly as a Rule it cites has them. */
+  quote: { text: string; rule: number } | null;
+  text: string;
+  body: Body;
+  /** Ids of the found Rules it rests on; where nothing is ruled on, the closest ones. */
+  cites: number[];
+  /** "Not from the Rulebook": never cites, and only where the Rulebook doesn't answer. */
+  suggestion: string;
+  /** One short question back, or "". */
+  askBack: string;
+  /** The picture that would help, for its Sketch (#111). */
+  sketch: { kind: SketchKind; brief: string };
+};
+
+/**
+ * "queued": waiting for the model. "searching": finding its Rules. "writing": the Rules are found and
+ * the answer is on its way. "stopped": it broke off partway. "failed": none came at all.
+ */
+export type QuestionState = "queued" | "searching" | "writing" | "answered" | "stopped" | "failed";
+
+/** What of an answer can be shown while it is written: its words, and a quote already checked. */
+export type Unfinished = { quote: Answer["quote"]; text: string };
+
+export type Question = {
+  id: number;
+  by: { id: number; name: string };
+  askedAt: string;
+  text: string;
+  /** The Expansions in play when it was asked. */
+  expansions: { id: number; name: string }[];
+  state: QuestionState;
+  found: FoundRule[];
+  answer: Answer | null;
+  /** While writing, and kept when it stopped. */
+  partial: Unfinished | null;
+  /** How long the answer took, once it ended. */
+  seconds: number | null;
+};
+
+/** The live topic "chat:<id>"; null when there is no such Chat. */
+export type Chat = { id: number; gameId: number; startedAt: string; tonight: boolean; questions: Question[] };
+
+export type ChatSummary = {
+  id: number;
+  gameId: number;
+  lastAt: string;
+  /** From this Game Night, so "Ask" carries on with it. */
+  tonight: boolean;
+  questions: number;
+  /** The latest Question and, once it is answered, its headline. */
+  last: { by: string; text: string; kind: AnswerKind | null; headline: string };
+};
+
+/** A Rule cited by answers this Game Night, the most cited first. */
+export type CitedTonight = { rule: { id: number; number: string | null; title: string }; times: number; question: string };
+
+export const QUESTION_MAX = 300;
+
+export type ChatProblem = { problem: "game-gone" | "chat-gone" | "no-rulebook" | "too-long" };
+
+const NOT_COVERED = "Not in the Rulebook";
+
+/** The words an answer leads with. */
+export const headline = ({ kind, verdict, caption }: Pick<Answer, "kind" | "verdict" | "caption">) =>
+  kind === "verdict" ? verdict : kind === "caption" ? caption : kind === "ask-back" ? "A question back" : NOT_COVERED;

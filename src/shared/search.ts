@@ -6,8 +6,10 @@ export type RuleHit = RuleStep & {
   path: Heading[];
   page: number;
   book: { id: number; name: string };
-  /** Its words around the first one found. */
+  /** Its words around the first one found; an errata note's, where one corrects it. */
   snippet: string;
+  /** The document whose note corrects it, which the snippet is from. */
+  correctedBy?: string;
 };
 
 /** An entry of a Rulebook's own index, with the Rules it points at. */

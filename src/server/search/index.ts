@@ -23,8 +23,9 @@ const ASKED_NUMBER = /^§?\s*(\d+(?:\.\w+)*|[a-z](?:\.\w+)+)\.?$/i;
 
 const bodyOf = ({ text, subs }: Found["rule"]) => [text, ...subs.map((sub) => sub.text)].join(" ").replaceAll("\n", " ");
 
-/** A Rule as its words are searched: with the headings it sits under. */
-export const passage = (rule: Found["rule"]) => [rule.number, rule.title, ...rule.path.map((h) => h.title), bodyOf(rule)].join(" ");
+/** A Rule as its words are searched: with the headings it sits under, and any errata on it. */
+export const passage = (rule: Found["rule"], errata: { text: string }[] = []) =>
+  [rule.number, rule.title, ...rule.path.map((h) => h.title), bodyOf(rule), ...errata.map((note) => note.text.replaceAll("\n", " "))].join(" ");
 
 function snippet(body: string, wanted: Sought[]) {
   if (body.length <= SNIPPET) return body;
@@ -35,14 +36,16 @@ function snippet(body: string, wanted: Sought[]) {
   return `${from ? "…" : ""}${body.slice(from, to)}${to < body.length ? "…" : ""}`;
 }
 
-const hit = ({ book, rule }: Found, wanted: Sought[]): RuleHit => ({
+const hit = ({ book, rule }: Found, wanted: Sought[], errata: { book: string; text: string }[]): RuleHit => ({
   id: rule.id,
   number: rule.number,
   title: rule.title,
   path: rule.path,
   page: rule.page,
   book: { id: book.id, name: book.name },
-  snippet: snippet(bodyOf(rule), wanted),
+  // Errata wins: the old words aren't shown as what the Rule says.
+  snippet: snippet(errata.length ? errata.map((note) => note.text).join(" ").replaceAll("\n", " ") : bodyOf(rule), wanted),
+  ...(errata.length && { correctedBy: errata[0]!.book }),
 });
 
 export function openRuleSearch(rulebooks: Rulebooks) {
@@ -81,9 +84,11 @@ export function openRuleSearch(rulebooks: Rulebooks) {
       const books = rulebooks.searchable(gameId);
       const all: Found[] = books.flatMap((book) => book.rules.map((rule) => ({ book, rule })));
       const numbered = all.some(({ rule }) => rule.number !== null);
+      const links = rulebooks.links(gameId);
+      const errata = ({ rule }: Found) => links.get(rule.id)?.correctedBy ?? [];
       const results = (found: Found[], wanted: Sought[], more: { terms?: IndexTerm[]; partial?: boolean; byNumber?: boolean } = {}): Search => ({
         terms: more.terms ?? [],
-        rules: found.slice(0, more.partial ? MOST_PARTIAL : MOST).map((one) => hit(one, wanted)),
+        rules: found.slice(0, more.partial ? MOST_PARTIAL : MOST).map((one) => hit(one, wanted, errata(one))),
         total: more.partial ? Math.min(found.length, MOST_PARTIAL) : found.length,
         partial: more.partial ?? false,
         byNumber: more.byNumber ?? false,
@@ -105,7 +110,7 @@ export function openRuleSearch(rulebooks: Rulebooks) {
         const name = words(rule.title);
         return wanted.every((one) => name.some((word) => matches(word, one))) ? 1 : 0;
       };
-      const ranked = new Map(rank(all.map(({ rule }) => passage(rule)), wanted).map((one) => [one.at, one]));
+      const ranked = new Map(rank(all.map((one) => passage(one.rule, errata(one))), wanted).map((one) => [one.at, one]));
       const scored = all.flatMap((found, at) => {
         const own = ranked.get(at);
         const whole = own?.has === wanted.length || fromIndex.has(found.rule.id);

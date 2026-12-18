@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Feather, ScrollText } from "lucide-react";
 import { motion } from "motion/react";
 import type { NowPlaying } from "@/shared/now-playing";
+import { openChat } from "../chat/open";
 import { Crest } from "../library/crest";
 import { useLaptop } from "../live";
 import { inPlayText } from "./now-playing";
@@ -40,9 +41,9 @@ export function Ribbon({ table, fresh }: { table: NowPlaying; fresh: boolean }) 
           <Feather size={16} aria-hidden /> Ask
         </span>
       ) : (
-        <Link href={`/library/${game.id}?tab=ask`} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-blood px-4 font-sc text-[15px] font-bold text-on-seal">
+        <button type="button" onClick={() => openChat(game.id)} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-blood px-4 font-sc text-[15px] font-bold text-on-seal">
           <Feather size={16} aria-hidden /> Ask
-        </Link>
+        </button>
       )}
     </motion.aside>
   );

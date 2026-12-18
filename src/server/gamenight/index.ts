@@ -86,14 +86,14 @@ export async function startGamenight({
     })());
 
   try {
-    const server = await startServer({ dataDir, port, name, pages, interfaces }).catch(async (error: NodeJS.ErrnoException) => {
+    const models = modelsFrom(env);
+    const host = ollamaUrl(env.OLLAMA_HOST);
+    const server = await startServer({ dataDir, port, name, pages, interfaces, ollama: { url: host, models } }).catch(async (error: NodeJS.ErrnoException) => {
       if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
       throw error;
     });
     undo.push(server.close);
 
-    const models = modelsFrom(env);
-    const host = ollamaUrl(env.OLLAMA_HOST);
     const ollama = openOllama(host, models);
 
     if (!(await ollama.reachable())) {

@@ -6,7 +6,39 @@ import type { AddressInfo } from "node:net";
 
 export type Loaded = { keepAlive: unknown; numCtx?: unknown };
 
-export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embedding:0.6b"], failLoad = false } = {}) {
+/** What the fake writes for a Question: an answer in the app's shape, or any text in its place. */
+export type Reply = object | string;
+export type ChatBody = { model: string; messages: { role: string; content: string }[]; format: any; think: unknown; stream: unknown; keep_alive: unknown; options: Record<string, unknown> };
+
+/** An answer citing the first Rule, unless a test says otherwise. */
+const plainAnswer = { quote: "", verdict: "Yes", answer: "It does.", body: "text", cited: [1], answerable: true, ask_back: "", suggestion: "", visual: { kind: "none", brief: "" } };
+
+type Options = {
+  port?: number;
+  models?: string[];
+  failLoad?: boolean;
+  /** Answers a Question; `done: false` breaks the stream off before its end. */
+  write?: (body: ChatBody) => Reply | Promise<Reply>;
+  /** Held after the first half of an answer is sent, until it resolves. */
+  halfway?: (body: ChatBody) => Promise<void> | void;
+  done?: boolean;
+};
+
+/** Words as directions, so that texts sharing words are near each other. */
+function vector(text: string) {
+  const out = Array.from({ length: 64 }, () => 0);
+  for (const word of text.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
+    let at = 0;
+    for (const letter of word.replace(/s$/, "")) at = (at * 31 + letter.charCodeAt(0)) % 64;
+    out[at]! += 1;
+  }
+  return out;
+}
+
+export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embedding:0.6b"], failLoad = false, write = () => plainAnswer, halfway, done = true }: Options = {}) {
+  /** Everything asked of the model, and every batch embedded. */
+  const chats: ChatBody[] = [];
+  const embedded: string[][] = [];
   const loaded = new Map<string, Loaded>();
   const server = createServer(async (req, res) => {
     let text = "";
@@ -15,6 +47,24 @@ export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embe
     const reply = (status: number, value: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
     if (req.url === "/api/version") return reply(200, { version: "0.40.21" });
     if (req.url === "/api/tags") return reply(200, { models: models.map((name) => ({ name })) });
+    if (req.url === "/api/chat") {
+      chats.push(body);
+      const reply = await write(body);
+      const written = typeof reply === "string" ? reply : JSON.stringify(reply);
+      res.writeHead(200, { "content-type": "application/x-ndjson" });
+      const line = (content: string) => res.write(JSON.stringify({ message: { role: "assistant", content }, done: false }) + "\n");
+      const pieces = written.match(/[\s\S]{1,9}/g) ?? [];
+      const half = Math.ceil(pieces.length / 2);
+      pieces.slice(0, half).forEach(line);
+      await halfway?.(body);
+      pieces.slice(half).forEach(line);
+      return void res.end(done ? JSON.stringify({ done: true }) + "\n" : "");
+    }
+    if (req.url === "/api/embed" && Array.isArray(body.input)) {
+      if (!models.includes(body.model)) return reply(404, { error: "model not found" });
+      embedded.push(body.input);
+      return reply(200, { embeddings: body.input.map(vector) });
+    }
     if (req.url === "/api/generate" || req.url === "/api/embed") {
       if (!models.includes(body.model)) return reply(404, { error: "model not found" });
       if (body.keep_alive === 0) loaded.delete(body.model);
@@ -29,6 +79,8 @@ export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embe
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     loaded,
+    chats,
+    embedded,
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),
   };
 }
