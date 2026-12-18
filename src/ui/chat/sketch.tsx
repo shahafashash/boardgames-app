@@ -6,7 +6,7 @@ import { Sheet } from "../sheet";
 import { Table } from "./forms";
 
 const Down = () => (
-  <svg width="12" height="16" viewBox="0 0 12 16" className="mx-auto block shrink-0 text-page-muted">
+  <svg aria-hidden width="12" height="16" viewBox="0 0 12 16" className="mx-auto block shrink-0 text-page-muted">
     <path d="M6 0v13M2 9l4 5 4-5" fill="none" stroke="currentColor" strokeWidth="1.4" />
   </svg>
 );
