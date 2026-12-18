@@ -91,6 +91,25 @@ describe("several people asking at once", () => {
   });
 });
 
+describe("a Game removed while its Question waits", () => {
+  test("leaves the model unasked", async () => {
+    const first = gate();
+    const { maya, game, server, ollama } = await askingTable({ model: { write: async () => (await first.passed, ruling) } });
+    const other = (await maya("POST", "/api/games", { name: "Wingspan", minPlayers: 1, maxPlayers: 5 })).body.game.id as number;
+    await attach(maya, other, rulebook(law));
+    await read(maya, other);
+    const noa = await joined(server.url, "Noa", "2222");
+    const { chatId } = (await ask(maya, game, tie)).body;
+    await ask(noa, other, dig);
+    expect((await maya("POST", "/api/games/remove", { id: other })).status).toBe(200);
+    first.open();
+    await answered(maya, chatId);
+    await ask(maya, game, "Can badgers dig?");
+    await vi.waitFor(async () => expect((await chatOf(maya, chatId)).questions.map((q) => q.state)).toEqual(["answered", "answered"]));
+    expect(ollama.chats).toHaveLength(2);
+  });
+});
+
 describe("Stop", () => {
   test("ends the answer being written, keeps what was written of it, and the next Question has its turn", async () => {
     const half = gate();
@@ -141,19 +160,24 @@ describe("Stop", () => {
 describe("the first Question of the night", () => {
   test("says the model is waking until it writes; the next Question does not", async () => {
     const before = gate();
+    const second = gate();
     let asked = 0;
-    const { maya, game } = await askingTable({ model: { write: async () => (++asked === 1 && (await before.passed), ruling) } });
+    let halves = 0;
+    const { maya, game } = await askingTable({
+      model: { write: async () => (++asked === 1 && (await before.passed), ruling), halfway: () => (++halves === 2 ? second.passed : undefined) },
+    });
     const { chatId } = (await ask(maya, game, tie)).body;
     const heard = await listen(maya, `chat:${chatId}`);
     await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(chat.questions[0]).toMatchObject({ state: "waking" }));
     before.open();
     await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(chat.questions[0]!.state).toBe("answered"));
 
-    const second = gate();
     const next = (await ask(maya, game, dig)).body;
-    const chat = await heard.state<Chat>(`chat:${next.chatId}`, (chat) => expect(chat.questions[1]!.found.length).toBeGreaterThan(0));
-    expect(chat.questions[1]!.state).not.toBe("waking");
+    // Half written: its words reach the phone, and nothing says the model is waking.
+    const chat = await heard.state<Chat>(`chat:${next.chatId}`, (chat) => expect(chat.questions[1]!.partial?.text).toMatch(/^A tie/));
+    expect(chat.questions[1]!.state).toBe("writing");
     second.open();
+    await heard.state<Chat>(`chat:${next.chatId}`, (chat) => expect(chat.questions[1]!.state).toBe("answered"));
   });
 });
 

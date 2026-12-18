@@ -72,15 +72,14 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
   const writing = new Map<number, Unfinished>();
   /** The queue's number for each Question that has yet to end. */
   const jobs = new Map<number, number>();
-  const stopWatching = queue.watch(() => jobs.size > 0 && changed());
   let telling: NodeJS.Timeout | undefined;
   const tellSoon = () => (telling ??= setTimeout(() => ((telling = undefined), changed()), TELL_MS));
 
   const question = (row: Row): Question => {
     const id = Number(row.id);
     const json = (column: string) => (row[column] === null ? null : JSON.parse(String(row[column])));
-    const job = jobs.get(id);
-    const before = row.state === "queued" && job !== undefined ? queue.ahead(job) : [];
+    // Only a Question still waiting has anything ahead of it; the queue numbers its jobs from 1.
+    const before = queue.ahead(jobs.get(id) ?? 0);
     const last = before.at(-1);
     return {
       id,
@@ -93,7 +92,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       answer: json("answer"),
       partial: writing.get(id) ?? json("partial"),
       seconds: row.seconds as number | null,
-      ahead: last ? { count: before.length, by: last.kind === "question" ? (last.label ?? null) : null } : null,
+      ahead: last ? { count: before.length, by: last.label ?? null } : null,
       follows: row.follows === null ? null : Number(row.follows),
     };
   };
@@ -150,7 +149,6 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       // The model has stopped: it is started again, and the Question tried once more unless it had begun to write.
       const up = await keeper.start(signal);
       if (!up || "stopped" in outcome || attempt === 1) break;
-      writing.delete(id);
     }
     if ("answer" in outcome) keeper.woke();
     // Stopped with the app: the database is closing, and the next start tidies up.
@@ -270,7 +268,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
     stop(id: number): boolean {
       const job = jobs.get(id);
       const state = (db.prepare("SELECT state FROM questions WHERE id = ?").get(id) as Row | undefined)?.state;
-      return job !== undefined && (state === "searching" || state === "waking" || state === "writing") && queue.cancel(job, "member") === "running";
+      return job !== undefined && state !== "queued" && queue.cancel(job, "member") === "running";
     },
 
     /** Takes back a Question that is still waiting, if it is the Member's own. */
@@ -279,18 +277,14 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       const job = jobs.get(id);
       if (!row || row.state !== "queued" || job === undefined) return "gone";
       if (row.by_id !== by) return "not-yours";
-      if (queue.cancel(job, "member") === "gone") return "gone";
+      queue.cancel(job);
       jobs.delete(id);
       db.prepare("DELETE FROM questions WHERE id = ?").run(id);
       // A Chat with nothing left in it is gone too.
       db.prepare("DELETE FROM chats WHERE id = ? AND NOT EXISTS (SELECT 1 FROM questions WHERE chat_id = chats.id)").run(row.chat_id);
-      changed();
       return "cancelled";
     },
 
-    close() {
-      stopWatching();
-      clearTimeout(telling);
-    },
+    close: () => clearTimeout(telling),
   };
 }
