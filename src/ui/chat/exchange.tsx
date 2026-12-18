@@ -11,6 +11,7 @@ import { clockTime } from "../time";
 import { Forms } from "./forms";
 import { FollowsLine } from "./history";
 import { BrokenSeal, EmptySeal, KindSeal, SHOWN } from "./seals";
+import { SketchBlock } from "./sketch";
 
 /** About how long an answer takes, for the line that fills while waiting. */
 const USUAL_SECONDS = 30;
@@ -255,9 +256,12 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
       </div>
       <Divider />
       {answer.quote && <Quote quote={answer.quote} found={question.found} href={href} />}
+      {/* With no ruling the picture is what was asked for, so it comes first. */}
+      {caption && question.sketch && <SketchBlock sketch={question.sketch} />}
       <p className="whitespace-pre-line break-words font-serif text-[18px] leading-relaxed">{answer.text}</p>
       {answer.coverage === "gap" && answer.kind === "not-covered" && <p className="mt-2 font-serif text-[17px] italic leading-snug">Agree on a ruling as a table before it comes up.</p>}
       <Forms answer={answer} found={question.found} mark={mark} />
+      {!caption && question.sketch && <SketchBlock sketch={question.sketch} />}
       {answer.suggestion && (
         <div className="mt-3 rounded-sm border border-dashed border-page-muted/70 px-3.5 py-3" style={{ background: "color-mix(in srgb, var(--page) 80%, #8a7a60)" }}>
           <div className="flex items-center gap-1.5 font-sc text-[14px] font-bold tracking-wider text-page-muted">

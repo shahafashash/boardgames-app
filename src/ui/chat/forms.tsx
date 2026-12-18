@@ -33,7 +33,7 @@ function Sum({ sum }: { sum: Answer["sum"] }) {
   );
 }
 
-function Table({ table }: { table: NonNullable<Answer["table"]> }) {
+export function Table({ table }: { table: NonNullable<Answer["table"]> }) {
   return (
     <table className="mt-3 w-full border-collapse font-serif text-[17px]">
       <thead>
