@@ -14,7 +14,7 @@ import { useNowPlaying } from "../table/now-playing";
 import { Composer } from "./composer";
 import { Exchange } from "./exchange";
 import { blocksOf, DividerRow, FoldedRow, FollowChip, Index, pageOf, FOLD_OVER } from "./history";
-import { ask, openChat, places, useWide, type ChatRef } from "./open";
+import { ask, openChat, places, showAnswer, useWanted, useWide, type ChatRef } from "./open";
 import { Starters } from "./starters";
 
 type Props = {
@@ -86,11 +86,23 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
     return said?.status;
   }
 
+  /** The same Question once more. Only one that was a follow-up still follows: never the answer in doubt. */
+  const again = (question: Question) => void ask({ gameId: game.id, text: question.text, chatId: id, follows: question.followed ? (question.follows ?? undefined) : undefined });
+
   /** To an answer in the page, opening it if it is folded. */
   function jump(questionId: number) {
     setOpened((now) => new Set(now).add(questionId));
     requestAnimationFrame(() => scroller.current?.querySelector(`#q-${questionId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
+
+  // Sent here for one answer: it is brought up once the page has it.
+  const wanted = useWanted();
+  const here = questions.some((question) => question.id === wanted);
+  useEffect(() => {
+    if (!here) return;
+    jump(wanted);
+    showAnswer(0);
+  }, [here, wanted]);
 
   /** A cited Rule, with the way back. On a laptop the Chat stays in the dock beside it. */
   const href = (question: Question) => (rule: FoundRule) =>
@@ -152,7 +164,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
                         </section>
                       );
                     const { open: question } = block;
-                    return <Exchange key={question.id} question={question} follows={questions.find((one) => one.id === question.follows)} ahead={busy && busy.id !== question.id ? busy.by.name : null} href={href(question)} again={() => void send(question.text)} />;
+                    return <Exchange key={question.id} question={question} follows={questions.find((one) => one.id === question.follows)} ahead={busy && busy.id !== question.id ? busy.by.name : null} href={href(question)} again={() => again(question)} />;
                   })}
                 </div>
               )}
@@ -168,6 +180,8 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
             gameName={game.name}
             placeholder={following ? "Ask a follow-up…" : busy ? "Ask now · it queues" : `Ask about ${game.name}…`}
             send={send}
+            follows={following?.id}
+            expansions={id === undefined ? inPlay : undefined}
             chip={following && <FollowChip question={following} dismiss={() => setParted(following.id)} />}
             other={other}
             askThere={askThere}

@@ -36,6 +36,23 @@ export const useDraft = (gameId: number) =>
     () => drafts.get(gameId) ?? "",
     () => "",
   );
+/** The answer the Chat about to open should show, rather than where it was left. */
+let wanted = 0;
+const asking = new Set<() => void>();
+export function showAnswer(questionId: number) {
+  wanted = questionId;
+  for (const heard of asking) heard();
+}
+export const useWanted = () =>
+  useSyncExternalStore(
+    (changed) => {
+      asking.add(changed);
+      return () => void asking.delete(changed);
+    },
+    () => wanted,
+    () => 0,
+  );
+
 /** Where each Chat was left, so coming back to it lands there. */
 export const places = new Map<number, number>();
 

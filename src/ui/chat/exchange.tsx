@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { BookmarkCheck, Feather } from "lucide-react";
+import { BookmarkCheck, Clock, Feather, Flag } from "lucide-react";
 import { headline, type Answer, type FoundRule, type Question, type Unfinished } from "@/shared/chats";
+import { call } from "../api";
 import { Avatar } from "../kit";
 import { clockTime } from "../time";
 import { Forms } from "./forms";
@@ -167,6 +168,54 @@ function AskAgain({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Over an answer that isn't to be trusted as it stands. */
+function Doubts({ question, again }: { question: Question; again: () => void }) {
+  return (
+    <>
+      {question.flagged && (
+        <div role="status" className="mt-3 flex items-start gap-2 rounded-sm bg-seal px-3 py-2 font-sans text-[14px] font-bold leading-snug text-on-seal">
+          <Flag size={15} fill="currentColor" aria-hidden className="mt-0.5 shrink-0" /> Flagged by {question.flagged.by} · it may be wrong
+        </div>
+      )}
+      {question.outdated && (
+        <div role="status" className="mt-3 rounded-sm border-2 border-blood/60 px-3 py-2">
+          <div className="flex items-center gap-1.5 font-sc text-[16px] font-bold text-[#8f241c]">
+            <Clock size={16} aria-hidden /> May be out of date
+          </div>
+          <p className="font-serif text-[16px] leading-snug">A Rule it cites has changed or been removed since.</p>
+          <AskAgain onClick={again} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Any Member says an answer is wrong, or takes that back. */
+function FlagButton({ question }: { question: Question }) {
+  const [problem, setProblem] = useState(false);
+  const on = !!question.flagged;
+  async function flag() {
+    const status = await call("POST", "/api/questions/flag", { questionId: question.id, flagged: !on }).then(
+      (said) => said.status,
+      () => undefined,
+    );
+    // The page hears what it now is.
+    setProblem(status !== 200 && status !== 401);
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 font-sans text-[13px] text-page-muted">
+      {problem && (
+        <span role="alert" className="text-[#8f241c]">
+          The laptop didn&apos;t take that. Try again.
+        </span>
+      )}
+      <button type="button" aria-pressed={on} onClick={() => void flag()} className="flex min-h-11 items-center gap-1.5 px-1 aria-pressed:font-bold aria-pressed:text-[#8f241c]">
+        <Flag size={14} fill={on ? "currentColor" : "none"} aria-hidden /> {on ? "Flagged as wrong" : "Flag as wrong"}
+      </button>
+    </div>
+  );
+}
+
 /** The line under a headline, where it has something to say. */
 const note = (answer: Answer, by: string) =>
   answer.kind === "not-covered"
@@ -179,7 +228,7 @@ const note = (answer: Answer, by: string) =>
       ? `Answer ${by} and the ruling follows`
       : null;
 
-function Answered({ question, answer, href }: { question: Question; answer: Answer; href: CiteHref }) {
+function Answered({ question, answer, href, again }: { question: Question; answer: Answer; href: CiteHref; again: () => void }) {
   const ruled = answer.kind === "verdict";
   const caption = answer.kind === "caption";
   const cited = answer.cites.flatMap((id) => question.found.filter((rule) => rule.id === id));
@@ -203,6 +252,7 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
           )}
         </div>
       </div>
+      <Doubts question={question} again={again} />
       <Divider />
       {answer.quote && <Quote quote={answer.quote} found={question.found} href={href} />}
       <p className="whitespace-pre-line break-words font-serif text-[18px] leading-relaxed">{answer.text}</p>
@@ -217,6 +267,7 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
         </div>
       )}
       {cited.length > 0 && <RuleCards rules={cited} href={href} title={answer.kind === "not-covered" && answer.coverage !== "part" ? "Closest in the Rulebook" : "Cited"} />}
+      <FlagButton question={question} />
     </motion.div>
   );
 }
@@ -241,7 +292,7 @@ export function Exchange({ question, follows, ahead, href, again }: { question: 
       ) : state === "searching" || state === "writing" ? (
         <Waiting question={question} href={href} />
       ) : answer ? (
-        <Answered question={question} answer={answer} href={href} />
+        <Answered question={question} answer={answer} href={href} again={again} />
       ) : (
         <>
           <Trouble title={state === "stopped" ? "The answer stopped" : "No answer came"} note={state === "failed" ? "The model on the laptop didn't reply." : undefined} />

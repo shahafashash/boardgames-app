@@ -6,6 +6,7 @@ import { QUESTION_MAX } from "@/shared/chats";
 import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { useLaptop } from "../live";
+import { AskedPanel, useAsked } from "./asked-before";
 import { setDraft, useDraft } from "./open";
 
 type Props = {
@@ -20,12 +21,15 @@ type Props = {
   other?: (text: string) => Game | undefined;
   /** Asks it in the other Game's Chat; gives what went wrong, if anything did. */
   askThere?: (game: Game, text: string) => Promise<number | undefined>;
+  /** What is typed would follow this answer, and be asked with these Expansions; left out, those on the table. */
+  follows?: number;
+  expansions?: number[];
 };
 
 /** What went wrong, in words. A sign-in that ended is asked for over the screen instead. */
 const trouble = (status: number | undefined) => (status === undefined ? CANT_REACH : status === 409 ? "That Game has no Rulebook to read yet." : "The laptop didn't take that. Try again.");
 
-export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere }: Props) {
+export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere, follows, expansions }: Props) {
   const { lost } = useLaptop();
   const text = useDraft(gameId);
   const [problem, setProblem] = useState("");
@@ -38,6 +42,8 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
 
   /** Another Game is named: the Member says where to ask before anything is sent. */
   const elsewhere = other?.(text);
+
+  const asked = useAsked({ gameId, text, follows, expansions });
 
   async function go(sendIt: () => Promise<number | undefined>) {
     setSending(true);
@@ -56,6 +62,7 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
 
   return (
     <form onSubmit={submit}>
+      {!elsewhere && <AskedPanel gameId={gameId} asked={asked} busy={sending || lost} ask={() => void go(() => send(text.trim()))} />}
       {chip}
       {elsewhere && (
         <div role="group" aria-label="This names another Game" className="mb-2 rounded-md border border-line bg-bg-2 p-3 shadow-[0_-10px_30px_rgba(0,0,0,.35)]">

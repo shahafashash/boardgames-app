@@ -2,7 +2,7 @@
 // Your own menu: who is signed in and until when, this device's look, and the way out.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, KeyRound, Laptop, LogOut, Moon, Smartphone, Sun } from "lucide-react";
+import { ChevronRight, Download, Flag, KeyRound, Laptop, LogOut, Moon, Smartphone, Sun } from "lucide-react";
 import { call, CANT_REACH } from "./api";
 import { Avatar } from "./kit";
 import { useLook, type Look } from "./look";
@@ -87,14 +87,24 @@ export function Settings({ onClose }: { onClose: () => void }) {
           <p className="mt-1.5 font-sans text-[13px] text-muted">Saved on this {device} only.</p>
         </fieldset>
         {onLaptop ? (
-          <Link href="/members" onClick={onClose} className="flex items-center gap-3 rounded-lg border border-gold/60 bg-bg p-3.5">
-            <KeyRound size={20} className="text-gold" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block font-sc text-[17px] font-bold text-gold">Members &amp; PINs</span>
-              <span className="block font-sans text-[13px] leading-snug text-muted">Only on this laptop, the one running Game Night</span>
-            </span>
-            <ChevronRight size={20} className="text-muted" aria-hidden />
-          </Link>
+          <>
+            <Link href="/members" onClick={onClose} className="flex items-center gap-3 rounded-lg border border-gold/60 bg-bg p-3.5">
+              <KeyRound size={20} className="text-gold" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-sc text-[17px] font-bold text-gold">Members &amp; PINs</span>
+                <span className="block font-sans text-[13px] leading-snug text-muted">Only on this laptop, the one running Game Night</span>
+              </span>
+              <ChevronRight size={20} className="text-muted" aria-hidden />
+            </Link>
+            <a href="/api/questions/flagged" download="flagged-answers.md" className="flex items-center gap-3 rounded-lg border border-line bg-bg p-3.5">
+              <Flag size={20} className="text-gold" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-sc text-[17px] font-bold text-gold">Flagged answers</span>
+                <span className="block font-sans text-[13px] leading-snug text-muted">Download them for the Question test set</span>
+              </span>
+              <Download size={20} className="text-muted" aria-hidden />
+            </a>
+          </>
         ) : (
           onLaptop === false && <p className="font-sans text-[14px] leading-snug text-muted">Signing out keeps your Chats. Forgot your PIN later? The Host can reset it.</p>
         )}
