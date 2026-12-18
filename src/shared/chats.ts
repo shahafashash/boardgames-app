@@ -93,7 +93,33 @@ export type Question = {
   seconds: number | null;
   /** The earlier Question whose answer this one follows up on, if the Member kept that link. */
   follows: number | null;
+  /** Whether the answer was written with what it follows: then it means little without it. */
+  followed: boolean;
+  /** Who flagged the answer as wrong, while it is flagged. */
+  flagged: { by: string } | null;
+  /** A Rule the answer cites has changed or been removed since. */
+  outdated: boolean;
 };
+
+/** An earlier answer to what is being typed. */
+export type AskedBefore = {
+  chatId: number;
+  questionId: number;
+  by: string;
+  askedAt: string;
+  question: string;
+  kind: AnswerKind;
+  headline: string;
+  sketch: SketchKind;
+  text: string;
+  /** The first Rule it cites. */
+  cite: { number: string | null; page: number } | null;
+  /** So close that it reads as the same Question. */
+  same: boolean;
+};
+
+/** The fewest letters that are looked for among earlier Questions. */
+export const ASKED_FROM = 8;
 
 /** How many linked exchanges the model is given of a follow-up. */
 export const FOLLOW_EXCHANGES = 3;
@@ -109,7 +135,7 @@ export type ChatSummary = {
   tonight: boolean;
   questions: number;
   /** The latest Question and, once it is answered, its headline. */
-  last: { by: string; text: string; kind: AnswerKind | null; headline: string; sketch: SketchKind };
+  last: { by: string; text: string; kind: AnswerKind | null; headline: string; sketch: SketchKind; flagged: boolean; outdated: boolean };
   /** Every Question's words and every headline, for searching. */
   about: string[];
 };

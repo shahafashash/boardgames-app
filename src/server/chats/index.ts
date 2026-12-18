@@ -1,10 +1,12 @@
 // Chats: the Questions asked about a Game and their answers, kept for every Member. A Question is
 // saved as it is asked and answered on the laptop, whether or not the phone that asked is still there.
 import type { DatabaseSync } from "node:sqlite";
-import { FOLLOW_EXCHANGES, headline, type AnswerKind, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type SketchKind, type Unfinished } from "../../shared/chats.ts";
+import { FOLLOW_EXCHANGES, headline, type Answer, type AnswerKind, type AskedBefore, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type SketchKind, type Unfinished } from "../../shared/chats.ts";
 import type { Earlier, openAnswers, Outcome } from "../answers/index.ts";
 import type { Migration } from "../db.ts";
 import type { openModelQueue } from "../queue/index.ts";
+import { matches, vectorsFor, type Vectors } from "./asked-before.ts";
+import type { Flagged } from "./export.ts";
 
 export const chatsMigrations: Migration[] = [
   {
@@ -27,6 +29,17 @@ export const chatsMigrations: Migration[] = [
   },
   // The answer a Question follows up on, if the Member left that on.
   { id: "chats-2", sql: "ALTER TABLE questions ADD COLUMN follows INTEGER" },
+  // Who flagged the answer as wrong; whether it was written with what it follows; the Questions' embeddings.
+  {
+    id: "chats-3",
+    sql: `
+      ALTER TABLE questions ADD COLUMN flagged_by TEXT;
+      ALTER TABLE questions ADD COLUMN followed INTEGER;
+      CREATE TABLE question_vectors (
+        question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE, model TEXT NOT NULL, vector BLOB NOT NULL
+      );
+    `,
+  },
 ];
 
 /** A Game Night runs past midnight: it ends at six in the morning. */
@@ -46,6 +59,10 @@ type Parts = {
   nameOf: (gameId: number) => string | undefined;
   /** Something a phone may be showing is different. */
   changed: () => void;
+  /** The Rules of a Game that read differently or were removed, and when. */
+  changes: (gameId: number) => { rule: number; at: string }[];
+  /** The embeddings of earlier Questions. */
+  vectors: Vectors;
 };
 
 export type Asked = {
@@ -59,7 +76,7 @@ export type Asked = {
   expansions: { id: number; name: string }[];
 };
 
-export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, nameOf, changed }: Parts) {
+export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, nameOf, changed, changes, vectors }: Parts) {
   // A Question the last run didn't finish will get no answer now.
   db.prepare("UPDATE questions SET state = CASE WHEN partial IS NULL THEN 'failed' ELSE 'stopped' END WHERE state IN ('queued', 'searching', 'writing')").run();
 
@@ -70,7 +87,14 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
   let telling: NodeJS.Timeout | undefined;
   const tellSoon = () => (telling ??= setTimeout(() => ((telling = undefined), changed()), TELL_MS));
 
-  const question = (row: Row): Question => {
+  /** Says whether an answer rests on a Rule of the Game that has changed since it was asked. */
+  function outdating(gameId: number) {
+    const last = new Map<number, number>();
+    for (const { rule, at } of changes(gameId)) last.set(rule, Math.max(Date.parse(at), last.get(rule) ?? 0));
+    return (cites: number[], askedAt: number) => cites.some((rule) => (last.get(rule) ?? 0) > askedAt);
+  }
+
+  const question = (row: Row, outdated: ReturnType<typeof outdating>): Question => {
     const id = Number(row.id);
     const json = (column: string) => (row[column] === null ? null : JSON.parse(String(row[column])));
     return {
@@ -85,8 +109,13 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       partial: writing.get(id) ?? json("partial"),
       seconds: row.seconds as number | null,
       follows: row.follows === null ? null : Number(row.follows),
+      // Before it was recorded, a link is taken to have been a follow-up.
+      followed: row.follows !== null && row.followed !== 0,
+      flagged: row.flagged_by === null ? null : { by: String(row.flagged_by) },
+      outdated: outdated((json("answer") as Answer | null)?.cites ?? [], Number(row.asked_at)),
     };
   };
+  const unchanged = () => false;
 
   const set = (id: number, sql: string, ...values: (string | number | null)[]) => {
     db.prepare(`UPDATE questions SET ${sql} WHERE id = ?`).run(...values, id);
@@ -106,7 +135,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     const out: Earlier[] = [];
     for (let at = follows; at !== null && out.length < FOLLOW_EXCHANGES; ) {
       const row = db.prepare("SELECT * FROM questions WHERE id = ?").get(at) as Row | undefined;
-      const before = row && question(row);
+      const before = row && question(row, unchanged);
       if (!before?.answer) break;
       out.unshift({ question: before.text, answer: before.answer, found: before.found.map((rule) => rule.id) });
       at = before.follows;
@@ -121,7 +150,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       const started = now().getTime();
       set(id, "state = 'searching'");
       const outcome = await answers.answer({ gameId, game, expansions, text, history: earlier(follows) }, signal, {
-        found: (rules) => set(id, "state = 'writing', found = ?", JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
+        found: (rules, followed) => set(id, "state = 'writing', followed = ?, found = ?", followed ? 1 : 0, JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
         writing: (partial) => (writing.set(id, partial), tellSoon()),
       });
       // Stopped with the app: the database is closing, and the next start tidies up.
@@ -131,19 +160,23 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
   }
 
   const chatRow = (id: number) => db.prepare("SELECT * FROM chats WHERE id = ?").get(id) as Row | undefined;
-  const questionsOf = (chatId: number) => (db.prepare("SELECT * FROM questions WHERE chat_id = ? ORDER BY id").all(chatId) as Row[]).map(question);
+  const questionsOf = (chatId: number, gameId: number) => {
+    const outdated = outdating(gameId);
+    return (db.prepare("SELECT * FROM questions WHERE chat_id = ? ORDER BY id").all(chatId) as Row[]).map((row) => question(row, outdated));
+  };
 
   /** Chats as the lists show them, read without opening every answer. */
   function summaries(where: string, ...values: number[]): ChatSummary[] {
     const chats = db.prepare(`SELECT * FROM chats ${where} ORDER BY last_at DESC, id DESC`).all(...values) as Row[];
     const asked = db
       .prepare(
-        `SELECT chat_id, by_name, text, json_extract(answer, '$.kind') AS kind, json_extract(answer, '$.verdict') AS verdict,
+        `SELECT chat_id, by_name, text, asked_at, flagged_by, json_extract(answer, '$.cites') AS cites, json_extract(answer, '$.kind') AS kind, json_extract(answer, '$.verdict') AS verdict,
           json_extract(answer, '$.caption') AS caption, json_extract(answer, '$.sketch.kind') AS sketch
          FROM questions WHERE chat_id IN (SELECT id FROM chats ${where}) ORDER BY id`,
       )
       .all(...values) as Row[];
     const byChat = Map.groupBy(asked, (row) => Number(row.chat_id));
+    const games = new Map([...new Set(chats.map((row) => Number(row.game_id)))].map((id) => [id, outdating(id)]));
     return chats.map((row) => {
       const rows = byChat.get(Number(row.id))!;
       const last = rows.at(-1)!;
@@ -155,7 +188,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         lastAt: new Date(Number(row.last_at)).toISOString(),
         tonight: tonight(Number(row.last_at)),
         questions: rows.length,
-        last: { by: String(last.by_name), text: String(last.text), kind, headline: said(last), sketch: kind ? (last.sketch as SketchKind) : "none" },
+        last: { by: String(last.by_name), text: String(last.text), kind, headline: said(last), sketch: kind ? (last.sketch as SketchKind) : "none", flagged: last.flagged_by !== null, outdated: games.get(Number(row.game_id))!(JSON.parse(String(last.cites ?? "[]")), Number(last.asked_at)) },
         about: rows.flatMap((one) => [String(one.text), said(one)].filter(Boolean)),
       };
     });
@@ -196,7 +229,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         gameId: Number(row.game_id),
         startedAt: new Date(Number(row.started_at)).toISOString(),
         tonight: tonight(Number(row.last_at)),
-        questions: questionsOf(chatId),
+        questions: questionsOf(chatId, Number(row.game_id)),
       };
     },
 
@@ -213,7 +246,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         .all(gameId) as Row[];
       const cited = new Map<number, CitedTonight>();
       for (const row of rows.filter((one) => tonight(Number(one.asked_at)))) {
-        const { answer, found, text } = question(row);
+        const { answer, found, text } = question(row, unchanged);
         // Where nothing was settled the Rules are only the closest, unless part of it was.
         if (answer!.kind === "not-covered" && answer!.coverage !== "part") continue;
         for (const { id, number, title } of found.filter((rule) => answer!.cites.includes(rule.id))) {
@@ -222,6 +255,55 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
         }
       }
       return [...cited.values()].sort((a, b) => b.times - a.times);
+    },
+
+    /** Marks an answer as wrong, or takes that back. False when there is no such answer. */
+    flag: (questionId: number, by: string | null) => db.prepare("UPDATE questions SET flagged_by = ? WHERE id = ? AND answer IS NOT NULL").run(by, questionId).changes > 0,
+
+    /**
+     * Earlier answers to what is being typed: of this Game, with these Expansions in play, never one
+     * flagged or out of date. Nothing here asks the model that answers.
+     */
+    async askedBefore({ gameId, text, follows, expansions }: { gameId: number; text: string; follows?: number; expansions: number[] }, signal: AbortSignal): Promise<AskedBefore[]> {
+      const rows = db.prepare("SELECT questions.*, chat_id FROM questions JOIN chats ON chats.id = chat_id WHERE game_id = ?").all(gameId) as Row[];
+      const outdated = outdating(gameId);
+      const all = new Map(rows.map((row) => [Number(row.id), { chatId: Number(row.chat_id), ...question(row, outdated) }]));
+      const wanted = [...expansions].sort().join();
+      const candidates = [...all.values()].flatMap((one) => {
+        if (one.state !== "answered" || one.answer!.kind === "ask-back" || one.flagged || one.outdated) return [];
+        if (one.expansions.map(({ id }) => id).sort().join() !== wanted) return [];
+        const parent = one.followed ? all.get(one.follows!) : undefined;
+        // A follow-up is nothing without what it followed.
+        return one.followed && !parent ? [] : [{ ...one, parent: parent ?? null }];
+      });
+      if (!candidates.length) return [];
+      const typed = { text, parent: (follows === undefined ? undefined : all.get(follows)) ?? null };
+      const vectorOf = await vectorsFor([typed, ...candidates], vectors, signal);
+      return matches(typed, candidates, vectorOf).map(({ one, same }) => ({
+        chatId: one.chatId,
+        questionId: one.id,
+        by: one.by.name,
+        askedAt: one.askedAt,
+        question: one.text,
+        kind: one.answer!.kind,
+        headline: headline(one.answer!),
+        sketch: one.answer!.sketch.kind,
+        text: one.answer!.text,
+        cite: one.found.find((rule) => one.answer!.cites.includes(rule.id)) ?? null,
+        same,
+      }));
+    },
+
+    /** The flagged answers, each with what it followed, for the Question test set. */
+    flagged(): Flagged[] {
+      const rows = db.prepare("SELECT questions.*, game_id FROM questions JOIN chats ON chats.id = chat_id ORDER BY questions.id").all() as Row[];
+      const all = new Map(rows.map((row) => [Number(row.id), { game: nameOf(Number(row.game_id)) ?? "", ...question(row, unchanged) }]));
+      const wanted = new Set<number>();
+      for (const one of all.values()) {
+        if (!one.flagged) continue;
+        for (let at: typeof one | undefined = one; at; at = at.followed ? all.get(at.follows!) : undefined) wanted.add(at.id);
+      }
+      return [...all.values()].filter((one) => wanted.has(one.id));
     },
 
     close: () => clearTimeout(telling),

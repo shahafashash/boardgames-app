@@ -1,8 +1,13 @@
-import { QUESTION_MAX, type ChatProblem } from "../../shared/chats.ts";
+import type { IncomingMessage } from "node:http";
+import { ASKED_FROM, QUESTION_MAX, type ChatProblem } from "../../shared/chats.ts";
 import type { Game } from "../../shared/library.ts";
 import type { NowPlaying } from "../../shared/now-playing.ts";
 import { refused, type Reply, type Route } from "../http.ts";
+import { asTestSet } from "./export.ts";
 import type { openChats } from "./index.ts";
+
+/** How long a suggestion waits for the embedding model; without it only the same words are matched. */
+const EMBED_WITHIN_MS = 4000;
 
 const turnedAway = (status: number, body: ChatProblem): Reply => ({ status, body });
 
@@ -11,10 +16,19 @@ type Parts = {
   table: () => NowPlaying | null;
   /** Whether any of the Game's documents can be read. */
   readable: (gameId: number) => boolean;
+  fromLaptop: (req: IncomingMessage) => boolean;
+  /** Aborted when the app stops. */
+  stopping: AbortSignal;
 };
 
 /** No GET of a Chat: phones hear it over the live connection. */
-export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, readable }: Parts): Route[] {
+export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, readable, fromLaptop, stopping }: Parts): Route[] {
+  /** The Expansions a Question would be asked with: those the phone says, or those in play on the table. */
+  const inPlay = (game: Game, said: number[] | undefined) => {
+    const on = table();
+    const ids = said ?? (on?.game.id === game.id ? on.inPlay : []);
+    return game.expansions.filter((one) => ids.includes(one.id)).map(({ id, name }) => ({ id, name }));
+  };
   return [
     {
       method: "POST",
@@ -29,15 +43,46 @@ export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, r
         const game = find(gameId as number);
         if (!game) return turnedAway(404, { problem: "game-gone" });
         if (!readable(game.id)) return turnedAway(409, { problem: "no-rulebook" });
-        // Unless the phone says which, those in play on the table.
-        const on = table();
-        const inPlay = (expansions as number[] | undefined) ?? (on?.game.id === game.id ? on.inPlay : []);
         const asked = chats.ask(
-          { gameId: game.id, chatId: chatId as number | undefined, follows: follows as number | undefined, fresh: fresh as boolean | undefined, text, expansions: game.expansions.filter((one) => inPlay.includes(one.id)).map(({ id, name }) => ({ id, name })) },
+          { gameId: game.id, chatId: chatId as number | undefined, follows: follows as number | undefined, fresh: fresh as boolean | undefined, text, expansions: inPlay(game, expansions as number[] | undefined) },
           { id: me.member.id, name: me.member.name },
         );
         if (!("problem" in asked)) return { status: 201, body: asked };
         return turnedAway(404, asked);
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/questions/flag",
+      handle: ({ body, me }) => {
+        const { questionId, flagged } = body;
+        if (!Number.isSafeInteger(questionId) || typeof flagged !== "boolean") return refused(400, { problem: "not-understood" });
+        return chats.flag(questionId as number, flagged ? me.member.name : null) ? { status: 200 } : turnedAway(404, { problem: "chat-gone" });
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/questions/asked-before",
+      handle: async ({ req }) => {
+        const query = new URL(req.url!, "http://laptop").searchParams;
+        const game = find(Number(query.get("game")));
+        const text = (query.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, QUESTION_MAX);
+        // A few letters ask nothing yet.
+        if (!game || text.length < ASKED_FROM) return { status: 200, body: { asked: [] } };
+        const said = query.get("expansions");
+        const expansions = inPlay(game, said === null ? undefined : said.split(",").map(Number)).map(({ id }) => id);
+        const follows = Number(query.get("follows")) || undefined;
+        const signal = AbortSignal.any([stopping, AbortSignal.timeout(EMBED_WITHIN_MS)]);
+        return { status: 200, body: { asked: await chats.askedBefore({ gameId: game.id, text, follows, expansions }, signal) } };
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/questions/flagged",
+      handle: ({ req }) => {
+        if (!fromLaptop(req)) return refused(403, { problem: "not-the-laptop" });
+        const headers = { "content-type": "text/markdown; charset=utf-8", "content-disposition": 'attachment; filename="flagged-answers.md"' };
+        return { status: 200, text: asTestSet(chats.flagged()), headers };
       },
     },
     {
