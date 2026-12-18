@@ -34,6 +34,8 @@ const written: Record<string, object> = {
 test.use({
   model: {
     write: (body: ChatBody) => {
+      // The Sketch under the "flowchart" answer is its own call.
+      if (body.format.properties.phases) return { title: "A turn", phases: [{ name: "Dig", steps: [{ label: "Dig once" }, { label: "Fill the tunnel" }] }], repeats: "Dig" };
       const asked = /(?:^|\n)(?:Follow-up Question|Question|The Member's reply): (\w+)/.exec(body.messages.at(-1)!.content)![1]!;
       return written[asked]!;
     },
