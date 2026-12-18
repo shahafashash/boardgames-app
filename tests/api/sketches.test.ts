@@ -1,8 +1,11 @@
 // Sketches: the picture that follows an answer, from a second call to a fake model.
 import { describe, expect, onTestFinished, test, vi } from "vitest";
-import type { Chat, Question } from "../../src/shared/chats.ts";
+import { DatabaseSync } from "node:sqlite";
+import type { Answer, Chat, FoundRule, Question } from "../../src/shared/chats.ts";
 import { describe as inWords } from "../../src/shared/sketches.ts";
-import { checkDrawing, wanted } from "../../src/server/sketches/kinds.ts";
+import { checkDrawing, pointsBack, SHAPES, wanted } from "../../src/server/sketches/kinds.ts";
+import { openSketches, sketchesMigrations, type Answered } from "../../src/server/sketches/index.ts";
+import { openModelQueue } from "../../src/server/queue/index.ts";
 import type { ServerOptions } from "../../src/server/app.ts";
 import { askAndHear, ask, askingTable, type ModelOptions } from "./chat.ts";
 import { listen } from "./live.ts";
@@ -179,6 +182,10 @@ describe("asking for a Sketch", () => {
     ["Sketch how digging goes", "flowchart"],
     ["A diagram of digging?", "flowchart"],
     ["Can I see a flow chart?", "flowchart"],
+    ["A flowchart of digging?", "flowchart"],
+    ["  Draw me a turn", "flowchart"],
+    ["  Please sketch how a burrow fills", "flowchart"],
+    ["A diagram of the differences between the clans", "grid"],
     ["Show me how the Moles differ from the Badgers", "grid"],
     ["Please draw me moles versus badgers", "grid"],
     ["Could you show us a turn?", "flowchart"],
@@ -312,5 +319,154 @@ describe("a Sketch that outlives what it was for", () => {
     const maya = phone(again.url);
     await maya("POST", "/api/sign-ins", { memberId: 1, pin: "4711" });
     expect((await chatOf(maya, asked.body.chatId)).questions[0]).toMatchObject({ state: "answered", sketch: { state: "failed", drawing: null } });
+  });
+});
+
+describe("what the model is asked to fill", () => {
+  const text = { type: "string" };
+
+  test("is the spec's shape for each kind, with no positions, and how to fill it", () => {
+    expect(SHAPES.flowchart.format).toEqual({
+      type: "object",
+      properties: {
+        title: text,
+        phases: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { name: text, steps: { type: "array", items: { type: "object", properties: { label: text, decision: { type: "boolean" }, if_yes_go_to: text }, required: ["label"] } } },
+            required: ["name", "steps"],
+          },
+        },
+        repeats: text,
+        ends_when: text,
+      },
+      required: ["title", "phases", "repeats"],
+    });
+    expect(SHAPES.grid.format).toEqual({
+      type: "object",
+      properties: { title: text, columns: { type: "array", items: text }, rows: { type: "array", items: { type: "array", items: text } } },
+      required: ["title", "columns", "rows"],
+    });
+    expect(SHAPES.flowchart.guide).toContain("phases in order");
+    expect(SHAPES.grid.guide).toContain("First column names the things compared.");
+  });
+
+  test("only a request that points at what was said is read with it", () => {
+    expect(pointsBack("Draw that for me")).toBe(true);
+    expect(pointsBack("Can you put it in a diagram?")).toBe(true);
+    expect(pointsBack("Draw me a turn")).toBe(false);
+    expect(pointsBack("Is that allowed?")).toBe(false);
+  });
+
+  test("a label cut short ends on a word, not a space", () => {
+    const chart = checkDrawing("flowchart", JSON.stringify({ title: `${"x".repeat(88)} yyy`, phases: [{ steps: [{ label: "Dig" }, { label: "Fill" }] }] }));
+    expect(chart!.title).toBe(`${"x".repeat(88)}…`);
+  });
+});
+
+/** The Sketches alone, over a database that has only what they need. */
+function sketchbook(write: (signal: AbortSignal) => Promise<string> = async () => JSON.stringify(flow)) {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON; CREATE TABLE questions (id INTEGER PRIMARY KEY); INSERT INTO questions VALUES (1);");
+  for (const migration of sketchesMigrations) db.exec(migration.sql as string);
+  let time = Date.parse("2026-12-18T21:00:00Z");
+  const queue = openModelQueue();
+  const calls: { messages: { content: string }[] }[] = [];
+  const told: (string | undefined)[] = [];
+  const rules: Record<number, object> = {
+    7: { book: { name: "Law" }, rule: { number: "1.1", title: "Rulers", text: "Most moles rule.", subs: [{ mark: "a)", text: "A tie rules nothing." }] } },
+    8: { book: { name: "Errata" }, rule: { number: null, title: "Digging", text: "", subs: [] } },
+  };
+  const parts = {
+    queue,
+    ollama: {
+      chat: async (asked: { messages: { content: string }[] }, signal: AbortSignal) => {
+        calls.push(asked);
+        time += 7400;
+        return write(signal);
+      },
+    },
+    rulebooks: { rule: (id: number) => (rules[id] ?? null) as never },
+    changed: () => void told.push(sketches.of(1)?.state),
+  };
+  const now = () => new Date(time);
+  const sketches = openSketches(db, now, parts);
+  onTestFinished(() => queue.close());
+  const note = (id: number, words: string) => ({ id, correctedBy: [{ id: 0, book: "Errata", text: words }] }) as FoundRule;
+  const about = (cites: number[], brief = "the turn"): Answered => ({
+    questionId: 1,
+    game: "Root",
+    text: "Draw me a turn",
+    answer: { kind: "verdict", cites, sketch: { kind: "flowchart", brief } } as Answer,
+    found: [note(7, "Fewest moles rule."), note(9, "Not cited.")],
+  });
+  const seconds = () => (db.prepare("SELECT seconds FROM sketches").get() as { seconds: number | null }).seconds;
+  return { db, queue, sketches, calls, told, about, seconds, reopen: () => openSketches(db, now, parts) };
+}
+
+describe("the second call", () => {
+  test("is given each cited Rule whole, with the errata on it, and tells the phones as it goes", async () => {
+    const book = sketchbook();
+    expect(book.sketches.of(1)).toBeNull();
+    book.sketches.answered(book.about([7, 99, 8], ""));
+    await expect.poll(() => book.sketches.of(1)?.state).toBe("ready");
+    const [system, user] = book.calls[0]!.messages;
+    expect(system!.content.split("Rules:\n")[1]).toBe(
+      "Law: 1.1 Rulers\nMost moles rule.\na) A tie rules nothing.\nCorrected by errata, which wins over the words above: Fewest moles rule.\n\nErrata: Digging",
+    );
+    expect(user!.content).toBe("Question: Draw me a turn\nWhat to draw: Draw me a turn");
+    expect(book.told).toEqual(["queued", "drawing", "ready"]);
+    expect(book.seconds()).toBe(7);
+  });
+
+  test("is not made when the cited Rules are gone", async () => {
+    const book = sketchbook();
+    book.sketches.answered(book.about([99]));
+    await expect.poll(() => book.sketches.of(1)?.state).toBe("failed");
+    expect(book.calls).toHaveLength(0);
+  });
+
+  test("that fails is logged, timed and marked so", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const broke = new Error("no memory");
+    const book = sketchbook(() => Promise.reject(broke));
+    book.sketches.answered(book.about([7]));
+    await expect.poll(() => book.sketches.of(1)?.state).toBe("failed");
+    expect(errors).toHaveBeenCalledWith(broke);
+    expect(book.seconds()).toBe(7);
+  });
+
+  test("ended by the app closing is left for the next start to mark, with nothing logged", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const book = sketchbook((signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))));
+    book.sketches.answered(book.about([7]));
+    await expect.poll(() => book.calls.length).toBe(1);
+    book.queue.close();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(book.sketches.of(1)).toEqual({ state: "drawing", drawing: null });
+    expect(errors).not.toHaveBeenCalled();
+    expect(book.reopen().of(1)).toEqual({ state: "failed", drawing: null });
+  });
+
+  test("a finished Sketch is still there after a restart", async () => {
+    const book = sketchbook();
+    book.sketches.answered(book.about([7]));
+    await expect.poll(() => book.sketches.of(1)?.state).toBe("ready");
+    expect(book.reopen().of(1)?.state).toBe("ready");
+  });
+
+  test("no longer watches the line once it has ended", async () => {
+    const book = sketchbook();
+    const stopped = vi.fn();
+    const watch = book.queue.watch;
+    book.queue.watch = (heard) => {
+      const stop = watch(heard);
+      return () => (stopped(), stop());
+    };
+    book.sketches.answered(book.about([7]));
+    await expect.poll(() => stopped.mock.calls.length).toBe(1);
   });
 });
