@@ -1,6 +1,8 @@
-// The entry of the `gamenight` command (bin/gamenight.js).
-import { fileURLToPath } from "node:url";
+// The `gamenight` command itself, run by the launcher (../update/launch.ts) from the version in use.
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dataDirFrom } from "../data-dir.ts";
+import { updateGamenight } from "../update/index.ts";
 import { checkBuilt, startGamenight, Stop } from "./index.ts";
 
 const appDir = fileURLToPath(new URL("../../..", import.meta.url));
@@ -10,7 +12,7 @@ let close: (() => Promise<void>) | undefined;
 async function end() {
   if (stopping.signal.aborted) return;
   stopping.abort();
-  // Still starting: startGamenight undoes what it did, and the failure below ends the process.
+  // Updating or still starting: startGamenight undoes what it did, and the failure below ends the process.
   if (!close) return;
   console.log("\nStopping.");
   await close();
@@ -20,7 +22,10 @@ async function end() {
 // `on`, not `once`: a second Ctrl+C must not cut the tidying short. SIGHUP is the Terminal window closing.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => void end());
 
-try {
+const port = Number(process.env.GAMENIGHT_PORT || 80);
+const dataDir = dataDirFrom(process.env);
+
+async function start() {
   checkBuilt(appDir);
   Object.assign(process.env, { NODE_ENV: "production" });
   const { default: next } = await import("next");
@@ -29,10 +34,12 @@ try {
   const handle = pages.getRequestHandler();
 
   ({ close } = await startGamenight({
-    dataDir: dataDirFrom(process.env),
-    port: Number(process.env.GAMENIGHT_PORT || 80),
+    dataDir,
+    port,
     name: process.env.GAMENIGHT_NAME || "gamenight",
     pages: (req, res) => void handle(req, res),
+    // Another command in Docling's place, for tests of the whole command.
+    docling: process.env.GAMENIGHT_DOCLING ? (JSON.parse(process.env.GAMENIGHT_DOCLING) as string[]) : undefined,
     signal: stopping.signal,
   }));
   // Ctrl+C may have come in the last moment of starting.
@@ -40,8 +47,22 @@ try {
     await close();
     process.exit(0);
   }
+}
+
+/** Updates, then hands over to the new version, which starts as `gamenight` does. */
+async function update() {
+  const next = await updateGamenight({ dataDir, appDir, port, signal: stopping.signal });
+  if (!next) process.exit(0);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.removeAllListeners(signal);
+  process.argv.splice(2, 1);
+  await import(pathToFileURL(join(next, "src/server/gamenight/cli.ts")).href);
+}
+
+try {
+  await (process.argv[2] === "update" ? update() : start());
 } catch (error) {
-  if (stopping.signal.aborted) process.exit(0);
+  // An update that was stopped still says where that leaves things.
+  if (stopping.signal.aborted && process.argv[2] !== "update") process.exit(0);
   console.error(error instanceof Stop ? error.message : error);
   process.exit(1);
 }

@@ -12,7 +12,9 @@ export const projectDocling = [tools(".venv/bin/python"), tools("convert.py")];
 
 export function convert(command: string[], pdf: string, out: string, pageImages: string, onPages: (pages: number) => void) {
   const [program, ...args] = command;
-  const child = spawn(program!, [...args, pdf, out, pageImages], { stdio: ["ignore", "pipe", "pipe"] });
+  // In a process group of its own: Ctrl+C in Terminal is for the app, which stops this itself. Reached
+  // directly it would die first, and the book would be taken for a damaged one.
+  const child = spawn(program!, [...args, pdf, out, pageImages], { stdio: ["ignore", "pipe", "pipe"], detached: true });
   let problem: ReadingProblem = "damaged";
   let complaints = "";
   let blank: number[] = [];
@@ -37,5 +39,5 @@ export function convert(command: string[], pdf: string, out: string, pageImages:
       resolve({ problem });
     });
   });
-  return { done, stop: () => void child.kill("SIGKILL") };
+  return { done, stop: () => void (child.pid && child.kill("SIGKILL")) };
 }
