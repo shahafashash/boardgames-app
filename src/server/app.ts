@@ -17,6 +17,8 @@ import { connectionIsFrom, laptopAddresses as ownAddresses } from "./laptop.ts";
 import { openLive, type Topic } from "./live/index.ts";
 import { membersMigrations, openMembers } from "./members/index.ts";
 import { modelsFrom, ollamaUrl, openOllama, type Models } from "./model/index.ts";
+import { openKeeper } from "./model/keeper.ts";
+import { modelRoutes } from "./model/routes.ts";
 import { memberRoutes, whoIs } from "./members/routes.ts";
 import { nowPlayingMigrations, openNowPlaying } from "./now-playing/index.ts";
 import { nowPlayingRoutes } from "./now-playing/routes.ts";
@@ -51,6 +53,8 @@ export type ServerOptions = {
   docling?: string[];
   /** Where Ollama is and which models to use. Left out, as the environment says. */
   ollama?: { url: string; models: Models };
+  /** Brings back what loading the model needs, such as Ollama itself, when the model has stopped. */
+  relaunch?: (signal: AbortSignal) => Promise<void>;
   /** The command that scores passages. Tests set a fake one. */
   reranker?: string[];
   /** The numbers of the model's search. */
@@ -83,6 +87,7 @@ export async function startServer({
   draw,
   spinMs,
   ollama = { url: ollamaUrl(process.env.OLLAMA_HOST), models: modelsFrom(process.env) },
+  relaunch,
   reranker = projectReranker,
   limits,
 }: ServerOptions) {
@@ -92,12 +97,24 @@ export async function startServer({
   const model = openOllama(ollama.url, ollama.models);
   const scorer = openReranker(reranker);
   const stopping = new AbortController();
-  // `prepare` is made below, and is only called once something has been read.
-  const rulebooks = openRulebooks(db, now, { dataDir, docling, ready: () => prepare() });
-  const search = openModelSearch({ rulebooks, vectors: openVectors(db, ollama.models.embedModel, model.embed), rerank: scorer.score, limits });
-  /** Embeds what has been read ahead of the first Question; without a model now, it is done then. */
-  const prepare = () => void search.prepare(stopping.signal).catch(() => {});
   const queue = openModelQueue();
+  // `prepare` is made below, and is only called once something has been read.
+  const rulebooks = openRulebooks(db, now, { dataDir, docling, ready: () => prepare(), yieldTo: { busy: () => queue.has("question"), watch: queue.watch } });
+  const search = openModelSearch({ rulebooks, vectors: openVectors(db, ollama.models.embedModel, model.embed), rerank: scorer.score, limits });
+  /** Embeds what has been read ahead of the first Question; without a model now, it is done then. One waiting is enough. */
+  let preparing = false;
+  const prepare = () => {
+    if (preparing) return;
+    preparing = true;
+    queue.add(
+      async (signal) => {
+        preparing = false;
+        await search.prepare(signal).catch(() => {});
+      },
+      { kind: "background" },
+    );
+  };
+  const keeper = openKeeper({ ollama: model, relaunch, changed: () => live.changed() });
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const nowPlaying = openNowPlaying(db, now, {
     find: library.find,
@@ -108,6 +125,7 @@ export async function startServer({
   const chats = openChats(db, now, {
     answers: openAnswers({ search, ollama: model }),
     queue,
+    keeper,
     nameOf: (gameId) => library.find(gameId)?.name,
     changed: () => live.changed(),
   });
@@ -120,6 +138,7 @@ export async function startServer({
     ...searchRoutes(openRuleSearch(rulebooks)),
     ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable }),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
+    ...modelRoutes({ keeper, fromLaptop, stopping: stopping.signal }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),
   ];

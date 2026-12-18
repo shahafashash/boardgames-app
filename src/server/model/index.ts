@@ -53,6 +53,12 @@ export function openOllama(url: string, { model, embedModel }: Models) {
       );
     },
 
+    /** Whether the model is in Ollama's memory now: one that has stopped is not listed. */
+    async loaded(signal = AbortSignal.timeout(2000)) {
+      const { models } = (await send("/api/ps", undefined, signal).catch(() => ({ models: [] }))) as { models?: { name?: string; model?: string }[] };
+      return (models ?? []).some((one) => [one.name, one.model].some((name) => name === model || name === `${model}:latest`));
+    },
+
     /** The models that have yet to be downloaded. */
     async missing(signal: AbortSignal) {
       const { models } = (await send("/api/tags", undefined, signal)) as { models: { name: string }[] };

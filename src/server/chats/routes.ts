@@ -41,6 +41,21 @@ export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, r
       },
     },
     {
+      // Anyone at the table can stop an answer that has gone wrong.
+      method: "POST",
+      path: "/api/questions/stop",
+      handle: ({ body }) => (Number.isSafeInteger(body.questionId) && chats.stop(body.questionId as number) ? { status: 200 } : turnedAway(404, { problem: "question-gone" })),
+    },
+    {
+      method: "POST",
+      path: "/api/questions/cancel",
+      handle: ({ body, me }) => {
+        if (!Number.isSafeInteger(body.questionId)) return refused(400, { problem: "not-understood" });
+        const result = chats.cancel(body.questionId as number, me.member.id);
+        return result === "cancelled" ? { status: 200 } : result === "gone" ? turnedAway(404, { problem: "question-gone" }) : turnedAway(403, { problem: "not-yours" });
+      },
+    },
+    {
       method: "GET",
       path: "/api/rules/cited",
       handle: ({ req }) => ({ status: 200, body: { rules: chats.citedTonight(Number(new URL(req.url!, "http://laptop").searchParams.get("game"))) } }),

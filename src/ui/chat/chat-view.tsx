@@ -9,9 +9,10 @@ import { Crest } from "../library/crest";
 import { shortName } from "../library/expansion-text";
 import { useLive } from "../live";
 import { useNowPlaying } from "../table/now-playing";
+import { useSignIn } from "../signed-in";
 import { Composer } from "./composer";
 import { Exchange } from "./exchange";
-import { ask, places, useWide, type ChatRef } from "./open";
+import { ask, places, stopQuestion, takeBack, useWide, type ChatRef } from "./open";
 import { Starters } from "./starters";
 
 type Props = {
@@ -41,6 +42,7 @@ export function ChatView({ game, chat, ...rest }: Props) {
 function Page({ game, id, started, before, after, header, crestless }: Omit<Props, "chat"> & { id: number | undefined }) {
   const chat = useLive<Chat | null>(`chat:${id ?? 0}`);
   const table = useNowPlaying();
+  const { me } = useSignIn();
   const wide = useWide();
   const [picked, setPicked] = useState<number[]>();
   const inPlay = picked ?? (table?.game.id === game.id ? table.inPlay : []);
@@ -71,8 +73,8 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   const href = (question: Question) => (rule: FoundRule) =>
     `/library/${game.id}/rules/${rule.id}?in=${id}&cited=${question.id}${wide ? `&of=${game.id}&chat=${id}` : ""}`;
 
-  /** Whose answer the model is busy with, for those waiting behind it. */
-  const busy = questions.find((question) => question.state === "searching" || question.state === "writing");
+  /** Someone's answer is being written: a Question typed now waits its turn. */
+  const busy = questions.some((question) => ["searching", "waking", "writing"].includes(question.state) || question.ahead);
   const played = game.expansions.filter((one) => (last ? last.expansions.some((e) => e.id === one.id) : inPlay.includes(one.id))).map((one) => shortName(one.name, game.name));
   const title = chat ? chatName(chat.tonight, chat.startedAt) : "A new Chat";
   const sub = [game.name, played.length ? `${played.join(" · ")} in play` : null, questions.length ? `${questions.length} ${questions.length === 1 ? "Question" : "Questions"}` : null].filter(Boolean).join(" · ");
@@ -100,7 +102,14 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
             ) : (
               <div className="space-y-9">
                 {questions.map((question) => (
-                  <Exchange key={question.id} question={question} ahead={busy && busy.id !== question.id ? busy.by.name : null} href={href(question)} again={() => void send(question.text)} />
+                  <Exchange
+                    key={question.id}
+                    question={question}
+                    href={href(question)}
+                    again={() => void send(question.text)}
+                    stop={() => void stopQuestion(question.id)}
+                    cancel={question.by.id === me.member.id ? () => void takeBack(question.id) : null}
+                  />
                 ))}
               </div>
             )}

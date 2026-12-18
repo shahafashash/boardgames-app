@@ -86,6 +86,12 @@ export async function ask(body: { gameId: number; text: string; chatId?: number;
   }
 }
 
+/** Ends an answer being written; it keeps what is written. A Question that has just ended needs nothing. */
+export const stopQuestion = (questionId: number) => call("POST", "/api/questions/stop", { questionId }).catch(() => {});
+
+/** Takes a Question back from the line, before the model has begun on it. */
+export const takeBack = (questionId: number) => call("POST", "/api/questions/cancel", { questionId }).catch(() => {});
+
 const WIDE = "(min-width: 1024px)";
 
 /** A laptop's width, where a Chat is in the dock; a phone's, where it rises over the screen. */

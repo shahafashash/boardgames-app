@@ -69,10 +69,11 @@ export type Answer = {
 };
 
 /**
- * "queued": waiting for the model. "searching": finding its Rules. "writing": the Rules are found and
+ * "queued": waiting for the model. "searching": finding its Rules. "waking": the Rules are found and the
+ * model, only just started, has yet to write. "writing": the Rules are found and
  * the answer is on its way. "stopped": it broke off partway. "failed": none came at all.
  */
-export type QuestionState = "queued" | "searching" | "writing" | "answered" | "stopped" | "failed";
+export type QuestionState = "queued" | "searching" | "waking" | "writing" | "answered" | "stopped" | "failed";
 
 /** What of an answer can be shown while it is written: its words, and a quote already checked. */
 export type Unfinished = { quote: Answer["quote"]; text: string };
@@ -91,6 +92,8 @@ export type Question = {
   partial: Unfinished | null;
   /** How long the answer took, once it ended. */
   seconds: number | null;
+  /** While it waits for the model: how many Questions and other work come first, and whose Question is next ahead. */
+  ahead: { count: number; by: string | null } | null;
 };
 
 /** The live topic "chat:<id>"; null when there is no such Chat. */
@@ -112,7 +115,7 @@ export type CitedTonight = { rule: { id: number; number: string | null; title: s
 
 export const QUESTION_MAX = 300;
 
-export type ChatProblem = { problem: "game-gone" | "chat-gone" | "no-rulebook" | "too-long" };
+export type ChatProblem = { problem: "game-gone" | "chat-gone" | "no-rulebook" | "too-long" | "question-gone" | "not-yours" };
 
 const NOT_COVERED = "Not in the Rulebook";
 

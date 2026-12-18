@@ -78,14 +78,17 @@ type Draft = {
 };
 
 /** A reading going on: a document's, or a draft's until it has a document. */
-type Job = { id?: number; draft?: Draft; stop: () => void };
+type Job = { id?: number; draft?: Draft; stop: () => void; pause: (on: boolean) => void };
 
 const named = (fileName: string) => fileName.replace(/\.pdf$/i, "").replaceAll("_", " ").trim() || "Rulebook";
 
-/** `ready` is told whenever a document's Rules are saved. */
-type Options = { dataDir: string; docling: string[]; ready?: () => void };
+/**
+ * `ready` is told whenever a document's Rules are saved. `yieldTo`: while it says true, no reading goes on,
+ * so that a Question is answered with the laptop's memory to itself; `watch` is told when that may have changed.
+ */
+type Options = { dataDir: string; docling: string[]; ready?: () => void; yieldTo?: { busy: () => boolean; watch: (heard: () => void) => void } };
 
-export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling, ready }: Options) {
+export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling, ready, yieldTo }: Options) {
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
@@ -253,19 +256,19 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       ended({ ...result, seconds: (now().getTime() - started) / 1000 });
       next();
     });
-    return running.stop;
+    return { stop: running.stop, pause: running.pause };
   }
 
   /** Reads what waits, unless something is being read already. A Member is waiting on a draft. */
   function next() {
-    if (reading || closed) return;
+    if (reading || closed || yieldTo?.busy()) return;
     const started = now().getTime();
     const draft = [...drafts.values()].find((one) => !one.result);
     if (draft) {
       draft.startedAt = started;
-      const job: Job = { draft, stop: () => {} };
+      const job: Job = { draft, stop: () => {}, pause: () => {} };
       reading = job;
-      job.stop = run(
+      Object.assign(job, run(
         (kind) => draftFile(draft.token, kind),
         started,
         (pages) => {
@@ -278,20 +281,23 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
           // Given up while it was read: the converter may have written after its files were cleared.
           else if (!drafts.has(draft.token)) dropDraft(draft.token);
         },
-      );
+      ));
       return;
     }
     const row = db.prepare("SELECT id FROM documents WHERE state = 'waiting' ORDER BY id LIMIT 1").get() as Row | undefined;
     if (!row) return;
     const id = Number(row.id);
     db.prepare("UPDATE documents SET state = 'reading', started_at = ? WHERE id = ?").run(started, id);
-    const job: Job = { id, stop: () => {} };
+    const job: Job = { id, stop: () => {}, pause: () => {} };
     reading = job;
-    job.stop = run(
-      (kind) => file(id, kind),
-      started,
-      (pages) => db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id),
-      (result) => finish(id, result),
+    Object.assign(
+      job,
+      run(
+        (kind) => file(id, kind),
+        started,
+        (pages) => db.prepare("UPDATE documents SET pages = ? WHERE id = ?").run(pages, id),
+        (result) => finish(id, result),
+      ),
     );
   }
 
@@ -311,6 +317,15 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
   db.prepare("UPDATE documents SET state = 'waiting' WHERE state = 'reading'").run();
   for (const name of files()) if (/^(upload|draft)-/.test(name)) rmSync(join(folder, name), { recursive: true, force: true });
   next();
+  // A Question being answered holds a reading where it is; the reading goes on when it is done.
+  let held = false;
+  yieldTo?.watch(() => {
+    const now = yieldTo.busy();
+    if (now === held || closed) return;
+    held = now;
+    reading?.pause(now);
+    if (!now) next();
+  });
 
   return {
     list,

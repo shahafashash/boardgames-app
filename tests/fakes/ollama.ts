@@ -22,6 +22,8 @@ type Options = {
   /** Held after the first half of an answer is sent, until it resolves. */
   halfway?: (body: ChatBody) => Promise<void> | void;
   done?: boolean;
+  /** Called for each Question asked; true cuts the connection and takes the model out of memory, as a crash does. */
+  crash?: (body: ChatBody, asked: number) => boolean;
 };
 
 /** Words as directions, so that texts sharing words are near each other. */
@@ -35,11 +37,14 @@ function vector(text: string) {
   return out;
 }
 
-export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embedding:0.6b"], failLoad = false, write = () => plainAnswer, halfway, done = true }: Options = {}) {
+export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embedding:0.6b"], failLoad = false, write = () => plainAnswer, halfway, done = true, crash }: Options = {}) {
   /** Everything asked of the model, and every batch embedded. */
   const chats: ChatBody[] = [];
   const embedded: string[][] = [];
   const loaded = new Map<string, Loaded>();
+  /** What is in memory: a Question loads its model, a crash empties it. */
+  const resident = new Set<string>();
+  let loading = !failLoad;
   const server = createServer(async (req, res) => {
     let text = "";
     for await (const chunk of req) text += chunk;
@@ -47,8 +52,11 @@ export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embe
     const reply = (status: number, value: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
     if (req.url === "/api/version") return reply(200, { version: "0.40.21" });
     if (req.url === "/api/tags") return reply(200, { models: models.map((name) => ({ name })) });
+    if (req.url === "/api/ps") return reply(200, { models: [...resident].map((name) => ({ name, model: name })) });
     if (req.url === "/api/chat") {
       chats.push(body);
+      if (crash?.(body, chats.length)) return void (resident.clear(), loaded.clear(), req.socket.destroy());
+      resident.add(body.model);
       const reply = await write(body);
       const written = typeof reply === "string" ? reply : JSON.stringify(reply);
       res.writeHead(200, { "content-type": "application/x-ndjson" });
@@ -67,9 +75,9 @@ export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embe
     }
     if (req.url === "/api/generate" || req.url === "/api/embed") {
       if (!models.includes(body.model)) return reply(404, { error: "model not found" });
-      if (body.keep_alive === 0) loaded.delete(body.model);
-      else if (failLoad) return reply(500, { error: "model requires more system memory" });
-      else loaded.set(body.model, { keepAlive: body.keep_alive, numCtx: body.options?.num_ctx });
+      if (body.keep_alive === 0) (loaded.delete(body.model), resident.delete(body.model));
+      else if (!loading) return reply(500, { error: "model requires more system memory" });
+      else (loaded.set(body.model, { keepAlive: body.keep_alive, numCtx: body.options?.num_ctx }), resident.add(body.model));
       if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, `model ${body.model} keep_alive ${body.keep_alive}\n`);
       return reply(200, { done: true });
     }
@@ -79,6 +87,9 @@ export async function fakeOllama({ port = 0, models = ["gemma4:12b", "qwen3-embe
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     loaded,
+    resident,
+    /** Loading the model works, or fails as it does when there is no memory for it. */
+    canLoad: (yes: boolean) => void (loading = yes),
     chats,
     embedded,
     close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve))),

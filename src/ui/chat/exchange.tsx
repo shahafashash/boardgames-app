@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { BookmarkCheck, Feather } from "lucide-react";
+import { BookmarkCheck, Check, Feather, Square } from "lucide-react";
 import { headline, type Answer, type FoundRule, type Question, type Unfinished } from "@/shared/chats";
 import { Avatar } from "../kit";
+import { Candle } from "../plates";
 import { clockTime } from "../time";
 import { Forms } from "./forms";
 import { BrokenSeal, EmptySeal, KindSeal, SHOWN } from "./seals";
@@ -98,7 +99,53 @@ function RuleCards({ rules, href, title }: { rules: FoundRule[]; href: CiteHref;
   );
 }
 
-function Waiting({ question, href }: { question: Question; href: CiteHref }) {
+/** The model's start of the night: the Rules found, the model waking, then the answer. */
+function Waking({ question, href, stop }: { question: Question; href: CiteHref; stop: () => void }) {
+  const { found } = question;
+  const steps = [
+    { text: `${found.length} ${found.length === 1 ? "Rule" : "Rules"} found`, now: false, done: true },
+    { text: "Waking the model", now: true, done: false },
+    { text: "Writing the answer", now: false, done: false },
+  ];
+  return (
+    <div aria-busy>
+      <div role="status" className="mt-4 flex items-center gap-3">
+        <div className="shrink-0">
+          <Candle size={84} />
+        </div>
+        <div>
+          <div className="font-sc text-[23px] font-bold leading-tight">Waking the model</div>
+          <p className="mt-1 font-serif text-[16px] italic leading-snug text-page-muted">The first Question of the night takes longer. After this, about {USUAL_SECONDS} seconds each.</p>
+        </div>
+      </div>
+      <Divider />
+      <div className="flex items-start justify-between gap-3">
+        <ol className="space-y-1.5 pt-1.5">
+          {steps.map((step) => (
+            <li key={step.text} className={`flex items-center gap-2 font-sans text-[15px] ${step.now ? "font-bold text-[#8f241c]" : step.done ? "" : "text-page-muted"}`}>
+              <span className="grid h-5 w-5 place-items-center" aria-hidden>
+                {step.done ? <Check size={16} /> : step.now ? <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.4 }} className="h-2.5 w-2.5 rounded-full bg-blood" /> : <span className="h-2 w-2 rounded-full bg-page-muted/40" />}
+              </span>
+              {step.text}
+            </li>
+          ))}
+        </ol>
+        <StopButton onClick={stop} />
+      </div>
+      <RuleCards rules={found} href={href} title="Read ahead while you wait" />
+    </div>
+  );
+}
+
+function StopButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-page-muted/40 px-3 font-sans text-[14px] font-bold text-page-muted">
+      <Square size={12} fill="currentColor" aria-hidden /> Stop
+    </button>
+  );
+}
+
+function Waiting({ question, href, stop }: { question: Question; href: CiteHref; stop: () => void }) {
   const [since] = useState(() => seen.get(question.id) ?? (seen.set(question.id, Date.now()), Date.now()));
   const [now, setNow] = useState(since);
   useEffect(() => {
@@ -115,8 +162,11 @@ function Waiting({ question, href }: { question: Question; href: CiteHref }) {
         <div className="font-sc text-[17px] tracking-wide text-page-muted">The ruling will be sealed here</div>
       </div>
       <Divider />
-      <div className="font-sans text-[13px] text-page-muted">
-        {seconds} s · <span role="status">{stage}</span>
+      <div className="flex items-center justify-between gap-3 font-sans text-[13px] text-page-muted">
+        <span>
+          {seconds} s · <span role="status">{stage}</span>
+        </span>
+        <StopButton onClick={stop} />
       </div>
       <div className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-page-muted/20" aria-hidden>
         <div className="h-full bg-blood transition-[width] duration-1000 ease-linear" style={{ width: `${Math.min((seconds / USUAL_SECONDS) * 100, 95)}%` }} />
@@ -220,7 +270,17 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
   );
 }
 
-export function Exchange({ question, ahead, href, again }: { question: Question; ahead: string | null; href: CiteHref; again: () => void }) {
+type ExchangeProps = {
+  question: Question;
+  href: CiteHref;
+  again: () => void;
+  /** Ends the answer being written. */
+  stop: () => void;
+  /** Takes the Question back from the line; only for the Member who asked. */
+  cancel: (() => void) | null;
+};
+
+export function Exchange({ question, href, again, stop, cancel }: ExchangeProps) {
   const { by, state, answer } = question;
   return (
     <article aria-label={`${by.name}'s Question`} className="scroll-mt-4">
@@ -233,20 +293,30 @@ export function Exchange({ question, ahead, href, again }: { question: Question;
       <p className="mt-1.5 break-words font-serif text-[21px] italic leading-snug">&ldquo;{question.text}&rdquo;</p>
 
       {state === "queued" ? (
-        <p role="status" className="mt-3 rounded-sm border border-dashed border-page-muted/50 p-3 font-sans text-[12px] font-bold uppercase tracking-wider text-page-muted">
-          Queued{ahead ? ` · asks after ${ahead}'s answer` : ""}
-        </p>
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-sm border border-dashed border-page-muted/50 pl-3">
+          <p role="status" className="py-3 font-sans text-[12px] font-bold uppercase tracking-wider text-page-muted">
+            Queued · {question.ahead?.count === 1 && question.ahead.by ? `asks after ${question.ahead.by}'s answer` : `${question.ahead?.count ?? 0} ahead`}
+          </p>
+          {cancel && (
+            <button type="button" onClick={cancel} className="min-h-11 px-3 font-sans text-[14px] font-bold text-blood">
+              Cancel
+            </button>
+          )}
+        </div>
+      ) : state === "waking" ? (
+        <Waking question={question} href={href} stop={stop} />
       ) : state === "searching" || state === "writing" ? (
-        <Waiting question={question} href={href} />
+        <Waiting question={question} href={href} stop={stop} />
       ) : answer ? (
         <Answered question={question} answer={answer} href={href} />
       ) : (
         <>
           <Trouble title={state === "stopped" ? "The answer stopped" : "No answer came"} note={state === "failed" ? "The model on the laptop didn't reply." : undefined} />
           <Divider />
-          {state === "stopped" ? <Words partial={question.partial} found={question.found} href={href} /> : <p className="font-serif text-[18px] leading-snug">Your Question is kept.</p>}
+          {state === "stopped" ? <Words partial={question.partial} found={question.found} href={href} /> : <p className="font-serif text-[18px] leading-snug">Your Question is kept. Ask it again, or read the Rules it found.</p>}
           <AskAgain onClick={again} />
           {question.found.length > 0 && <RuleCards rules={question.found} href={href} title="Rules found for it" />}
+          {state === "failed" && <p className="mt-4 font-sans text-[14px] leading-snug text-page-muted">Still nothing the second time? Tell the Host: the model may need starting again on the laptop.</p>}
         </>
       )}
     </article>
