@@ -7,6 +7,7 @@ import { useLive } from "../live";
 import { BlankPage } from "../plates";
 import { clockTime } from "../time";
 import { chatName } from "./chat-view";
+import { Marks } from "./marks";
 import { MiniSeal } from "./seals";
 import { openChat } from "./open";
 
@@ -45,6 +46,7 @@ export function AskSection({ game }: { game: Game }) {
                 <span className="flex items-center justify-between gap-3">
                   <MiniSeal kind={chat.last.kind} shown={chat.last.sketch} />
                   <span className="min-w-0 flex-1 truncate font-sc text-[16px] font-bold text-gold">{chat.last.headline || chatName(chat.tonight, chat.lastAt)}</span>
+                  <Marks flagged={chat.last.flagged} outdated={chat.last.outdated} />
                   <span className="shrink-0 font-sans text-[12px] text-muted">
                     {chat.last.by} · {chat.tonight ? clockTime(chat.lastAt) : new Date(chat.lastAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                   </span>

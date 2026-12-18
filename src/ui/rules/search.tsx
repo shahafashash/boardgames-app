@@ -6,6 +6,7 @@ import { Feather, Search as Glass, X } from "lucide-react";
 import type { Search, IndexTerm, RuleHit } from "@/shared/search";
 import { marked } from "@/shared/words";
 import { call, CANT_REACH } from "../api";
+import { AskedRows, useAsked } from "../chat/asked-before";
 import { openChat } from "../chat/open";
 
 /** What was being looked up, so coming back from a Rule finds the results as they were left. */
@@ -37,6 +38,8 @@ export function RuleSearch({ gameId, ready, children }: { gameId: number; ready:
     );
     return () => void (stale = true);
   }, [gameId, ready, asked]);
+
+  const before = useAsked({ gameId, text: asked });
 
   const type = (next: string) => {
     left.set(gameId, next);
@@ -89,6 +92,12 @@ export function RuleSearch({ gameId, ready, children }: { gameId: number; ready:
           found?.query && (
             <>
               <Results gameId={gameId} found={found} />
+              {before.length > 0 && (
+                <section aria-label="Asked before" className="mt-6">
+                  <div className={label}>Asked before</div>
+                  <AskedRows gameId={gameId} asked={before} />
+                </section>
+              )}
               <button
                 type="button"
                 onClick={() => openChat(gameId, "tonight", found.query.trim())}

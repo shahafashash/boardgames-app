@@ -29,7 +29,8 @@ type Options = {
 /** Words as directions, so that texts sharing words are near each other. */
 function vector(text: string) {
   const out = Array.from({ length: 64 }, () => 0);
-  for (const word of text.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
+  // The real model reads an instruction before a text; here it would only make everything alike.
+  for (const word of text.replace(/^Instruct:[^\n]*asks the same thing\nQuery: /, "").toLowerCase().match(/[a-z]{3,}/g) ?? []) {
     let at = 0;
     for (const letter of word.replace(/s$/, "")) at = (at * 31 + letter.charCodeAt(0)) % 64;
     out[at]! += 1;
