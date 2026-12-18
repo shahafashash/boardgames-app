@@ -11,6 +11,7 @@ import { useLive } from "../live";
 import { BlankPage } from "../plates";
 import { useNowPlaying } from "../table/now-playing";
 import { clockTime } from "../time";
+import { Marks } from "./marks";
 import { openChat } from "./open";
 
 const DAY = 86_400_000;
@@ -114,6 +115,7 @@ export function ChatsTab() {
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <Tag chat={chat} />
+                            <Marks flagged={chat.last.flagged} outdated={chat.last.outdated} />
                             <span className="font-sans text-[13px] text-muted">{of.name}</span>
                           </span>
                           <span className="mt-1 block font-serif text-[17px] leading-snug">{chat.last.text}</span>

@@ -6,13 +6,14 @@ import { QUESTION_MAX } from "@/shared/chats";
 import type { Game } from "@/shared/library";
 import { CANT_REACH } from "../api";
 import { useLaptop } from "../live";
+import { AskedPanel, useAsked } from "./asked-before";
 import { setDraft, useDraft } from "./open";
 
 type Props = {
   gameId: number;
   placeholder: string;
-  /** Sends it; gives what went wrong, if anything did. */
-  send: (text: string) => Promise<number | undefined>;
+  /** Sends it; gives what went wrong, if anything did. `own`: it follows nothing. */
+  send: (text: string, own?: boolean) => Promise<number | undefined>;
   /** What the Question follows up on, above the field. */
   chip?: React.ReactNode;
   /** The Game this Chat is about, and the other Game a typed Question names, if one. */
@@ -20,12 +21,15 @@ type Props = {
   other?: (text: string) => Game | undefined;
   /** Asks it in the other Game's Chat; gives what went wrong, if anything did. */
   askThere?: (game: Game, text: string) => Promise<number | undefined>;
+  /** What is typed would follow this answer, and be asked with these Expansions; left out, those on the table. */
+  follows?: number;
+  expansions?: number[];
 };
 
 /** What went wrong, in words. A sign-in that ended is asked for over the screen instead. */
 const trouble = (status: number | undefined) => (status === undefined ? CANT_REACH : status === 409 ? "That Game has no Rulebook to read yet." : "The laptop didn't take that. Try again.");
 
-export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere }: Props) {
+export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere, follows, expansions }: Props) {
   const { lost } = useLaptop();
   const text = useDraft(gameId);
   const [problem, setProblem] = useState("");
@@ -39,6 +43,11 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
   /** Another Game is named: the Member says where to ask before anything is sent. */
   const elsewhere = other?.(text);
 
+  const asked = useAsked({ gameId, text, follows, expansions });
+
+  /** A Question typed over again is not following up on the answer it got. */
+  const own = !!asked[0]?.same && !asked[0].followed;
+
   async function go(sendIt: () => Promise<number | undefined>) {
     setSending(true);
     const status = await sendIt();
@@ -51,12 +60,14 @@ export function Composer({ gameId, placeholder, send, chip, gameName, other, ask
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!text.trim() || sending || lost || elsewhere) return;
-    await go(() => send(text.trim()));
+    await go(() => send(text.trim(), own));
   }
 
   return (
     <form onSubmit={submit}>
-      {chip}
+      {!elsewhere && <AskedPanel gameId={gameId} asked={asked} busy={sending || lost} ask={() => void go(() => send(text.trim(), own))} />}
+      {/* A Question typed over again follows nothing, so nothing says it does. */}
+      {!own && chip}
       {elsewhere && (
         <div role="group" aria-label="This names another Game" className="mb-2 rounded-md border border-line bg-bg-2 p-3 shadow-[0_-10px_30px_rgba(0,0,0,.35)]">
           <div className="font-sc text-[13px] tracking-[.14em] text-gold">This names another Game</div>

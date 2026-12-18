@@ -1,4 +1,4 @@
-// The embedding of every Rule, kept beside it in the database so a book is embedded once.
+// The embedding of every Rule (and Question), kept beside it in the database so each is embedded once.
 import type { DatabaseSync } from "node:sqlite";
 import type { Migration } from "../db.ts";
 
@@ -27,11 +27,14 @@ function unit(vector: number[]) {
 
 export const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, x, i) => sum + x * (b[i] ?? 0), 0);
 
-export function openVectors(db: DatabaseSync, model: string, embed: Embed) {
-  const read = db.prepare("SELECT vector FROM rule_vectors WHERE rule_id = ? AND model = ?");
+/** Where a kind of passage keeps its vectors: a table keyed by the id of a row of another. */
+export type Kept = { table: string; key: string; of: string };
+
+export function openVectors(db: DatabaseSync, model: string, embed: Embed, { table, key, of }: Kept = { table: "rule_vectors", key: "rule_id", of: "rules" }) {
+  const read = db.prepare(`SELECT vector FROM ${table} WHERE ${key} = ? AND model = ?`);
   const write = db.prepare(
-    // The Rule may be gone by now.
-    "INSERT OR REPLACE INTO rule_vectors (rule_id, model, vector) SELECT id, ?, ? FROM rules WHERE id = ?",
+    // The row may be gone by now.
+    `INSERT OR REPLACE INTO ${table} (${key}, model, vector) SELECT id, ?, ? FROM ${of} WHERE id = ?`,
   );
   const stored = (id: number) => {
     const row = read.get(id, model) as { vector: Uint8Array } | undefined;

@@ -4,6 +4,7 @@
 import { ChevronDown, CornerDownRight, X } from "lucide-react";
 import { headline, type Question } from "@/shared/chats";
 import { clockTime } from "../time";
+import { Marks } from "./marks";
 import { MiniSeal } from "./seals";
 
 /** A Chat longer than this folds its older answers; the latest of them stay open. */
@@ -85,6 +86,7 @@ export function FoldedRow({ question, open }: { question: Question; open: () => 
         <br />
         {clockTime(question.askedAt)}
       </span>
+      <Marks flagged={!!question.flagged} outdated={question.outdated} />
       <ChevronDown size={16} aria-hidden className="shrink-0 text-page-muted" />
     </button>
   );
@@ -104,6 +106,7 @@ export function Index({ questions, jump }: { questions: Question[]; jump: (id: n
                 <span className={`block truncate font-sc text-[14px] font-bold ${question.answer?.kind === "verdict" ? "text-gold" : "text-muted"}`}>{question.answer ? headline(question.answer) : "Waiting"}</span>
                 <span className="block truncate font-serif text-[13px] italic text-muted">{question.text}</span>
               </span>
+              <Marks flagged={!!question.flagged} outdated={question.outdated} />
             </button>
           </li>
         ))}

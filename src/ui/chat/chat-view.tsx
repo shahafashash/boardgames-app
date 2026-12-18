@@ -15,7 +15,7 @@ import { useSignIn } from "../signed-in";
 import { Composer } from "./composer";
 import { Exchange } from "./exchange";
 import { blocksOf, DividerRow, FoldedRow, FollowChip, Index, pageOf, FOLD_OVER } from "./history";
-import { ask, openChat, places, stopQuestion, takeBack, useWide, type ChatRef } from "./open";
+import { ask, openChat, places, showAnswer, stopQuestion, takeBack, useWanted, useWide, type ChatRef } from "./open";
 
 type Props = {
   game: Game;
@@ -73,9 +73,9 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
   /** The answer a Question typed now follows up on: the Chat's last, once it is answered. */
   const following = last?.state === "answered" && last.answer && last.id !== parted ? last : undefined;
 
-  async function send(text: string) {
+  async function send(text: string, own?: boolean) {
     // Never into tonight's Chat when this one is a new one: it is made with its first Question.
-    const said = await ask({ gameId: game.id, text, chatId: id, fresh: id === undefined || undefined, follows: following?.id, expansions: id === undefined ? inPlay : undefined });
+    const said = await ask({ gameId: game.id, text, chatId: id, fresh: id === undefined || undefined, follows: own ? undefined : following?.id, expansions: id === undefined ? inPlay : undefined });
     if (said?.status === 201 && id === undefined) started(said.chatId!);
     return said?.status;
   }
@@ -86,6 +86,9 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
     if (said?.status === 201) openChat(there.id, said.chatId!);
     return said?.status;
   }
+
+  /** The same Question once more. Only one that was a follow-up still follows: never the answer in doubt. */
+  const again = (question: Question) => void ask({ gameId: game.id, text: question.text, chatId: id, follows: question.followed ? (question.follows ?? undefined) : undefined });
 
   /** To an answer in the page, opening it if it is folded. */
   function jump(questionId: number) {
@@ -99,6 +102,15 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
     await takeBack(questionId);
     if (only && new URL(window.location.href).searchParams.has("chat")) openChat(game.id, "tonight");
   }
+
+  // Sent here for one answer: it is brought up once the page has it.
+  const wanted = useWanted();
+  const here = questions.some((question) => question.id === wanted);
+  useEffect(() => {
+    if (!here) return;
+    jump(wanted);
+    showAnswer(0);
+  }, [here, wanted]);
 
   /** A cited Rule, with the way back. On a laptop the Chat stays in the dock beside it. */
   const href = (question: Question) => (rule: FoundRule) =>
@@ -166,7 +178,7 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
                         question={question}
                         follows={questions.find((one) => one.id === question.follows)}
                         href={href(question)}
-                        again={() => void send(question.text)}
+                        again={() => again(question)}
                         stop={() => void stopQuestion(question.id)}
                         cancel={question.by.id === me.member.id ? () => cancel(question.id) : null}
                       />
@@ -186,6 +198,8 @@ function Page({ game, id, started, before, after, header, crestless }: Omit<Prop
             gameName={game.name}
             placeholder={following ? "Ask a follow-up…" : busy ? "Ask now · it queues" : `Ask about ${game.name}…`}
             send={send}
+            follows={following?.id}
+            expansions={id === undefined ? inPlay : undefined}
             chip={following && <FollowChip question={following} dismiss={() => setParted(following.id)} />}
             other={other}
             askThere={askThere}

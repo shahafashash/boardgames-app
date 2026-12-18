@@ -95,8 +95,8 @@ function prompt({ game, expansions, text }: About, history: Earlier[], rules: Mo
 }
 
 export type Watch = {
-  /** The Rules found, before the model is asked. */
-  found: (rules: ModelRule[]) => void;
+  /** The Rules found, before the model is asked; `followed` when it is told what the Question follows. */
+  found: (rules: ModelRule[], followed: boolean) => void;
   /** What can be shown of the answer so far. */
   writing: (partial: Unfinished) => void;
 };
@@ -123,7 +123,7 @@ export function openAnswers({ search, ollama }: Parts) {
         if (history.length) rules = await search.find(about.gameId, `${last!.question} ${about.text}`, signal);
         rules ??= await search.find(about.gameId, about.text, signal);
         if (!rules.length) return { failed: true };
-        watch.found(rules);
+        watch.found(rules, history.length > 0);
 
         let quote: Answer["quote"] | undefined;
         const written = await ollama.chat(

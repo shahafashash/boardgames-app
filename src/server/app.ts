@@ -127,6 +127,8 @@ export async function startServer({
     keeper,
     nameOf: (gameId) => library.find(gameId)?.name,
     changed: () => live.changed(),
+    changes: rulebooks.changes,
+    vectors: openVectors(db, ollama.models.embedModel, model.embed, { table: "question_vectors", key: "question_id", of: "questions" }),
   });
   const readable = (gameId: number) => rulebooks.list(gameId).some((document) => document.state === "ready");
   const fromLaptop = connectionIsFrom(laptopAddresses);
@@ -135,7 +137,7 @@ export async function startServer({
     ...libraryRoutes(library, { removed: rulebooks.sweep, inPick: pick.shortlisted }),
     ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
     ...searchRoutes(openRuleSearch(rulebooks)),
-    ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable }),
+    ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable, fromLaptop, stopping: stopping.signal }),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),

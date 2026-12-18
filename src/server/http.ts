@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import type { Me, Problem } from "../shared/members.ts";
 
 /** `file` is sent as it is, in place of a JSON body; its headers say what it is. */
-export type Reply = { status: number; body?: unknown; file?: string; headers?: Record<string, string> };
+export type Reply = { status: number; body?: unknown; text?: string; file?: string; headers?: Record<string, string> };
 
 type Ask = { req: IncomingMessage; body: Record<string, unknown> };
 
@@ -58,7 +58,7 @@ export function api(routes: Route[], whoIs: (req: IncomingMessage) => Me | null)
       return { status: 500 } as Reply;
     });
     res.writeHead(reply.status, { "content-type": "application/json", "cache-control": "no-store", ...reply.headers });
-    if (!reply.file) return void res.end(JSON.stringify(reply.body ?? {}));
+    if (!reply.file) return void res.end(reply.text ?? JSON.stringify(reply.body ?? {}));
     // It may vanish with its Game between the look and the sending.
     await pipeline(createReadStream(reply.file), res).catch(() => res.destroy());
   };
