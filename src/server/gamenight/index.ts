@@ -9,10 +9,10 @@ import { startServer, type ServerOptions } from "../app.ts";
 import type { Env } from "../data-dir.ts";
 import { laptopAddress, type Interfaces } from "../join-codes/index.ts";
 import { modelsFrom, ollamaUrl, openOllama } from "../model/index.ts";
+import { Stop } from "../stop.ts";
 import { run } from "./child.ts";
 
-/** Something the Host has to put right. Its message says what to do. */
-export class Stop extends Error {}
+export { Stop };
 
 export type Options = {
   dataDir: string;
@@ -22,6 +22,7 @@ export type Options = {
   /** Phones open the laptop at `<name>.local`. */
   name?: string;
   pages?: ServerOptions["pages"];
+  docling?: ServerOptions["docling"];
   interfaces?: Interfaces;
   /** Tells the Host something, in Terminal. */
   say?: (line: string) => void;
@@ -38,7 +39,7 @@ export function checkBuilt(appDir: string) {
     throw new Stop(`Game Night hasn't been built yet. Run this, then type gamenight again:\n  cd "${appDir}" && npm run build`);
 }
 
-const answers = (port: number, host: string) =>
+export const answers = (port: number, host: string) =>
   new Promise<boolean>((resolve) => {
     const socket = connect({ port, host, timeout: 1000 });
     const done = (yes: boolean) => () => (socket.destroy(), resolve(yes));
@@ -68,6 +69,7 @@ export async function startGamenight({
   port = 80,
   name = "gamenight",
   pages,
+  docling,
   interfaces = networkInterfaces,
   say = console.log,
   signal = new AbortController().signal,
@@ -88,7 +90,7 @@ export async function startGamenight({
   try {
     const models = modelsFrom(env);
     const host = ollamaUrl(env.OLLAMA_HOST);
-    const server = await startServer({ dataDir, port, name, pages, interfaces, ollama: { url: host, models } }).catch(async (error: NodeJS.ErrnoException) => {
+    const server = await startServer({ dataDir, port, name, pages, docling, interfaces, ollama: { url: host, models } }).catch(async (error: NodeJS.ErrnoException) => {
       if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
       throw error;
     });

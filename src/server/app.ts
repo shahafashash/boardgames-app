@@ -65,6 +65,9 @@ export type ServerOptions = {
   spinMs?: number;
 };
 
+/** Every module's steps, in the order a database takes them. */
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations];
+
 export async function startServer({
   dataDir,
   now = () => new Date(),
@@ -83,8 +86,7 @@ export async function startServer({
   reranker = projectReranker,
   limits,
 }: ServerOptions) {
-  const migrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations];
-  const db = openDatabase(dataDir, migrations);
+  const db = openDatabase(dataDir, appMigrations);
   const members = openMembers(db, now);
   const library = openLibrary(db, openGameList(dataDir));
   const model = openOllama(ollama.url, ollama.models);

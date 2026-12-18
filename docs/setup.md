@@ -50,6 +50,18 @@ Type `gamenight` in Terminal. It starts the app and the model and opens the lapt
 
 The first time, macOS may ask whether `node` may accept incoming connections. Allow it, or no phone can join.
 
+## Updating
+
+Only when you want to: nothing updates by itself. With Game Night stopped and the laptop online, type:
+
+```sh
+gamenight update
+```
+
+It gets the newest release, tries it on a copy of your data, switches to it and starts it. If anything goes wrong, or you press Ctrl+C partway, the version and data you had are as they were, and it says so. Don't update the folder by hand (`git pull`).
+
+Your data as it was before each update stays beside the data folder, as `gamenight-before-<version>`. Delete these yourself if you want the space. The updated app lives in `gamenight-app`, also beside it; the folder you cloned is still needed, as `gamenight` starts from there.
+
 ## If it won't start
 
 `gamenight` says what to do when it is already running, when another app has port 80, and when Ollama or a model is missing.
@@ -65,5 +77,6 @@ All saved data is in `~/Library/Application Support/gamenight`. There are no bac
 | `GAMENIGHT_NAME` | phones open `<name>.local` | `gamenight` |
 | `GAMENIGHT_MODEL`, `GAMENIGHT_EMBED_MODEL` | the Ollama models | the two above |
 | `OLLAMA_HOST` | where Ollama listens | `127.0.0.1:11434` |
+| `GAMENIGHT_RELEASES` | where `gamenight update` looks | this app's latest GitHub release |
 
 If Ollama is already running (the Ollama app keeps it running), `gamenight` uses it, and leaves it running afterwards with the models unloaded.
