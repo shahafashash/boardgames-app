@@ -89,13 +89,20 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     else set(id, "state = 'failed', seconds = ?", seconds);
   }
 
+  /** The question back this Question answers: the one before it in its Chat, if that was one. */
+  function repliedTo(id: number): { question: string; askBack: string } | undefined {
+    const row = db.prepare("SELECT * FROM questions WHERE chat_id = (SELECT chat_id FROM questions WHERE id = ?) AND id < ? ORDER BY id DESC LIMIT 1").get(id, id) as Row | undefined;
+    const before = row && question(row);
+    return before?.answer?.kind === "ask-back" ? { question: before.text, askBack: before.answer.askBack } : undefined;
+  }
+
   function answer(id: number, gameId: number, expansions: string[], text: string) {
     queue.add(async (signal) => {
       const game = nameOf(gameId);
       if (!game) return; // Removed while the Question waited.
       const started = now().getTime();
       set(id, "state = 'searching'");
-      const outcome = await answers.answer({ gameId, game, expansions, text }, signal, {
+      const outcome = await answers.answer({ gameId, game, expansions, text, replyTo: repliedTo(id) }, signal, {
         found: (rules) => set(id, "state = 'writing', found = ?", JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
         writing: (partial) => (writing.set(id, partial), tellSoon()),
       });
@@ -157,7 +164,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
           lastAt: new Date(Number(row.last_at)).toISOString(),
           tonight: tonight(Number(row.last_at)),
           questions: questions.length,
-          last: { by: last.by.name, text: last.text, kind: last.answer?.kind ?? null, headline: last.answer ? headline(last.answer) : "" },
+          last: { by: last.by.name, text: last.text, kind: last.answer?.kind ?? null, headline: last.answer ? headline(last.answer) : "", sketch: last.answer?.sketch.kind ?? "none" },
         };
       });
     },
@@ -170,8 +177,8 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       const cited = new Map<number, CitedTonight>();
       for (const row of rows.filter((one) => tonight(Number(one.asked_at)))) {
         const { answer, found, text } = question(row);
-        // Where nothing was settled the Rules are only the closest.
-        if (answer!.kind === "not-covered") continue;
+        // Where nothing was settled the Rules are only the closest, unless part of it was.
+        if (answer!.kind === "not-covered" && answer!.coverage !== "part") continue;
         for (const { id, number, title } of found.filter((rule) => answer!.cites.includes(rule.id))) {
           const one = cited.get(id) ?? { rule: { id, number, title }, times: 0, question: text };
           cited.set(id, { ...one, times: one.times + 1 });

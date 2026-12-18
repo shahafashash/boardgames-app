@@ -7,6 +7,7 @@ import { useLive } from "../live";
 import { BlankPage } from "../plates";
 import { clockTime } from "../time";
 import { chatName } from "./chat-view";
+import { MiniSeal } from "./seals";
 import { ask, openChat } from "./open";
 import { Starters } from "./starters";
 
@@ -42,8 +43,9 @@ export function AskSection({ game }: { game: Game }) {
           {chats.map((chat) => (
             <li key={chat.id}>
               <button type="button" onClick={() => openChat(game.id, chat.id)} className="block min-h-16 w-full py-2.5 text-left">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate font-sc text-[16px] font-bold text-gold">{chat.last.headline || chatName(chat.tonight, chat.lastAt)}</span>
+                <span className="flex items-center justify-between gap-3">
+                  <MiniSeal kind={chat.last.kind} shown={chat.last.sketch} />
+                  <span className="min-w-0 flex-1 truncate font-sc text-[16px] font-bold text-gold">{chat.last.headline || chatName(chat.tonight, chat.lastAt)}</span>
                   <span className="shrink-0 font-sans text-[12px] text-muted">
                     {chat.last.by} · {chat.tonight ? clockTime(chat.lastAt) : new Date(chat.lastAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                   </span>
