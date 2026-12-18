@@ -1,0 +1,269 @@
+// Sketches: the picture that follows an answer, from a second call to a fake model.
+import { describe, expect, test } from "vitest";
+import type { Chat, Question } from "../../src/shared/chats.ts";
+import { describe as inWords } from "../../src/shared/sketches.ts";
+import { checkDrawing, wanted } from "../../src/server/sketches/kinds.ts";
+import type { ServerOptions } from "../../src/server/app.ts";
+import { askAndHear, ask, askingTable, type ModelOptions } from "./chat.ts";
+import { listen } from "./live.ts";
+import type { Phone } from "./rulebook.ts";
+
+const base = {
+  quote: "",
+  verdict: "No one",
+  caption: "",
+  answer: "A tie leaves it without a ruler.",
+  coverage: "full",
+  body: "text",
+  cited: [1],
+  answerable: true,
+  ask_back: "",
+  suggestion: "",
+  visual: { kind: "none", brief: "" },
+};
+const flow = {
+  title: "Ruling a burrow",
+  phases: [{ name: "Count", steps: [{ label: "Count the moles" }, { label: "Tied?", decision: true, if_yes_go_to: "Count" }] }],
+  repeats: "Count",
+  ends_when: "the burrows are full",
+};
+const table = { title: "Clans", columns: ["Clan", "Ties"], rows: [["Moles", "No ruler"], ["Badgers", "Rule"]] };
+
+const withVisual = (kind: string) => ({ ...base, visual: { kind, brief: "how a burrow is ruled" } });
+/** Whether this call asks for a Sketch rather than an answer. */
+const drawing = (body: { format: any }) => !("verdict" in body.format.properties);
+
+type Options = { said?: object; drawn?: object | string; model?: ModelOptions } & Partial<ServerOptions>;
+
+const sketching = ({ said = withVisual("flowchart"), drawn = flow, model, ...options }: Options = {}) =>
+  askingTable({ model: { write: (body) => (drawing(body) ? drawn : said), ...model }, ...options });
+
+/** The Chat once its last Question's Sketch has ended. */
+async function drawn(who: Phone, chatId: number): Promise<Question> {
+  const heard = await listen(who, `chat:${chatId}`);
+  const chat = await heard.state<Chat>(`chat:${chatId}`, (chat) => expect(["ready", "failed"]).toContain(chat.questions.at(-1)!.sketch?.state));
+  heard.stop();
+  return chat.questions.at(-1)!;
+}
+
+async function askAndDraw(who: Phone, gameId: number, text: string) {
+  const asked = await ask(who, gameId, text);
+  return drawn(who, asked.body.chatId);
+}
+
+/** Something a fake model waits for until the test lets it go. */
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { open, opened };
+}
+
+describe("a Sketch under an answer", () => {
+  test("the answer is saved first, then the Sketch is drawn from the cited Rules alone", async () => {
+    const held = gate();
+    const made = await sketching({ model: { write: async (body) => (drawing(body) ? (await held.opened, flow) : withVisual("flowchart")) } });
+    const asked = await ask(made.maya, made.game, "Who rules a tied burrow?");
+    const heard = await listen(made.maya, `chat:${asked.body.chatId}`);
+    const before = await heard.state<Chat>(`chat:${asked.body.chatId}`, (chat) => expect(chat.questions[0]!.sketch?.state).toBe("drawing"));
+    heard.stop();
+    expect(before.questions[0]).toMatchObject({ state: "answered", answer: { verdict: "No one" }, sketch: { drawing: null } });
+
+    held.open();
+    const question = await drawn(made.maya, asked.body.chatId);
+    expect(question.sketch).toEqual({
+      state: "ready",
+      drawing: {
+        kind: "flowchart",
+        title: "Ruling a burrow",
+        phases: [{ name: "Count", steps: [{ label: "Count the moles", decision: false, goTo: "" }, { label: "Tied?", decision: true, goTo: "Count" }] }],
+        repeats: "Count",
+        endsWhen: "the burrows are full",
+      },
+    });
+
+    const call = made.ollama.chats.at(-1)!;
+    expect(Object.keys(call.format.properties)).toEqual(["title", "phases", "repeats", "ends_when"]);
+    expect(call.options.num_predict).toBe(900);
+    const cited = question.found.filter((rule) => question.answer!.cites.includes(rule.id));
+    const [system, user] = call.messages;
+    for (const rule of cited) expect(system!.content).toContain(rule.title);
+    for (const rule of question.found.filter((one) => !cited.includes(one))) expect(system!.content).not.toContain(`${rule.number} ${rule.title}`);
+    expect(system!.content).toContain("about Root.");
+    expect(system!.content).toContain("never add things they don't say");
+    expect(system!.content).toContain(`${cited[0]!.book.name}: ${cited[0]!.number}`);
+    expect(user!.content).toBe("Question: Who rules a tied burrow?\nWhat to draw: how a burrow is ruled");
+  });
+
+  test("a comparison is drawn as a table, and a Caption gets its Sketch like a Verdict", async () => {
+    const made = await sketching({ said: { ...withVisual("grid"), verdict: "", caption: "The clans" }, drawn: table });
+    const question = await askAndDraw(made.maya, made.game, "Compare the clans");
+    expect(question.answer).toMatchObject({ kind: "caption", caption: "The clans" });
+    expect(question.sketch).toEqual({ state: "ready", drawing: { kind: "grid", ...table } });
+  });
+
+  test("no Sketch where nothing is ruled, none wanted, or a kind the app can't draw yet", async () => {
+    let said: object = base;
+    const made = await askingTable({ model: { write: () => said } });
+    for (const next of [base, withVisual("scene"), { ...withVisual("flowchart"), answerable: false, coverage: "gap", verdict: "" }]) {
+      said = next;
+      const question = await askAndHear(made.maya, made.game, "Who rules a tied burrow?");
+      expect(question.sketch).toBeNull();
+    }
+    expect(made.ollama.chats).toHaveLength(3);
+  });
+
+  test.each([
+    ["isn't JSON", "Here is your flowchart!"],
+    ["has nothing to draw", { title: "Empty", phases: [], repeats: "" }],
+  ])("a Sketch that %s leaves the answer as it was and says it failed", async (_name, written) => {
+    const made = await sketching({ drawn: written });
+    const question = await askAndDraw(made.maya, made.game, "Who rules a tied burrow?");
+    expect(question).toMatchObject({ state: "answered", answer: { verdict: "No one" }, sketch: { state: "failed", drawing: null } });
+  });
+
+  test("a model that breaks while drawing leaves the answer and says it failed", async () => {
+    const made = await sketching({ model: { crash: (body) => drawing(body) } });
+    const question = await askAndDraw(made.maya, made.game, "Who rules a tied burrow?");
+    expect(question).toMatchObject({ state: "answered", sketch: { state: "failed" } });
+  });
+
+  test("a Question that arrives while a Sketch is drawn goes first, and the Sketch is drawn after", async () => {
+    const held = gate();
+    let sketches = 0;
+    const made = await sketching({
+      model: {
+        write: async (body) => {
+          if (!drawing(body)) return body.messages.at(-1)!.content.includes("Question: Digging?") ? base : withVisual("flowchart");
+          // The first drawing never ends by itself.
+          if (++sketches === 1) await held.opened;
+          return flow;
+        },
+      },
+    });
+    const first = await ask(made.maya, made.game, "Who rules a tied burrow?");
+    await expect.poll(() => sketches).toBe(1);
+    const second = await askAndHear(made.maya, made.game, "Digging?");
+    expect(second.state).toBe("answered");
+    await expect.poll(async () => (await chatOf(made.maya, first.body.chatId)).questions[0]!.sketch?.state).toBe("ready");
+    expect(sketches).toBe(2);
+    held.open();
+  });
+});
+
+async function chatOf(who: Phone, chatId: number) {
+  const heard = await listen(who, `chat:${chatId}`);
+  const chat = await heard.state<Chat>(`chat:${chatId}`, () => {});
+  heard.stop();
+  return chat;
+}
+
+describe("asking for a Sketch", () => {
+  test("a follow-up that asks to draw the last answer keeps it, even where its own words find other Rules", async () => {
+    const made = await sketching();
+    const first = await askAndDraw(made.maya, made.game, "Who rules a tied burrow?");
+    const asked = await ask(made.maya, made.game, "Draw that for me", { follows: first.id });
+    await drawn(made.maya, asked.body.chatId);
+    const answer = made.ollama.chats.filter((call) => !drawing(call)).at(-1)!;
+    expect(answer.messages.at(-1)!.content).toContain("Earlier Question: Who rules a tied burrow?");
+    expect(answer.messages.at(-1)!.content).toContain("Follow-up Question: Draw that for me");
+    expect(made.ollama.embedded.at(-1)![0]).toContain("Who rules a tied burrow? Draw that for me");
+  });
+
+  test.each([
+    ["Draw the order of a turn", "flowchart"],
+    ["Sketch how digging goes", "flowchart"],
+    ["A diagram of digging?", "flowchart"],
+    ["Can I see a flow chart?", "flowchart"],
+    ["Show me how the Moles differ from the Badgers", "grid"],
+    ["Draw moles versus badgers", "grid"],
+    ["A chart comparing the clans", "grid"],
+  ])("“%s” gets a %s though the model saw no use in one", (question, kind) => {
+    expect(wanted(question, { kind: "verdict", sketch: { kind: "none", brief: "" } })).toBe(kind);
+  });
+
+  test("otherwise the model's kind stands, and only under something ruled or shown", () => {
+    const sketch = (kind: "none" | "flowchart" | "grid" | "scene" | "anatomy") => ({ kind, brief: "" });
+    expect(wanted("How does digging go?", { kind: "verdict", sketch: sketch("none") })).toBeNull();
+    expect(wanted("Compare them", { kind: "verdict", sketch: sketch("none") })).toBeNull();
+    expect(wanted("How does digging go?", { kind: "caption", sketch: sketch("grid") })).toBe("grid");
+    expect(wanted("Draw the table", { kind: "verdict", sketch: sketch("scene") })).toBeNull();
+    expect(wanted("Draw the card", { kind: "verdict", sketch: sketch("anatomy") })).toBeNull();
+    expect(wanted("Draw it", { kind: "not-covered", sketch: sketch("flowchart") })).toBeNull();
+    expect(wanted("Draw it", { kind: "ask-back", sketch: sketch("flowchart") })).toBeNull();
+  });
+});
+
+describe("what may be drawn", () => {
+  const check = (said: unknown, kind: "flowchart" | "grid" = "flowchart") => checkDrawing(kind, typeof said === "string" ? said : JSON.stringify(said));
+  const steps = (...labels: string[]) => labels.map((label) => ({ label }));
+
+  test("a flowchart needs two steps, and empty steps and phases are left out", () => {
+    expect(check("nonsense")).toBeNull();
+    expect(check("null")).toBeNull();
+    expect(check({})).toBeNull();
+    expect(check({ phases: "Dig" })).toBeNull();
+    expect(check({ phases: [null, { name: "Dig", steps: steps("Dig") }] })).toBeNull();
+    expect(check({ phases: [{ steps: [null, ...steps("Dig", "  ", "Fill")] }, { name: "Nothing", steps: [] }] })).toEqual({
+      kind: "flowchart",
+      title: "",
+      phases: [{ name: "", steps: [{ label: "Dig", decision: false, goTo: "" }, { label: "Fill", decision: false, goTo: "" }] }],
+      repeats: "",
+      endsWhen: "",
+    });
+  });
+
+  test("arrows lead only to what is drawn, whatever its case", () => {
+    const chart = check({
+      title: "Turn [2]",
+      phases: [
+        { name: "Dig", steps: [{ label: "Dig [1]", decision: "yes", if_yes_go_to: "fill" }, { label: "Rest", if_yes_go_to: "the pub" }] },
+        { name: "Fill", steps: [{ label: "Fill", if_yes_go_to: "REST" }] },
+      ],
+      repeats: "dig",
+    });
+    expect(chart).toMatchObject({
+      title: "Turn",
+      repeats: "Dig",
+      phases: [{ steps: [{ label: "Dig", decision: false, goTo: "Fill" }, { goTo: "" }] }, { steps: [{ goTo: "Rest" }] }],
+    });
+    expect(check({ phases: [{ name: "Dig", steps: steps("Dig", "Fill") }], repeats: "Fill" })).toMatchObject({ repeats: "" });
+  });
+
+  test("a model running on is cut to size", () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Step ${i}` }));
+    const chart = check({ title: "x".repeat(200), phases: Array.from({ length: 7 }, () => ({ name: "Dig", steps: many(9) })) });
+    expect(chart).toMatchObject({ title: `${"x".repeat(89)}…` });
+    const { phases } = chart as { phases: { steps: unknown[] }[] };
+    expect(phases).toHaveLength(6);
+    expect(phases[0]!.steps).toHaveLength(8);
+    expect(check({ title: "x".repeat(90), phases: [{ steps: many(2) }] })).toMatchObject({ title: "x".repeat(90) });
+  });
+
+  test("a comparison keeps only rows that fit two to five columns", () => {
+    const grid = (columns: string[], rows: unknown) => check({ title: "T", columns, rows }, "grid");
+    expect(grid(["a"], [["1"]])).toBeNull();
+    expect(grid(["a", "b", "c", "d", "e", "f"], [["1", "2", "3", "4", "5", "6"]])).toBeNull();
+    expect(grid(["a", "b"], [["1"], ["1", "2", "3"], ["", ""], "no"])).toBeNull();
+    expect(grid(["a", "b", "c", "d", "e"], [["1", "2", "3", "4", "5"]])).toMatchObject({ rows: [["1", "2", "3", "4", "5"]] });
+    expect(grid(["a", "b"], [["1", ""], ["x"]])).toEqual({ kind: "grid", title: "T", columns: ["a", "b"], rows: [["1", ""]] });
+    expect((grid(["a", "b"], Array.from({ length: 9 }, () => ["1", "2"])) as { rows: unknown[] }).rows).toHaveLength(8);
+    expect(check({ columns: ["a", "b"] }, "grid")).toBeNull();
+  });
+
+  test("a Sketch is said in words", () => {
+    expect(
+      inWords({
+        kind: "flowchart",
+        title: "A turn",
+        phases: [
+          { name: "Dig", steps: [{ label: "Dig", decision: false, goTo: "" }, { label: "Tied?", decision: true, goTo: "Dig" }] },
+          { name: "", steps: [{ label: "Rest.", decision: false, goTo: "" }] },
+        ],
+        repeats: "Dig",
+        endsWhen: "the acorns run out",
+      }),
+    ).toBe("Flowchart. A turn. Dig: Dig, then Tied? (if yes, go to Dig). Rest. Then back to Dig. Ends when the acorns run out.");
+    expect(inWords({ kind: "flowchart", title: "", phases: [], repeats: "", endsWhen: "" })).toBe("Flowchart.");
+    expect(inWords({ kind: "grid", ...table })).toBe("Comparison. Clans. Moles, Ties: No ruler. Badgers, Ties: Rule.");
+  });
+});

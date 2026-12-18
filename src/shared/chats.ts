@@ -1,5 +1,6 @@
 // Questions, their answers and the Chats they are kept in, as the laptop sends them to phones.
 import type { Area } from "./rules.ts";
+import type { Sketch } from "./sketches.ts";
 
 /** A Rule a Question's search found, as it was then: a citation stays readable if the Rulebook changes. */
 export type FoundRule = {
@@ -96,6 +97,8 @@ export type Question = {
   ahead: { count: number; by: string | null } | null;
   /** The earlier Question whose answer this one follows up on, if the Member kept that link. */
   follows: number | null;
+  /** The picture drawn under the answer, or being drawn; null when it has none. */
+  sketch: Sketch | null;
 };
 
 /** How many linked exchanges the model is given of a follow-up. */
