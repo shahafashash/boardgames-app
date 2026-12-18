@@ -1,7 +1,7 @@
 // How what an Expansion changes is written out.
 import { changedBy, combine, type Changed, type Expansion } from "@/shared/expansions";
 import type { Game } from "@/shared/library";
-import { MODE_LABEL, playersText, rangeText, timeText, weightText } from "./games";
+import { MODE_LABEL, playersText, rangeText, timeText } from "./games";
 
 /** "Root: The Homeland Expansion" is "Homeland" on Root's own page. */
 export function shortName(name: string, gameName: string) {
@@ -19,7 +19,6 @@ export function note(game: Game, detail: Changed) {
         players: () => playersText(played),
         bestWith: () => String(played.bestWith),
         time: () => timeText(played)!,
-        weight: () => weightText(played)!,
         modes: () => `also ${played.modes.filter((mode) => !game.modes.includes(mode)).map((mode) => MODE_LABEL[mode]).join(", ")}`,
       }[detail]();
       return `${value} with ${shortName(expansion.name, game.name)}`;
@@ -29,12 +28,11 @@ export function note(game: Game, detail: Changed) {
 
 /** What an Expansion says it changes, as one line; "" when it says nothing. */
 export function saysLine(expansion: Expansion) {
-  const { minPlayers, maxPlayers, bestWith, time, weight, modes } = expansion;
+  const { minPlayers, maxPlayers, bestWith, time, modes } = expansion;
   return [
     minPlayers !== null && maxPlayers !== null ? `${rangeText(minPlayers, maxPlayers)} players` : maxPlayers !== null ? `up to ${maxPlayers} players` : minPlayers !== null ? `from ${minPlayers} players` : null,
     bestWith !== null ? `best ${bestWith}` : null,
     time ? `${rangeText(time.min, time.max)} min` : null,
-    weight !== null ? `weight ${weight.toFixed(2)}` : null,
     modes.length ? `adds ${modes.map((mode) => MODE_LABEL[mode]).join(", ")}` : null,
   ]
     .filter((part) => part !== null)

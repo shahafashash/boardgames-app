@@ -7,7 +7,7 @@ import { csvRows } from "./csv.ts";
 import { searchKey, listFile } from "./index.ts";
 import { readPython } from "./python.ts";
 
-const COLUMNS = ["id", "name", "yearpublished", "minplayers", "maxplayers", "suggested_num_players", "playingtime", "minplaytime", "maxplaytime", "averageweight", "boardgamemechanic", "boardgameexpansion", "usersrated"] as const;
+const COLUMNS = ["id", "name", "yearpublished", "minplayers", "maxplayers", "suggested_num_players", "playingtime", "minplaytime", "maxplaytime", "boardgamemechanic", "boardgameexpansion", "usersrated"] as const;
 type Row = Record<(typeof COLUMNS)[number], string>;
 
 /** The dump writes 0, or nothing, for what nobody knows. */
@@ -40,7 +40,6 @@ function details(row: Row) {
   const max = above0(row.maxplayers);
   const times = [above0(row.minplaytime), above0(row.maxplaytime)].filter((time) => time !== null);
   if (!times.length && above0(row.playingtime) !== null) times.push(Number(row.playingtime));
-  const weight = Number(row.averageweight);
   const mechanics = names(row.boardgamemechanic);
   return [
     Number(row.id),
@@ -52,7 +51,6 @@ function details(row: Row) {
     bestWith(row.suggested_num_players),
     times.length ? Math.min(...times) : null,
     times.length ? Math.max(...times) : null,
-    weight >= 1 && weight <= 5 ? Math.round(weight * 100) / 100 : null,
     mechanics.includes("Cooperative Game") ? 1 : 0,
     mechanics.includes("Solo / Solitaire Game") ? 1 : 0,
     JSON.stringify(names(row.boardgameexpansion)),
@@ -74,10 +72,10 @@ export async function buildGameList(csvPath: string, dataDir: string) {
   try {
     db.exec(`BEGIN; CREATE TABLE games (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL, year INTEGER, min_players INTEGER, max_players INTEGER,
-      best_with INTEGER, min_minutes INTEGER, max_minutes INTEGER, weight REAL, coop INTEGER NOT NULL, solo INTEGER NOT NULL,
+      best_with INTEGER, min_minutes INTEGER, max_minutes INTEGER, coop INTEGER NOT NULL, solo INTEGER NOT NULL,
       expansions TEXT NOT NULL, ratings INTEGER NOT NULL
     )`);
-    const insert = db.prepare(`INSERT OR IGNORE INTO games VALUES (${"?,".repeat(13)}?)`);
+    const insert = db.prepare(`INSERT OR IGNORE INTO games VALUES (${"?,".repeat(12)}?)`);
     let header: string[] | undefined;
     for await (const cells of csvRows(createReadStream(csvPath, "utf8"))) {
       if (!header) {

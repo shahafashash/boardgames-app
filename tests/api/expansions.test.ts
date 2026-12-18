@@ -9,8 +9,8 @@ async function member(url: string, name: string) {
 }
 
 const root = { name: "Root", minPlayers: 2, maxPlayers: 4 };
-const noChange = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, weight: null, modes: [] };
-const full = { name: "Homeland", minPlayers: 1, maxPlayers: 6, bestWith: 4, time: { min: 90, max: 120 }, weight: 4, modes: ["coop", "solo"] };
+const noChange = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, modes: [] };
+const full = { name: "Homeland", minPlayers: 1, maxPlayers: 6, bestWith: 4, time: { min: 90, max: 120 }, modes: ["coop", "solo"] };
 
 async function library(options: { dataDir?: string } = {}) {
   const server = await app(options);
@@ -121,7 +121,6 @@ describe("adding an Expansion to a Game in the Library", () => {
     ["a fewest above the most", { minPlayers: 5, maxPlayers: 4 }],
     ["best with nobody", { bestWith: 0 }],
     ["a time that ends before it starts", { time: { min: 31, max: 30 } }],
-    ["a weight over 5", { weight: 5.1 }],
     ["a Mode nobody has heard of", { modes: ["legacy"] }],
   ])("turns away %s", async (_, detail) => {
     const { add, maya, games } = await library();
@@ -201,7 +200,7 @@ describe("changing an Expansion", () => {
     const { add, addExpansion, maya, games } = await library();
     const expansion = await addExpansion((await add(root)).id, full);
 
-    expect(await maya("POST", "/api/expansions/edit", { ...expansion, weight: 9 })).toMatchObject({ status: 400, body: { problem: "not-understood" } });
+    expect(await maya("POST", "/api/expansions/edit", { ...expansion, bestWith: 0 })).toMatchObject({ status: 400, body: { problem: "not-understood" } });
     expect((await games())[0].expansions).toEqual([expansion]);
   });
 });

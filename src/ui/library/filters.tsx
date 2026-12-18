@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
-import { active, NOTHING, TIME_LIMITS, WEIGHT_BANDS, type Wanted } from "@/shared/find";
+import { active, NOTHING, TIME_LIMITS, type Wanted } from "@/shared/find";
 import { MODES } from "@/shared/library";
 import { BigButton } from "../kit";
 import { Sheet } from "../sheet";
-import { games, TIME_LABEL, WEIGHT_LABEL } from "./filter-text";
+import { games, TIME_LABEL } from "./filter-text";
 import { MODE_LABEL } from "./games";
 
 /** The filters that have a chip; the name has the search field. */
-type Chosen = "players" | "time" | "weight" | "modes" | "rulebook";
+type Chosen = "players" | "time" | "modes" | "rulebook";
 type Change = (changes: Partial<Wanted>) => void;
 
 const QUICK_PLAYERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -58,18 +58,11 @@ export function Choices({ filter, wanted, change }: { filter: Exclude<Chosen, "p
           <Option on={!wanted.rulebook} onClick={() => change({ rulebook: false })}>Any</Option>
           <Option on={wanted.rulebook} onClick={() => change({ rulebook: true })}>Has a Rulebook</Option>
         </>
-      ) : filter === "time" ? (
+      ) : (
         <>
           <Option on={wanted.time === null} onClick={() => change({ time: null })}>Any</Option>
           {TIME_LIMITS.map((limit) => (
             <Option key={limit} on={wanted.time === limit} onClick={() => change({ time: limit })}>{TIME_LABEL[limit]}</Option>
-          ))}
-        </>
-      ) : (
-        <>
-          <Option on={wanted.weight === null} onClick={() => change({ weight: null })}>Any</Option>
-          {WEIGHT_BANDS.map((band) => (
-            <Option key={band} on={wanted.weight === band} onClick={() => change({ weight: band })}>{WEIGHT_LABEL[band]}</Option>
           ))}
         </>
       )}
@@ -77,12 +70,11 @@ export function Choices({ filter, wanted, change }: { filter: Exclude<Chosen, "p
   );
 }
 
-const TITLES: Record<Chosen, string> = { players: "How many are playing?", time: "Time", weight: "Weight", modes: "Modes", rulebook: "Rulebook" };
+const TITLES: Record<Chosen, string> = { players: "How many are playing?", time: "Time", modes: "Modes", rulebook: "Rulebook" };
 
 function chipLabel(filter: Chosen, wanted: Wanted) {
   if (filter === "players" && wanted.players !== null) return `${wanted.players} ${wanted.players === 1 ? "player" : "players"}`;
   if (filter === "time" && wanted.time !== null) return TIME_LABEL[wanted.time];
-  if (filter === "weight" && wanted.weight !== null) return WEIGHT_LABEL[wanted.weight];
   if (filter === "modes" && wanted.modes.length) return wanted.modes.map((mode) => MODE_LABEL[mode]).join(", ");
   if (filter === "rulebook" && wanted.rulebook) return "Has a Rulebook";
   return filter === "players" ? "Players" : TITLES[filter];
@@ -201,7 +193,7 @@ function AllFilters({ wanted, count, onShow, onClose }: { wanted: Wanted; count:
         <Field label={TITLES.players} hint="A Game shows when it plays this many, with any of its Expansions.">
           <Players value={draft.players} change={(players) => change({ players })} />
         </Field>
-        {(["time", "weight", "modes", "rulebook"] as const).map((filter) => (
+        {(["time", "modes", "rulebook"] as const).map((filter) => (
           <Field key={filter} label={TITLES[filter]}>
             <Choices filter={filter} wanted={draft} change={change} />
           </Field>

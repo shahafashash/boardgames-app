@@ -57,11 +57,11 @@ test("a Pick with the Wheel, live on two phones and a laptop, ends with the winn
     await expect(page.getByRole("heading", { name: "Nothing to pick from" })).toBeVisible();
   });
 
-  await addGame(page, "Root", { weight: 3.8, time: { min: 60, max: 90 }, modes: ["competitive"], expansions: ["The Riverfolk Expansion"] });
-  await addGame(page, "Cascadia", { weight: 1.8, time: { min: 30, max: 45 }, modes: ["competitive", "solo"] });
-  await addGame(page, "Slay the Spire", { maxPlayers: 4, weight: 2.9, modes: ["coop"] });
-  await addGame(page, "Spirit Island", { weight: 4, modes: ["coop"] });
-  await addGame(page, "Codenames", { minPlayers: 4, maxPlayers: 8, weight: 1.3 });
+  await addGame(page, "Root", { time: { min: 60, max: 90 }, modes: ["competitive"], expansions: ["The Riverfolk Expansion"] });
+  await addGame(page, "Cascadia", { time: { min: 30, max: 45 }, modes: ["competitive", "solo"] });
+  await addGame(page, "Slay the Spire", { maxPlayers: 4, modes: ["coop"] });
+  await addGame(page, "Spirit Island", { modes: ["coop"] });
+  await addGame(page, "Codenames", { minPlayers: 4, maxPlayers: 8 });
   await addGame(page, "Hive", { maxPlayers: 2 });
 
   const card = (one: Page) => one.getByRole("heading", { name: "Maya started a Pick" });
@@ -87,12 +87,13 @@ test("a Pick with the Wheel, live on two phones and a laptop, ends with the winn
   });
 
   await test.step("the starter's filters show on the others, and name what they leave out", async () => {
-    await flow(page).getByRole("group", { name: "Weight" }).getByRole("button", { name: "Heavy" }).tap();
-    await expect(flow(theirs)).toContainText("Left out: Cascadia (too light), Codenames (too light), Hive (not for 4), Slay the Spire (too light).");
-    await expect(flow(theirs).getByRole("button", { name: "Heavy" })).toBeDisabled();
+    await expect(flow(page).getByRole("group", { name: "Weight" })).toHaveCount(0);
+    await flow(page).getByRole("group", { name: "Time" }).getByRole("button", { name: "Under 30 min" }).tap();
+    await expect(flow(theirs)).toContainText("Left out: Cascadia (too long), Hive (not for 4), Root (too long).");
+    await expect(flow(theirs).getByRole("button", { name: "Under 30 min" })).toBeDisabled();
     await expect(flow(theirs).getByRole("button", { name: /^Show/ })).toBeHidden();
     await shot("3-filters", [page, "iphone"], [theirs, "iphone-other"]);
-    await flow(page).getByRole("group", { name: "Weight" }).getByRole("button", { name: "Any" }).tap();
+    await flow(page).getByRole("group", { name: "Time" }).getByRole("button", { name: "Any" }).tap();
     await page.getByRole("button", { name: "Show 5 Games" }).tap();
   });
 

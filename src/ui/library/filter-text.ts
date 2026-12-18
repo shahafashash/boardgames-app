@@ -1,18 +1,16 @@
 // How what is asked of the Library, and what a Game needs to answer it, are written out.
-import { active, type Filter, type Fit, type TimeLimit, type Wanted, type WeightBand } from "@/shared/find";
+import { active, type Filter, type Fit, type TimeLimit, type Wanted } from "@/shared/find";
 import type { Game } from "@/shared/library";
 import { shortName } from "./expansion-text";
 import { MODE_LABEL } from "./games";
 
 export const TIME_LABEL: Record<TimeLimit, string> = { 30: "Under 30 min", 60: "Under an hour", 120: "Up to 2 h" };
-export const WEIGHT_LABEL: Record<WeightBand, string> = { light: "Light", medium: "Medium", heavy: "Heavy" };
 
 /** How loosening a filter is offered. */
 export const ANY_LABEL: Record<Filter, string> = {
   name: "Clear the search",
   players: "Any number of players",
   time: "Any time",
-  weight: "Any weight",
   modes: "Any Mode",
   rulebook: "With or without a Rulebook",
 };
@@ -30,7 +28,6 @@ export function countLine(wanted: Wanted, shown: number, all: number) {
     name: () => "",
     players: () => players(wanted.players!),
     time: () => TIME_LABEL[wanted.time!].toLowerCase(),
-    weight: () => `${wanted.weight} weight`,
     modes: () => modeWords(wanted),
     rulebook: () => "with a Rulebook",
   };
@@ -43,7 +40,7 @@ export function countLine(wanted: Wanted, shown: number, all: number) {
 /** "Nothing in the Library is co-op for 8 players." */
 export function nothingLine(wanted: Wanted) {
   const called = wanted.name.trim() ? ` called “${wanted.name.trim()}”` : "";
-  const kind = [wanted.weight, modeWords(wanted)].filter(Boolean).join(" ");
+  const kind = modeWords(wanted);
   const count = wanted.players === null ? "" : players(wanted.players);
   const time = wanted.time === null ? "" : ` ${TIME_LABEL[wanted.time].toLowerCase()}`;
   let rest = kind ? `is ${kind}${count && ` for ${count}`}${time}` : count ? `plays with ${count}${time}` : time && `plays${time}`;
@@ -51,12 +48,12 @@ export function nothingLine(wanted: Wanted) {
   return `Nothing${called} in the Library ${rest}.`;
 }
 
-const UNSURE = { time: "time", weight: "weight", modes: "Modes" };
+const UNSURE = { time: "time", modes: "Modes" };
 
 /** "Needs Riverfolk and Underworld". */
 export const needsLine = (game: Game, { needs }: Fit) => (needs.length ? `Needs ${listed(needs.map((one) => shortName(one.name, game.name)))}` : "");
 
-/** "Time and weight not set, so it may fit". */
+/** "Time and Modes not set, so it may fit". */
 export function unsureLine({ unsure }: Fit) {
   const line = listed(unsure.map((detail) => UNSURE[detail]));
   return line && `${line[0]!.toUpperCase()}${line.slice(1)} not set, so it may fit`;

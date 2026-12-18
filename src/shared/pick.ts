@@ -20,11 +20,11 @@ export const SPIN_MS = 4600;
 export type PickFilters = Omit<DetailFilters, "players">;
 
 /** Why a Game was left out: the filters it fails by themselves, or only when taken "together". */
-export type Why = "players" | "time" | "weight" | "modes" | "together";
+export type Why = "players" | "time" | "modes" | "together";
 export type LeftOut = { name: string; why: Why[] };
 
 export function whyNot(game: Game, wanted: DetailFilters): Why[] {
-  const alone = (["players", "time", "weight", "modes"] as const).filter((filter) => !fit(game, { ...ANY, [filter]: wanted[filter] }));
+  const alone = (["players", "time", "modes"] as const).filter((filter) => !fit(game, { ...ANY, [filter]: wanted[filter] }));
   return alone.length ? alone : ["together"];
 }
 

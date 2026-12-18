@@ -35,7 +35,7 @@ test("a Game is added by hand, corrected and removed", async ({ page, browser, b
     await page.getByRole("button", { name: "Not now" }).tap();
 
     await expect(page.getByRole("status").filter({ hasText: "Root is in the Library" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Root.*2–4 pl · time not set · weight not set/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Root.*2–4 pl · time not set/ })).toBeVisible();
   });
 
   await test.step("a name already there is offered as that Game", async () => {
@@ -76,11 +76,10 @@ test("a Game is added by hand, corrected and removed", async ({ page, browser, b
     await expect(page.getByRole("alert").filter({ hasText: "Dan just changed this too. Here's the newest version." })).toBeVisible();
     await expect(page.getByLabel("Most players")).toHaveValue("6");
     await page.getByLabel("Time in minutes").fill("60-90");
-    await page.getByLabel("Weight").fill("3,81");
+    await expect(page.getByLabel("Weight")).toHaveCount(0);
     await page.getByRole("button", { name: "Competitive" }).tap();
     await page.getByRole("button", { name: "Save" }).tap();
     await expect(page.getByRole("definition").filter({ hasText: "60–90 min" })).toBeVisible();
-    await expect(page.getByRole("definition").filter({ hasText: "3.81 / 5" })).toBeVisible();
     await expect(page.getByRole("definition").filter({ hasText: "Competitive" })).toBeVisible();
   });
 

@@ -18,7 +18,7 @@ describe("adding a Game", () => {
     const added = await maya("POST", "/api/games", root);
 
     expect(added.status).toBe(201);
-    expect(added.body.game).toEqual({ id: expect.any(Number), version: 1, ...root, bestWith: null, time: null, weight: null, modes: [], expansions: [] });
+    expect(added.body.game).toEqual({ id: expect.any(Number), version: 1, ...root, bestWith: null, time: null, modes: [], expansions: [] });
     const dan = await member(url, "Dan");
     expect((await dan("GET", "/api/games")).body.games).toEqual([added.body.game]);
   });
@@ -30,7 +30,6 @@ const full = {
   maxPlayers: 4,
   bestWith: 2,
   time: { min: 30, max: 150 },
-  weight: 2.94,
   modes: ["coop", "solo"],
 };
 
@@ -68,8 +67,6 @@ describe("a Game's details", () => {
     ["999 players", { maxPlayers: 999, bestWith: 999 }],
     ["one minute", { time: { min: 1, max: 1 } }],
     ["100,000 minutes", { time: { min: 100_000, max: 100_000 } }],
-    ["weight 1", { weight: 1 }],
-    ["weight 5", { weight: 5 }],
   ])("takes %s", async (_, detail) => {
     const { maya } = await library();
 
@@ -96,9 +93,6 @@ describe("a Game's details", () => {
     ["a time with no end", { time: { min: 30 } }],
     ["a time over 100,000 minutes", { time: { min: 30, max: 100_001 } }],
     ["a time that ends before it starts", { time: { min: 31, max: 30 } }],
-    ["a weight under 1", { weight: 0.9 }],
-    ["a weight over 5", { weight: 5.1 }],
-    ["a weight as text", { weight: "3" }],
     ["a Mode nobody has heard of", { modes: ["coop", "legacy"] }],
     ["Modes that aren't a list", { modes: "coop" }],
   ])("turns away %s", async (_, detail) => {
@@ -149,7 +143,7 @@ describe("changing a Game", () => {
     const game = await add(full);
     const dan = await member(url, "Dan");
 
-    const changes = { ...full, id: game.id, version: 1, name: "Slay", maxPlayers: 5, bestWith: null, time: null, weight: null, modes: [] };
+    const changes = { ...full, id: game.id, version: 1, name: "Slay", maxPlayers: 5, bestWith: null, time: null, modes: [] };
     const edited = await dan("POST", "/api/games/edit", changes);
 
     expect(edited).toMatchObject({ status: 200, body: { game: { ...changes, version: 2 } } });
