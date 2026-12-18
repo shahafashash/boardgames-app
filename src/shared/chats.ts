@@ -23,6 +23,21 @@ export type Body = (typeof BODIES)[number];
 export const SKETCH_KINDS = ["none", "flowchart", "scene", "anatomy", "grid"] as const;
 export type SketchKind = (typeof SKETCH_KINDS)[number];
 
+/** One line of a worked sum; `value` is "" for a line that only says what comes next. */
+export type SumLine = { line: string; value: string };
+export type Table = { cols: string[]; rows: string[][] };
+/** What the base game says beside what the Expansion says; `rule` is the Rule it cites, if one was supplied. */
+export type Sides = { base: { text: string; rule: number | null }; expansion: { text: string; rule: number | null } };
+/** One box of a "Depends" answer. */
+export type Case = { when: string; then: string };
+
+/**
+ * How much of a Question the Rulebook answers. "full": all of it. "part": some of it. "gap": it is
+ * silent, so the table agrees. "outside": the Question isn't about the rules at all.
+ */
+export const COVERAGES = ["full", "part", "gap", "outside"] as const;
+export type Coverage = (typeof COVERAGES)[number];
+
 /** An answer as the model's guards let it through. */
 export type Answer = {
   kind: AnswerKind;
@@ -34,6 +49,15 @@ export type Answer = {
   quote: { text: string; rule: number } | null;
   text: string;
   body: Body;
+  /** The body's form; every one but the chosen is empty. */
+  steps: string[];
+  sum: SumLine[];
+  table: Table | null;
+  sides: Sides | null;
+  /** One box per case, only for a Verdict of "Depends". */
+  cases: Case[];
+  /** "full" for every kind but "not-covered". */
+  coverage: Coverage;
   /** Ids of the found Rules it rests on; where nothing is ruled on, the closest ones. */
   cites: number[];
   /** "Not from the Rulebook": never cites, and only where the Rulebook doesn't answer. */
@@ -80,7 +104,7 @@ export type ChatSummary = {
   tonight: boolean;
   questions: number;
   /** The latest Question and, once it is answered, its headline. */
-  last: { by: string; text: string; kind: AnswerKind | null; headline: string };
+  last: { by: string; text: string; kind: AnswerKind | null; headline: string; sketch: SketchKind };
 };
 
 /** A Rule cited by answers this Game Night, the most cited first. */

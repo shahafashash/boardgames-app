@@ -84,8 +84,8 @@ describe("how the model is asked", () => {
     await askAndHear(maya, game, "What pays for a dig?");
     await askAndHear(maya, game, "Who rules a tied burrow?", { expansions: [add] });
     const [first, second] = ollama.chats;
-    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0.2, num_ctx: 8192, num_predict: 700 } });
-    expect(Object.keys(first!.format.properties)).toEqual(["quote", "verdict", "caption", "answer", "body", "cited", "answerable", "ask_back", "suggestion", "visual"]);
+    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0.2, num_ctx: 8192, num_predict: 900 } });
+    expect(Object.keys(first!.format.properties)).toEqual(["quote", "verdict", "caption", "answer", "coverage", "body", "steps", "sum", "table", "sides", "cases", "cited", "answerable", "ask_back", "suggestion", "visual"]);
     expect(first!.format.properties.cited.items.maximum).toBe((first!.messages[1]!.content.match(/^\[\d+\]/gm) ?? []).length);
     expect(first!.messages[0]!.role).toBe("system");
     expect(second!.messages[0]!.content).toBe(first!.messages[0]!.content);
@@ -99,6 +99,7 @@ describe("how the model is asked", () => {
     await askAndHear(maya, game, "What pays for a dig?");
     const text = { type: "string" };
     const said = (description: string) => ({ type: "string", description });
+    const side = () => ({ type: "object", properties: { text, cited: { type: "integer", minimum: 1, maximum: ollama.chats[0]!.format.properties.cited.items.maximum } }, required: ["text"] });
     expect(ollama.chats[0]!.format).toEqual({
       type: "object",
       properties: {
@@ -106,14 +107,25 @@ describe("how the model is asked", () => {
         verdict: said("a few words, only when the Rules settle it"),
         caption: said("what is shown, only when nothing is ruled on"),
         answer: text,
+        coverage: { type: "string", enum: ["full", "part", "gap", "outside"] },
         body: { type: "string", enum: ["text", "steps", "sum", "table", "base_vs_expansion"] },
+        steps: { type: "array", items: text, description: "the steps in order, when body is steps" },
+        sum: { type: "array", items: { type: "object", properties: { line: text, value: text }, required: ["line", "value"] }, description: "the working, when body is sum" },
+        table: { type: "object", properties: { cols: { type: "array", items: text }, rows: { type: "array", items: { type: "array", items: text } } }, required: ["cols", "rows"], description: "when body is table" },
+        sides: {
+          type: "object",
+          properties: { base: side(), expansion: side() },
+          required: ["base", "expansion"],
+          description: "when body is base_vs_expansion",
+        },
+        cases: { type: "array", items: { type: "object", properties: { when: text, then: text }, required: ["when", "then"] }, description: 'one per case, when the verdict is "Depends"' },
         cited: { type: "array", items: { type: "integer", minimum: 1, maximum: ollama.chats[0]!.format.properties.cited.items.maximum } },
         answerable: { type: "boolean" },
         ask_back: said('one short question back, or ""'),
         suggestion: said('the "Not from the Rulebook" block, or ""'),
         visual: { type: "object", properties: { kind: { type: "string", enum: ["none", "flowchart", "scene", "anatomy", "grid"] }, brief: text }, required: ["kind", "brief"] },
       },
-      required: ["quote", "verdict", "answer", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
+      required: ["quote", "verdict", "answer", "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
     });
   });
 

@@ -7,7 +7,8 @@ import { BookmarkCheck, Feather } from "lucide-react";
 import { headline, type Answer, type FoundRule, type Question, type Unfinished } from "@/shared/chats";
 import { Avatar } from "../kit";
 import { clockTime } from "../time";
-import { BrokenSeal, EmptySeal, KindSeal } from "./seals";
+import { Forms } from "./forms";
+import { BrokenSeal, EmptySeal, KindSeal, SHOWN } from "./seals";
 
 /** About how long an answer takes, for the line that fills while waiting. */
 const USUAL_SECONDS = 30;
@@ -165,30 +166,47 @@ function AskAgain({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** The line under a headline, where it has something to say. */
 const note = (answer: Answer, by: string) =>
-  answer.kind === "not-covered" ? (answer.suggestion ? "A suggestion follows" : "The table decides") : answer.kind === "ask-back" ? `Answer ${by} and the ruling follows` : null;
+  answer.kind === "not-covered"
+    ? answer.coverage === "part"
+      ? "Only part of it is covered"
+      : answer.suggestion
+        ? "A suggestion follows"
+        : "The table decides"
+    : answer.kind === "ask-back"
+      ? `Answer ${by} and the ruling follows`
+      : null;
 
 function Answered({ question, answer, href }: { question: Question; answer: Answer; href: CiteHref }) {
   const ruled = answer.kind === "verdict";
+  const caption = answer.kind === "caption";
   const cited = answer.cites.flatMap((id) => question.found.filter((rule) => rule.id === id));
-  const under = note(answer, question.by.name);
+  const under = caption ? SHOWN[answer.sketch.kind].name : note(answer, question.by.name);
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
       <div className="mt-4 flex items-center gap-3.5">
         <motion.div initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
-          <KindSeal kind={answer.kind} />
+          <KindSeal kind={answer.kind} shown={answer.sketch.kind} />
         </motion.div>
         <div className="min-w-0">
-          <h3 className={`break-words font-sc text-[30px] font-extrabold leading-[0.95] ${ruled ? "text-[#8f241c]" : answer.kind === "ask-back" ? "text-[#8a5d0f]" : answer.kind === "caption" ? "text-page-ink" : "text-page-muted"}`}>
+          <h3 className={`break-words font-sc leading-[0.95] ${caption ? "text-[25px] font-bold" : "text-[30px] font-extrabold"} ${ruled ? "text-[#8f241c]" : answer.kind === "ask-back" ? "text-[#8a5d0f]" : caption ? "text-page-ink" : "text-page-muted"}`}>
             {headline(answer)}
             {ruled && !/[.!?]$/.test(answer.verdict) ? "." : ""}
           </h3>
-          {under && <div className="mt-1 font-serif text-[16px] italic text-page-muted">{under}</div>}
+          {under && (
+            <div className="mt-1 font-serif text-[16px] italic text-page-muted">
+              {caption && <span className="mr-1.5 rounded-sm border border-page-muted/50 px-1.5 py-px font-sans text-[11px] font-semibold not-italic uppercase tracking-wider">No ruling</span>}
+              {under}
+            </div>
+          )}
         </div>
       </div>
       <Divider />
       {answer.quote && <Quote quote={answer.quote} found={question.found} href={href} />}
       <p className="whitespace-pre-line break-words font-serif text-[18px] leading-relaxed">{answer.text}</p>
+      {answer.coverage === "gap" && answer.kind === "not-covered" && <p className="mt-2 font-serif text-[17px] italic leading-snug">Agree on a ruling as a table before it comes up.</p>}
+      <Forms answer={answer} found={question.found} mark={mark} />
       {answer.suggestion && (
         <div className="mt-3 rounded-sm border border-dashed border-page-muted/70 px-3.5 py-3" style={{ background: "color-mix(in srgb, var(--page) 80%, #8a7a60)" }}>
           <div className="flex items-center gap-1.5 font-sc text-[14px] font-bold tracking-wider text-page-muted">
@@ -197,7 +215,7 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
           <p className="mt-1 break-words font-serif text-[17px] leading-snug">{answer.suggestion}</p>
         </div>
       )}
-      {cited.length > 0 && <RuleCards rules={cited} href={href} title={answer.kind === "not-covered" ? "Closest in the Rulebook" : "Cited"} />}
+      {cited.length > 0 && <RuleCards rules={cited} href={href} title={answer.kind === "not-covered" && answer.coverage !== "part" ? "Closest in the Rulebook" : "Cited"} />}
     </motion.div>
   );
 }

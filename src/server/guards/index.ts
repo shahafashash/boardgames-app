@@ -1,13 +1,12 @@
 // The model's guards: nothing it writes reaches a phone before passing here. A citation outside the
 // Rules it was given is dropped, a quote has to be in one of them, and only an answer the Rulebook
 // settles keeps a Verdict. Held to a higher mutation score than the rest (scripts/guard-score.mjs).
-import { BODIES, SKETCH_KINDS, type Answer } from "../../shared/chats.ts";
+import { COVERAGES, SKETCH_KINDS, type Answer, type Coverage } from "../../shared/chats.ts";
 
-/**
- * A Rule as the model was given it, in the order it was numbered from 1, with the errata on it and
- * the general Rules it changes.
- */
-export type Supplied = { id: number; text: string; correctedBy?: { id: number }[]; changes?: { id: number }[] };
+import { cases, formOf, PLAIN } from "./forms.ts";
+import { cited, clean, type Supplied } from "./support.ts";
+
+export { clean, type Supplied };
 
 /** Fewer words than this are in too many Rules to show that one of them was quoted. */
 const QUOTE_MIN_WORDS = 3;
@@ -35,19 +34,6 @@ export function findQuote(quote: string, rules: Supplied[]): Answer["quote"] {
   return null;
 }
 
-/** "[2]" or "[1, 3]": the prompt's numbering, which means nothing on a phone. */
-const MARKS = /\s*\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]/g;
-
-/** The model's words without the numbers it was given the Rules under. */
-export const clean = (text: unknown) => (typeof text === "string" ? text.replace(MARKS, "").trim() : "");
-
-/** What the model cited, as ids: only numbers of Rules it was given, each once. */
-function cited(numbers: unknown, rules: Supplied[]) {
-  if (!Array.isArray(numbers)) return [];
-  const ids = numbers.flatMap((n) => (Number.isInteger(n) && rules[(n as number) - 1] ? [rules[(n as number) - 1]!.id] : []));
-  return [...new Set(ids)];
-}
-
 /**
  * Each cited Rule with what must be cited beside it: the general Rule it changes, and the errata
  * that wins over either. Only Rules the model was given.
@@ -70,11 +56,31 @@ const oneOf = <T extends string>(allowed: readonly T[], value: unknown) => allow
 /** How many of the closest Rules are shown when the answer cites none. */
 const CLOSEST = 3;
 
+/** A question back is one short thing: longer than this isn't. */
+const ASK_BACK_MAX = 140;
+
+/** The model's one question, or "" when it wrote something longer than that. */
+function oneQuestion(text: string) {
+  const first = /^[^?]*\?/.exec(text)?.[0] ?? text;
+  return first.length <= ASK_BACK_MAX ? first.trim() : "";
+}
+
+/** A Verdict of "Depends" is the one that shows a box per case. */
+const DEPENDS = /^depends\b/i;
+
+/** What the phone asking knows that the model can't be trusted with. */
+export type Context = {
+  /** The Question answers a question back: there is no asking back twice. */
+  replying?: boolean;
+  /** An Expansion is in play, so the base game has something to disagree with. */
+  expansions?: boolean;
+};
+
 /**
  * The answer a phone may see, from what the model wrote. Null when it isn't the shape asked for, or
  * says nothing at all.
  */
-export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
+export function checkAnswer(written: string, rules: Supplied[], { replying = false, expansions = false }: Context = {}): Answer | null {
   let said: Record<string, unknown>;
   try {
     // `null` or a bare number has none of the fields, like an empty object.
@@ -85,20 +91,30 @@ export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
 
   const text = clean(said.answer);
   const suggestion = clean(said.suggestion);
-  // Declining with a suggestion is an answer of its own: nothing hangs on a reply.
-  const askBack = said.answerable === false && suggestion ? "" : clean(said.ask_back);
+  // What the model says the Rulebook covers; a missing or unknown word says nothing.
+  const says: Coverage | undefined = COVERAGES.find((one) => one === said.coverage);
+  // Declining with a suggestion is an answer of its own: nothing hangs on a reply. Nor does a
+  // Question the Rulebook is known to be silent on, or only partly answers.
+  const declined = (said.answerable === false && !!suggestion) || (says !== undefined && says !== "full");
+  const askBack = declined || replying ? "" : oneQuestion(clean(said.ask_back));
   if (!text && !askBack) return null;
 
   const quote = findQuote(typeof said.quote === "string" ? said.quote : "", rules);
-  // A Rule quoted is a Rule relied on.
-  const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : [])], rules);
+  const form = formOf(said, rules, expansions);
+  const sidesRules = [form.sides?.base.rule, form.sides?.expansion.rule].filter((id) => id !== null && id !== undefined);
+  // A Rule quoted is a Rule relied on, and so is one an Expansion is set beside.
+  const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : []), ...sidesRules], rules);
   // Settled means the model says so and can show a Rule for it.
-  const settled = said.answerable === true && cites.length > 0;
+  const settled = said.answerable === true && (says === undefined || says === "full") && cites.length > 0;
   const caption = clean(said.caption);
   const verdict = clean(said.verdict);
   const kind = askBack ? "ask-back" : !settled ? "not-covered" : verdict || !caption ? "verdict" : "caption";
 
+  // Only where nothing is ruled is the Rulebook partly, or not at all, the answer.
+  const coverage: Coverage = kind !== "not-covered" ? "full" : says === "part" ? "part" : says === "gap" || !suggestion ? "gap" : "outside";
+
   const visual = (typeof said.visual === "object" && said.visual !== null ? said.visual : {}) as Record<string, unknown>;
+  const shown = kind === "verdict" || kind === "caption" ? form : PLAIN;
   return {
     kind,
     // A settled answer always leads with something.
@@ -107,9 +123,13 @@ export function checkAnswer(written: string, rules: Supplied[]): Answer | null {
     // Quoting a Rule under "not in the Rulebook" would read as a ruling.
     quote: settled ? quote : null,
     text: text || askBack,
-    body: oneOf(BODIES, said.body),
+    ...shown,
+    cases: kind === "verdict" && DEPENDS.test(verdict) ? cases(said.cases) : [],
+    coverage,
     cites: cites.length || kind !== "not-covered" ? cites : rules.slice(0, CLOSEST).map((rule) => rule.id),
-    suggestion: settled ? "" : suggestion,
+    // Only where the Rulebook is silent on the Question, but not on the table's rules: a gap has
+    // nothing to suggest but agreeing.
+    suggestion: kind === "not-covered" && coverage !== "gap" ? suggestion : "",
     askBack,
     sketch: { kind: oneOf(SKETCH_KINDS, visual.kind), brief: clean(visual.brief) },
   };

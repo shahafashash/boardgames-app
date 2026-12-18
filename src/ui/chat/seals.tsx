@@ -1,6 +1,6 @@
 // The mark beside an answer's headline: wax for a Verdict, broken where nothing is ruled.
-import { Clock } from "lucide-react";
-import type { AnswerKind } from "@/shared/chats";
+import { BookOpen, Clock, Columns3, LayoutTemplate, Map as MapIcon, Workflow } from "lucide-react";
+import type { AnswerKind, SketchKind } from "@/shared/chats";
 
 export function Seal() {
   return (
@@ -25,7 +25,48 @@ export function BrokenSeal({ ch }: { ch: string }) {
   );
 }
 
-export const KindSeal = ({ kind }: { kind: AnswerKind }) => (kind === "verdict" || kind === "caption" ? <Seal /> : <BrokenSeal ch={kind === "ask-back" ? "?" : "—"} />);
+/** What a Caption shows, in words and as a picture. */
+export const SHOWN: Record<SketchKind, { name: string; icon: typeof Workflow }> = {
+  flowchart: { name: "A flowchart", icon: Workflow },
+  scene: { name: "A table scene", icon: MapIcon },
+  anatomy: { name: "The parts of a component", icon: LayoutTemplate },
+  grid: { name: "A comparison", icon: Columns3 },
+  none: { name: "A term explained", icon: BookOpen },
+};
+
+/** A Caption's mark: an open ink frame holding what is shown, never a seal, because nothing is ruled. */
+function CaptionMark({ shown }: { shown: SketchKind }) {
+  const Icon = SHOWN[shown].icon;
+  return (
+    <div className="grid h-[62px] w-[62px] shrink-0 place-items-center rounded-full border-2 border-page-ink/70 text-page-ink" aria-hidden>
+      <div className="grid h-[50px] w-[50px] place-items-center rounded-full border border-dashed border-page-ink/50">
+        <Icon size={24} strokeWidth={1.7} />
+      </div>
+    </div>
+  );
+}
+
+export const KindSeal = ({ kind, shown = "none" }: { kind: AnswerKind; shown?: SketchKind }) =>
+  kind === "verdict" ? <Seal /> : kind === "caption" ? <CaptionMark shown={shown} /> : <BrokenSeal ch={kind === "ask-back" ? "?" : "—"} />;
+
+/** The same marks small, for rows: a folded answer, a list of Chats. */
+export function MiniSeal({ kind, shown = "none" }: { kind: AnswerKind | null; shown?: SketchKind }) {
+  if (!kind) return null;
+  if (kind === "caption") {
+    const Icon = SHOWN[shown].icon;
+    return (
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-[1.5px] border-ink text-ink" aria-hidden>
+        <Icon size={14} strokeWidth={1.7} />
+      </span>
+    );
+  }
+  const look = kind === "verdict" ? "bg-seal text-on-seal" : kind === "ask-back" ? "bg-gold text-gold-ink" : "bg-[#6b6155] text-[#fbe5cf]";
+  return (
+    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-serif text-[15px] font-bold ${look}`} aria-hidden>
+      {kind === "verdict" ? "§" : kind === "ask-back" ? "?" : "—"}
+    </span>
+  );
+}
 
 /** Where the Verdict will go, while it isn't known. */
 export const EmptySeal = () => (

@@ -154,7 +154,7 @@ describe("the rest of the shape", () => {
   test("an unknown body or Sketch kind counts as none", async () => {
     const { hear } = await table();
     expect((await hear({ body: "poem", visual: { kind: "mural", brief: "all of it" } })).answer).toMatchObject({ body: "text", sketch: { kind: "none", brief: "all of it" } });
-    expect((await hear({ body: "steps", visual: { kind: "grid", brief: "the clans [2]" } })).answer).toMatchObject({ body: "steps", sketch: { kind: "grid", brief: "the clans" } });
+    expect((await hear({ body: "steps", steps: ["Dig.", "Fill."], visual: { kind: "grid", brief: "the clans [2]" } })).answer).toMatchObject({ body: "steps", sketch: { kind: "grid", brief: "the clans" } });
     expect((await hear({ visual: null })).answer!.sketch).toEqual({ kind: "none", brief: "" });
     expect((await hear({ visual: "grid" })).answer!.sketch).toEqual({ kind: "none", brief: "" });
   });

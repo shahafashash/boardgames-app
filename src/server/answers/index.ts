@@ -1,13 +1,13 @@
 // Answering one Question: find the Rules, ask the model for JSON of a fixed shape, and let the guards
 // check what it wrote. No tools and no second guess: a fixed pipeline.
-import { BODIES, SKETCH_KINDS, type Answer, type Unfinished } from "../../shared/chats.ts";
+import { BODIES, COVERAGES, SKETCH_KINDS, type Answer, type Unfinished } from "../../shared/chats.ts";
 import { checkAnswer, clean, findQuote } from "../guards/index.ts";
 import type { openOllama } from "../model/index.ts";
 import type { ModelRule, openModelSearch } from "../search/model-search.ts";
 import { field } from "./partial.ts";
 
 /** The most the model may write for one answer. */
-const ANSWER_TOKENS = 700;
+const ANSWER_TOKENS = 900;
 
 const string = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
 
@@ -19,14 +19,28 @@ const shape = (rules: number) => ({
     verdict: string("a few words, only when the Rules settle it"),
     caption: string("what is shown, only when nothing is ruled on"),
     answer: string(),
+    coverage: { type: "string", enum: COVERAGES },
     body: { type: "string", enum: BODIES },
+    steps: { type: "array", items: string(), description: "the steps in order, when body is steps" },
+    sum: { type: "array", items: { type: "object", properties: { line: string(), value: string() }, required: ["line", "value"] }, description: "the working, when body is sum" },
+    table: { type: "object", properties: { cols: { type: "array", items: string() }, rows: { type: "array", items: { type: "array", items: string() } } }, required: ["cols", "rows"], description: "when body is table" },
+    sides: {
+      type: "object",
+      properties: {
+        base: { type: "object", properties: { text: string(), cited: { type: "integer", minimum: 1, maximum: rules } }, required: ["text"] },
+        expansion: { type: "object", properties: { text: string(), cited: { type: "integer", minimum: 1, maximum: rules } }, required: ["text"] },
+      },
+      required: ["base", "expansion"],
+      description: "when body is base_vs_expansion",
+    },
+    cases: { type: "array", items: { type: "object", properties: { when: string(), then: string() }, required: ["when", "then"] }, description: 'one per case, when the verdict is "Depends"' },
     cited: { type: "array", items: { type: "integer", minimum: 1, maximum: rules } },
     answerable: { type: "boolean" },
     ask_back: string('one short question back, or ""'),
     suggestion: string('the "Not from the Rulebook" block, or ""'),
     visual: { type: "object", properties: { kind: { type: "string", enum: SKETCH_KINDS }, brief: string() }, required: ["kind", "brief"] },
   },
-  required: ["quote", "verdict", "answer", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
+  required: ["quote", "verdict", "answer", "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
 });
 
 /** Said first and the same every time, so the model can reuse its work on them. */
@@ -40,27 +54,30 @@ Examples of silence (from another game): "Can I give my cards to another player?
 "verdict": the ruling in a few words (a word, a number, an outcome or "Depends"), only when answerable. Otherwise "".
 "answer": 1 to 4 sentences in plain language. Keep every condition of the quoted Rule: who it applies to, limits, "only when", "even if", exceptions. Don't write the Rules' numbers in square brackets.
 When a Rule for one faction or character changes a general Rule, the specific Rule wins: say so and cite both. An errata note wins over the Rule it corrects.
-"body": "text", unless the answer is best read as steps, a sum, a table or base game beside Expansion.
+"body": "text", unless the answer is best read as steps, a sum, a table or base game beside Expansion. Then fill the one field of that name ("steps", "sum", "table" or "sides") and leave the others out. A "sum" is the working line by line, each line with its result. "sides" sets what the base game says beside what the Expansion says instead, each with the number of the Rule it is from; use it only when an Expansion is in play and its Rule changes the base game's.
+When the answer is "Depends", give one entry in "cases" for each case, and say in "verdict" just "Depends".
 "caption": only when the Member asked to be shown something and nothing is ruled on. Otherwise "".
 
-If the Rules do not answer the Question: set answerable=false, begin "answer" with "The Rulebook doesn't cover this." and cite the closest Rules. Never invent or guess a rule. Then:
-- If the Question is outside the rules (strategy, how long a game takes, packing it away), put a short helpful suggestion from general knowledge in "suggestion". It is shown under "Not from the Rulebook", so say it may be wrong when unsure.
-- If it is a gap in the rules themselves, do NOT state a ruling, not even as a suggestion: "suggestion" says only that the table should agree on one.
+"coverage": "full" when the Rules answer all of it. "part" when they answer some of it: say what they cover, citing it, and what they don't. "gap" when they say nothing on it. "outside" when it isn't about the rules at all.
+If the Rules do not answer the Question (all but "full"): set answerable=false, begin "answer" with "The Rulebook doesn't cover this." and cite the closest Rules. Never invent or guess a rule. Then:
+- If the Question is outside the rules (strategy, how long a game takes, packing it away) or only partly covered, put a short helpful suggestion from general knowledge in "suggestion". It is shown under "Not from the Rulebook", so say it may be wrong when unsure.
+- If it is a gap in the rules themselves, do NOT state a ruling, not even as a suggestion: "suggestion" is "": the app itself tells the table to agree on one.
 "suggestion" is "" when the Rules answer the Question.
-"ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question.
+"ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question. If the Member is replying to your question back, never ask back again: answer.
 
 "visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show.`;
 
-export type About = { gameId: number; game: string; expansions: string[]; text: string };
+/** The Question asks the Member's reply to a question back. */
+export type About = { gameId: number; game: string; expansions: string[]; text: string; replyTo?: { question: string; askBack: string } };
 
-function prompt({ game, expansions, text }: About, rules: ModelRule[]) {
+function prompt({ game, expansions, text, replyTo }: About, rules: ModelRule[]) {
   const number = (id: number) => rules.findIndex((rule) => rule.id === id) + 1;
   const errata = (rule: ModelRule) => rule.correctedBy.map((note) => `\nCorrected by errata [${number(note.id)}], which wins over the words above.`).join("");
   const general = (rule: ModelRule) =>
     rule.changes.filter((one) => number(one.id)).map((one) => `\nChanges the general Rule [${number(one.id)}] for this faction or character.`).join("");
   const numbered = rules.map((rule, i) => `[${i + 1}] ${rule.book.name}: ${rule.text}${general(rule)}${errata(rule)}`).join("\n\n");
   const inPlay = expansions.length ? ` with ${expansions.join(", ")}` : "";
-  return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\nQuestion: ${text}`;
+  return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\n${replyTo ? `Earlier Question: ${replyTo.question}\nYour question back: ${replyTo.askBack}\nThe Member's reply: ${text}` : `Question: ${text}`}`;
 }
 
 export type Watch = {
@@ -80,7 +97,8 @@ export function openAnswers({ search, ollama }: Parts) {
     async answer(about: About, signal: AbortSignal, watch: Watch): Promise<Outcome> {
       let shown = false;
       try {
-        const rules = await search.find(about.gameId, about.text, signal);
+        // A reply is searched for along with the Question it continues.
+        const rules = await search.find(about.gameId, about.replyTo ? `${about.replyTo.question} ${about.text}` : about.text, signal);
         if (!rules.length) return { failed: true };
         watch.found(rules);
 
@@ -99,7 +117,7 @@ export function openAnswers({ search, ollama }: Parts) {
             watch.writing({ quote: quote ?? null, text });
           },
         );
-        const answer = checkAnswer(written, rules);
+        const answer = checkAnswer(written, rules, { replying: !!about.replyTo, expansions: about.expansions.length > 0 });
         if (answer) return { answer };
       } catch (error) {
         if (!signal.aborted) console.error(error);
