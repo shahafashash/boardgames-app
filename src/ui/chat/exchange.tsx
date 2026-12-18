@@ -8,6 +8,7 @@ import { headline, type Answer, type FoundRule, type Question, type Unfinished }
 import { Avatar } from "../kit";
 import { clockTime } from "../time";
 import { Forms } from "./forms";
+import { FollowsLine } from "./history";
 import { BrokenSeal, EmptySeal, KindSeal, SHOWN } from "./seals";
 
 /** About how long an answer takes, for the line that fills while waiting. */
@@ -220,16 +221,17 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
   );
 }
 
-export function Exchange({ question, ahead, href, again }: { question: Question; ahead: string | null; href: CiteHref; again: () => void }) {
+export function Exchange({ question, follows, ahead, href, again }: { question: Question; follows?: Question; ahead: string | null; href: CiteHref; again: () => void }) {
   const { by, state, answer } = question;
   return (
-    <article aria-label={`${by.name}'s Question`} className="scroll-mt-4">
+    <article id={`q-${question.id}`} aria-label={`${by.name}'s Question`} className="scroll-mt-4">
       <div className="flex items-center gap-2">
         <Avatar {...by} size={22} />
         <span className="font-sc text-[14px] tracking-wider text-page-muted">
           {by.name} asks · {clockTime(question.askedAt)}
         </span>
       </div>
+      {follows && <FollowsLine of={follows} />}
       <p className="mt-1.5 break-words font-serif text-[21px] italic leading-snug">&ldquo;{question.text}&rdquo;</p>
 
       {state === "queued" ? (

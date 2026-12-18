@@ -91,7 +91,12 @@ export type Question = {
   partial: Unfinished | null;
   /** How long the answer took, once it ended. */
   seconds: number | null;
+  /** The earlier Question whose answer this one follows up on, if the Member kept that link. */
+  follows: number | null;
 };
+
+/** How many linked exchanges the model is given of a follow-up. */
+export const FOLLOW_EXCHANGES = 3;
 
 /** The live topic "chat:<id>"; null when there is no such Chat. */
 export type Chat = { id: number; gameId: number; startedAt: string; tonight: boolean; questions: Question[] };
@@ -105,6 +110,8 @@ export type ChatSummary = {
   questions: number;
   /** The latest Question and, once it is answered, its headline. */
   last: { by: string; text: string; kind: AnswerKind | null; headline: string; sketch: SketchKind };
+  /** Every Question's words and every headline, for searching. */
+  about: string[];
 };
 
 /** A Rule cited by answers this Game Night, the most cited first. */

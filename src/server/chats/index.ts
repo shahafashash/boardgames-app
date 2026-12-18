@@ -1,8 +1,8 @@
 // Chats: the Questions asked about a Game and their answers, kept for every Member. A Question is
 // saved as it is asked and answered on the laptop, whether or not the phone that asked is still there.
 import type { DatabaseSync } from "node:sqlite";
-import { headline, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type Unfinished } from "../../shared/chats.ts";
-import type { openAnswers, Outcome } from "../answers/index.ts";
+import { FOLLOW_EXCHANGES, headline, type AnswerKind, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type SketchKind, type Unfinished } from "../../shared/chats.ts";
+import type { Earlier, openAnswers, Outcome } from "../answers/index.ts";
 import type { Migration } from "../db.ts";
 import type { openModelQueue } from "../queue/index.ts";
 
@@ -25,6 +25,8 @@ export const chatsMigrations: Migration[] = [
       CREATE INDEX questions_chat ON questions(chat_id);
     `,
   },
+  // The answer a Question follows up on, if the Member left that on.
+  { id: "chats-2", sql: "ALTER TABLE questions ADD COLUMN follows INTEGER" },
 ];
 
 /** A Game Night runs past midnight: it ends at six in the morning. */
@@ -46,7 +48,16 @@ type Parts = {
   changed: () => void;
 };
 
-export type Asked = { gameId: number; text: string; chatId?: number; expansions: { id: number; name: string }[] };
+export type Asked = {
+  gameId: number;
+  text: string;
+  chatId?: number;
+  /** Start another Chat though tonight's is there; ignored with a `chatId`. */
+  fresh?: boolean;
+  /** The Question, in this Chat, whose answer this one follows up on. */
+  follows?: number;
+  expansions: { id: number; name: string }[];
+};
 
 export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, nameOf, changed }: Parts) {
   // A Question the last run didn't finish will get no answer now.
@@ -73,6 +84,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
       answer: json("answer"),
       partial: writing.get(id) ?? json("partial"),
       seconds: row.seconds as number | null,
+      follows: row.follows === null ? null : Number(row.follows),
     };
   };
 
@@ -89,20 +101,26 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     else set(id, "state = 'failed', seconds = ?", seconds);
   }
 
-  /** The question back this Question answers: the one before it in its Chat, if that was one. */
-  function repliedTo(id: number): { question: string; askBack: string } | undefined {
-    const row = db.prepare("SELECT * FROM questions WHERE chat_id = (SELECT chat_id FROM questions WHERE id = ?) AND id < ? ORDER BY id DESC LIMIT 1").get(id, id) as Row | undefined;
-    const before = row && question(row);
-    return before?.answer?.kind === "ask-back" ? { question: before.text, askBack: before.answer.askBack } : undefined;
+  /** The exchanges a Question follows up on, the oldest first: the answer it follows and those it followed. */
+  function earlier(follows: number | null): Earlier[] {
+    const out: Earlier[] = [];
+    for (let at = follows; at !== null && out.length < FOLLOW_EXCHANGES; ) {
+      const row = db.prepare("SELECT * FROM questions WHERE id = ?").get(at) as Row | undefined;
+      const before = row && question(row);
+      if (!before?.answer) break;
+      out.unshift({ question: before.text, answer: before.answer, found: before.found.map((rule) => rule.id) });
+      at = before.follows;
+    }
+    return out;
   }
 
-  function answer(id: number, gameId: number, expansions: string[], text: string) {
+  function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null) {
     queue.add(async (signal) => {
       const game = nameOf(gameId);
       if (!game) return; // Removed while the Question waited.
       const started = now().getTime();
       set(id, "state = 'searching'");
-      const outcome = await answers.answer({ gameId, game, expansions, text, replyTo: repliedTo(id) }, signal, {
+      const outcome = await answers.answer({ gameId, game, expansions, text, history: earlier(follows) }, signal, {
         found: (rules) => set(id, "state = 'writing', found = ?", JSON.stringify(rules.map(({ text: _, changes: __, ...rule }) => rule))),
         writing: (partial) => (writing.set(id, partial), tellSoon()),
       });
@@ -115,28 +133,58 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
   const chatRow = (id: number) => db.prepare("SELECT * FROM chats WHERE id = ?").get(id) as Row | undefined;
   const questionsOf = (chatId: number) => (db.prepare("SELECT * FROM questions WHERE chat_id = ? ORDER BY id").all(chatId) as Row[]).map(question);
 
+  /** Chats as the lists show them, read without opening every answer. */
+  function summaries(where: string, ...values: number[]): ChatSummary[] {
+    const chats = db.prepare(`SELECT * FROM chats ${where} ORDER BY last_at DESC, id DESC`).all(...values) as Row[];
+    const asked = db
+      .prepare(
+        `SELECT chat_id, by_name, text, json_extract(answer, '$.kind') AS kind, json_extract(answer, '$.verdict') AS verdict,
+          json_extract(answer, '$.caption') AS caption, json_extract(answer, '$.sketch.kind') AS sketch
+         FROM questions WHERE chat_id IN (SELECT id FROM chats ${where}) ORDER BY id`,
+      )
+      .all(...values) as Row[];
+    const byChat = Map.groupBy(asked, (row) => Number(row.chat_id));
+    return chats.map((row) => {
+      const rows = byChat.get(Number(row.id))!;
+      const last = rows.at(-1)!;
+      const kind = last.kind as AnswerKind | null;
+      const said = (one: Row) => (one.kind ? headline({ kind: one.kind as AnswerKind, verdict: String(one.verdict), caption: String(one.caption) }) : "");
+      return {
+        id: Number(row.id),
+        gameId: Number(row.game_id),
+        lastAt: new Date(Number(row.last_at)).toISOString(),
+        tonight: tonight(Number(row.last_at)),
+        questions: rows.length,
+        last: { by: String(last.by_name), text: String(last.text), kind, headline: said(last), sketch: kind ? (last.sketch as SketchKind) : "none" },
+        about: rows.flatMap((one) => [String(one.text), said(one)].filter(Boolean)),
+      };
+    });
+  }
+
   return {
     /**
      * Keeps a Question and puts it in line for the model. With no Chat named, it goes to the Game's
      * most recent one from tonight, or starts one.
      */
-    ask({ gameId, text, chatId, expansions }: Asked, by: { id: number; name: string }): { chatId: number; questionId: number } | ChatProblem {
+    ask({ gameId, text, chatId, fresh, follows, expansions }: Asked, by: { id: number; name: string }): { chatId: number; questionId: number } | ChatProblem {
       const at = now().getTime();
       let chat: number;
       if (chatId !== undefined) {
         if (chatRow(chatId)?.game_id !== gameId) return { problem: "chat-gone" };
         chat = chatId;
       } else {
-        const last = db.prepare("SELECT id, last_at FROM chats WHERE game_id = ? ORDER BY last_at DESC, id DESC LIMIT 1").get(gameId) as Row | undefined;
+        const last = fresh ? undefined : (db.prepare("SELECT id, last_at FROM chats WHERE game_id = ? ORDER BY last_at DESC, id DESC LIMIT 1").get(gameId) as Row | undefined);
         chat = last && tonight(Number(last.last_at)) ? Number(last.id) : Number(db.prepare("INSERT INTO chats (game_id, started_at, last_at) VALUES (?, ?, ?)").run(gameId, at, at).lastInsertRowid);
       }
       db.prepare("UPDATE chats SET last_at = ? WHERE id = ?").run(at, chat);
+      // Only an answer in this Chat can be followed up on.
+      const before = follows === undefined ? undefined : (db.prepare("SELECT id FROM questions WHERE id = ? AND chat_id = ? AND answer IS NOT NULL").get(follows, chat) as Row | undefined);
       const id = Number(
         db
-          .prepare("INSERT INTO questions (chat_id, by_id, by_name, asked_at, text, expansions, state) VALUES (?, ?, ?, ?, ?, ?, 'queued')")
-          .run(chat, by.id, by.name, at, text, JSON.stringify(expansions)).lastInsertRowid,
+          .prepare("INSERT INTO questions (chat_id, by_id, by_name, asked_at, text, expansions, state, follows) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)")
+          .run(chat, by.id, by.name, at, text, JSON.stringify(expansions), before ? Number(before.id) : null).lastInsertRowid,
       );
-      answer(id, gameId, expansions.map((one) => one.name), text);
+      answer(id, gameId, expansions.map((one) => one.name), text, before ? Number(before.id) : null);
       return { chatId: chat, questionId: id };
     },
 
@@ -153,21 +201,10 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, n
     },
 
     /** A Game's Chats, the latest first. */
-    of(gameId: number): ChatSummary[] {
-      const rows = db.prepare("SELECT * FROM chats WHERE game_id = ? ORDER BY last_at DESC, id DESC").all(gameId) as Row[];
-      return rows.map((row) => {
-        const questions = questionsOf(Number(row.id));
-        const last = questions.at(-1)!;
-        return {
-          id: Number(row.id),
-          gameId,
-          lastAt: new Date(Number(row.last_at)).toISOString(),
-          tonight: tonight(Number(row.last_at)),
-          questions: questions.length,
-          last: { by: last.by.name, text: last.text, kind: last.answer?.kind ?? null, headline: last.answer ? headline(last.answer) : "", sketch: last.answer?.sketch.kind ?? "none" },
-        };
-      });
-    },
+    of: (gameId: number): ChatSummary[] => summaries("WHERE game_id = ?", gameId),
+
+    /** Every Game's Chats, the latest first. */
+    all: (): ChatSummary[] => summaries(""),
 
     /** The Rules that answers rest on this Game Night, the most cited first, then the latest. */
     citedTonight(gameId: number): CitedTonight[] {

@@ -1,6 +1,6 @@
 // Answering one Question: find the Rules, ask the model for JSON of a fixed shape, and let the guards
 // check what it wrote. No tools and no second guess: a fixed pipeline.
-import { BODIES, COVERAGES, SKETCH_KINDS, type Answer, type Unfinished } from "../../shared/chats.ts";
+import { BODIES, COVERAGES, SKETCH_KINDS, headline, type Answer, type Unfinished } from "../../shared/chats.ts";
 import { checkAnswer, clean, findQuote } from "../guards/index.ts";
 import type { openOllama } from "../model/index.ts";
 import type { ModelRule, openModelSearch } from "../search/model-search.ts";
@@ -67,17 +67,31 @@ If the Rules do not answer the Question (all but "full"): set answerable=false, 
 
 "visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show.`;
 
-/** The Question asks the Member's reply to a question back. */
-export type About = { gameId: number; game: string; expansions: string[]; text: string; replyTo?: { question: string; askBack: string } };
+/** An exchange an earlier Question had: what was asked, what it was told, and the Rules it was written from. */
+export type Earlier = { question: string; answer: Answer; found: number[] };
 
-function prompt({ game, expansions, text, replyTo }: About, rules: ModelRule[]) {
+/** `history` is what the Question follows up on, the oldest first; nothing for a Question of its own. */
+export type About = { gameId: number; game: string; expansions: string[]; text: string; history?: Earlier[] };
+
+/** How much of an earlier answer the model is shown. */
+const EARLIER_CHARS = 400;
+
+const said = ({ answer }: Earlier) =>
+  answer.kind === "ask-back" ? `Your question back: ${answer.askBack}` : `Earlier answer: ${headline(answer)}. ${answer.text.slice(0, EARLIER_CHARS)}`;
+
+/** Whether the Member is answering a question the model asked back. */
+const replying = (history: Earlier[]) => history.at(-1)?.answer.kind === "ask-back";
+
+function prompt({ game, expansions, text }: About, history: Earlier[], rules: ModelRule[]) {
   const number = (id: number) => rules.findIndex((rule) => rule.id === id) + 1;
   const errata = (rule: ModelRule) => rule.correctedBy.map((note) => `\nCorrected by errata [${number(note.id)}], which wins over the words above.`).join("");
   const general = (rule: ModelRule) =>
     rule.changes.filter((one) => number(one.id)).map((one) => `\nChanges the general Rule [${number(one.id)}] for this faction or character.`).join("");
   const numbered = rules.map((rule, i) => `[${i + 1}] ${rule.book.name}: ${rule.text}${general(rule)}${errata(rule)}`).join("\n\n");
   const inPlay = expansions.length ? ` with ${expansions.join(", ")}` : "";
-  return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\n${replyTo ? `Earlier Question: ${replyTo.question}\nYour question back: ${replyTo.askBack}\nThe Member's reply: ${text}` : `Question: ${text}`}`;
+  const before = history.map((one) => `Earlier Question: ${one.question}\n${said(one)}`).join("\n\n");
+  const now = replying(history) ? `The Member's reply: ${text}` : history.length ? `Follow-up Question: ${text}` : `Question: ${text}`;
+  return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\n${before ? `${before}\n\n` : ""}${now}`;
 }
 
 export type Watch = {
@@ -97,14 +111,23 @@ export function openAnswers({ search, ollama }: Parts) {
     async answer(about: About, signal: AbortSignal, watch: Watch): Promise<Outcome> {
       let shown = false;
       try {
-        // A reply is searched for along with the Question it continues.
-        const rules = await search.find(about.gameId, about.replyTo ? `${about.replyTo.question} ${about.text}` : about.text, signal);
+        let history = about.history ?? [];
+        const last = history.at(-1);
+        let rules: ModelRule[] | undefined;
+        // A follow-up is searched for along with the Question before it, but only if it is about the same
+        // Rules as that answer: a Question on its own is tried first, and a reply to a question back has no Rules of its own.
+        if (last && !replying(history)) {
+          rules = await search.find(about.gameId, about.text, signal);
+          if (!rules.some((rule) => last.found.includes(rule.id))) history = [];
+        }
+        if (history.length) rules = await search.find(about.gameId, `${last!.question} ${about.text}`, signal);
+        rules ??= await search.find(about.gameId, about.text, signal);
         if (!rules.length) return { failed: true };
         watch.found(rules);
 
         let quote: Answer["quote"] | undefined;
         const written = await ollama.chat(
-          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, rules) }], format: shape(rules.length), maxTokens: ANSWER_TOKENS },
+          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, history, rules) }], format: shape(rules.length), maxTokens: ANSWER_TOKENS },
           signal,
           (soFar) => {
             const quoted = field(soFar, "quote");
@@ -117,7 +140,7 @@ export function openAnswers({ search, ollama }: Parts) {
             watch.writing({ quote: quote ?? null, text });
           },
         );
-        const answer = checkAnswer(written, rules, { replying: !!about.replyTo, expansions: about.expansions.length > 0 });
+        const answer = checkAnswer(written, rules, { replying: replying(history), expansions: about.expansions.length > 0 });
         if (answer) return { answer };
       } catch (error) {
         if (!signal.aborted) console.error(error);

@@ -67,7 +67,7 @@ export function Dock({ table, fresh }: { table: NowPlaying | null; fresh: boolea
     );
 
   return (
-    <aside aria-label={onTable ? `On the table: ${game.name}${played ? ` with ${played}` : ""}` : `${game.name}'s Chat`} className="sticky top-0 hidden h-dvh w-[320px] shrink-0 flex-col border-l border-line bg-bg-2 lg:flex xl:w-[380px]">
+    <aside aria-label={onTable ? `On the table: ${game.name}${played ? ` with ${played}` : ""}` : `${game.name}'s Chat`} className="sticky top-0 hidden h-dvh w-[320px] shrink-0 flex-col border-l border-line bg-bg-2 lg:flex xl:w-[380px] xl:has-[[data-index]]:w-[660px]">
       {onTable && (
         <div className="flex items-center gap-3 border-b border-line px-5 py-4">
           <Crest game={game} size={40} />
