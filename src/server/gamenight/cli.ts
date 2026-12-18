@@ -38,8 +38,9 @@ async function start() {
     port,
     name: process.env.GAMENIGHT_NAME || "gamenight",
     pages: (req, res) => void handle(req, res),
-    // Another command in Docling's place, for tests of the whole command.
+    // Other commands in Docling's place and the reranker's, for tests of the whole command.
     docling: process.env.GAMENIGHT_DOCLING ? (JSON.parse(process.env.GAMENIGHT_DOCLING) as string[]) : undefined,
+    reranker: process.env.GAMENIGHT_RERANKER ? (JSON.parse(process.env.GAMENIGHT_RERANKER) as string[]) : undefined,
     signal: stopping.signal,
   }));
   // Ctrl+C may have come in the last moment of starting.

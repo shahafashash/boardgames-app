@@ -8,7 +8,7 @@ import { fakeOllama } from "../fakes/ollama.ts";
 import { freePort, onFreePort } from "../fakes/ports.ts";
 import { fakeTools, running, type Tool } from "../fakes/tools.ts";
 import { askAndHear, law } from "./chat.ts";
-import { freshDataDir, phone } from "./phone.ts";
+import { fakeReranker, freshDataDir, phone } from "./phone.ts";
 import { attach, fakeDocling, read, rulebook } from "./rulebook.ts";
 
 const wifi = (address: string) => ({ en0: [{ address, family: "IPv4" as const, internal: false }] });
@@ -31,6 +31,8 @@ async function laptop({ tools: installed, ollama, fixedPort = false }: { tools?:
     port: await freePort(),
     name: "testnight",
     interfaces: () => wifi("192.168.1.20"),
+    // Never the project's real reranker, which loads where tools/.venv is installed.
+    reranker: fakeReranker,
     say: (line) => void said.push(line),
     watchEveryMs: 20,
   };
