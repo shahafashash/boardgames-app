@@ -132,6 +132,24 @@ describe("watching an answer come", () => {
 });
 
 describe("when no answer comes", () => {
+  test("a Game's Chats list each one's latest headline, whatever kind of answer it was", async () => {
+    let written: object = ruling;
+    const { maya, game } = await askingTable({ model: { write: () => written } });
+    const headlines = async (say: object) => {
+      written = say;
+      const { chatId } = (await ask(maya, game, tie, { chatId: undefined })).body;
+      await answered(maya, chatId);
+      const heard = await listen(maya, `chats:${game}`);
+      const chats = await heard.state<ChatSummary[]>(`chats:${game}`);
+      heard.stop();
+      return chats[0]!.last;
+    };
+    expect(await headlines({ ...ruling, verdict: "", caption: "The order of a turn" })).toMatchObject({ kind: "caption", headline: "The order of a turn" });
+    expect(await headlines({ ...ruling, ask_back: "In a battle?" })).toMatchObject({ kind: "ask-back", headline: "A question back" });
+    expect(await headlines({ ...ruling, answerable: false })).toMatchObject({ kind: "not-covered", headline: "Not in the Rulebook" });
+    expect(await headlines({ ...ruling, verdict: "Two" })).toMatchObject({ kind: "verdict", headline: "Two" });
+  });
+
   test("a Question keeps the Rules found when the model can't be asked", async () => {
     const { maya, game } = await askingTable({ model: { write: () => "not an answer" } });
     const question = await askAndHear(maya, game, tie);

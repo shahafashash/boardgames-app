@@ -94,6 +94,29 @@ describe("how the model is asked", () => {
     expect(second!.messages[1]!.content).toMatch(/^Game: Root with Riverfolk\n/);
   });
 
+  test("the shape it must write is the spec's", async () => {
+    const { maya, game, ollama } = await askingTable();
+    await askAndHear(maya, game, "What pays for a dig?");
+    const text = { type: "string" };
+    const said = (description: string) => ({ type: "string", description });
+    expect(ollama.chats[0]!.format).toEqual({
+      type: "object",
+      properties: {
+        quote: said('the sentence(s) from the Rules that settle it, word for word, or ""'),
+        verdict: said("a few words, only when the Rules settle it"),
+        caption: said("what is shown, only when nothing is ruled on"),
+        answer: text,
+        body: { type: "string", enum: ["text", "steps", "sum", "table", "base_vs_expansion"] },
+        cited: { type: "array", items: { type: "integer", minimum: 1, maximum: ollama.chats[0]!.format.properties.cited.items.maximum } },
+        answerable: { type: "boolean" },
+        ask_back: said('one short question back, or ""'),
+        suggestion: said('the "Not from the Rulebook" block, or ""'),
+        visual: { type: "object", properties: { kind: { type: "string", enum: ["none", "flowchart", "scene", "anatomy", "grid"] }, brief: text }, required: ["kind", "brief"] },
+      },
+      required: ["quote", "verdict", "answer", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
+    });
+  });
+
   test("a long Rule is given in part, so that eight fit the model's context", async () => {
     const { maya, game, ollama } = await askingTable({ lines: [heading("1. Moles"), item(`1.1 Long. ${"moles ".repeat(1000)}`)] });
     await askAndHear(maya, game, "moles");
