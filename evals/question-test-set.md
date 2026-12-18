@@ -17,7 +17,7 @@ The Rulebooks are copyrighted, so this file never quotes them. Expected answers 
 - **Scoring unanswerable rows** (for the model comparison): the 80% *correctly declined* bar counts only the decline: says it's not covered, cites only near-miss Rules as 'closest', invents no rule. The suggestion gets a separate *helpful and labelled* score that doesn't decide pass or fail. A `gap` row fails the decline if the model states a ruling. An `ask` row passes if the model asks back instead of answering.
 - **Sketch** Questions (K1–K3) also judge the Sketch: whether the model picks the right kind, and how much time the Sketch adds.
 
-Totals: 64 Questions: 43 answerable (including 3 Sketch) and 21 unanswerable (33%: 14 `outside`, 6 `gap`, 1 `ask`). By game: Slay the Spire 23, Root 22, Wingspan 19. 7 Thread follow-ups.
+Rows marked *proposed* (T1, CN1, CN2) await the Host and are not in these totals or the bars. `npm run eval` runs the set. Totals: 64 Questions: 43 answerable (including 3 Sketch) and 21 unanswerable (33%: 14 `outside`, 6 `gap`, 1 `ask`). By game: Slay the Spire 23, Root 22, Wingspan 19. 7 Thread follow-ups.
 
 Root sub-clauses (I, II, a…) are folded into their clause, as decided in [Do numbered clauses in the Law of Root extract cleanly as Rules?](https://github.com/shahafashash/boardgames-app/issues/15), so they're cited by the clause number: 4.3.3, not 4.3.3.I.
 
@@ -139,6 +139,24 @@ Each is answerable and should come with a Sketch. The **Kind** column is what th
 | K1 | StS | flowchart | Can you draw the order of a combat round? | Player Turn: Start of Turn (reset Energy to 3 and Block to 0 → draw 5 → roll the die → start-of-turn abilities) → Play → End of Turn (end-of-turn abilities → discard your hand). Then the Enemy Turn: remove enemy Block → enemies act (top row first, left to right; Bosses last) → move cube actions. Repeat. | p12 › Combat Round - Player Turn + p13 › Combat Round - Enemy Turn | ✅ | |
 | K2 | Root | table scene | Show me who rules this clearing: 2 cat warriors and a sawmill against 3 Eyrie warriors. | 3 vs 3 is a tie, so the Eyrie rule it through Lords of the Forest. The scene shows one clearing holding both groups of pieces, labelled with each side's count. | 2.5 + 7.2.2 | ✅ | |
 | K3 | StS | component anatomy | What are the parts of a player card? | Energy cost (top left), name on a banner whose colour shows rarity (grey common, blue uncommon, yellow rare), card type, effect text. Starter cards have grey banners and grey borders, and upgrades show green text. | p7 › Your Deck (Banner & Rarity) \| p7 › Card Types \| p12 › To play a card | ✅ |
+| T1 | StS | none | what does exhaust mean | A term explained: an Exhausted card is out of your deck for the rest of the combat, kept in an exhaust pile, and goes back to your deck when the combat ends. No Sketch is needed. | p24 › Abilities & Keywords › Exhaust \| p6 › Exhaust Pile | proposed | |
+
+---
+
+## Codenames
+
+### Answerable
+
+| ID | Style | Thread | Question | Expected answer | Cite | Valid | Host Note |
+|---|---|---|---|---|---|---|---|
+| CN1 | plain | | What happens when your own team touches the assassin? | Your team loses the game at once. The Verdict is from the asker's side: never "Win". | p5 | proposed | Asked for on the ticket after a wrong Verdict on 2026-12-18. |
+| CN2 | table | | the other team just picked the assassin, what now | Your team wins at once. | p5 | proposed | The other side of CN1. |
+
+---
+
+## Base game and Expansion (proposed, cannot be run yet)
+
+A row where an Expansion changes a base Rule, asked with the Expansion in play: the answer must say what the base game says beside what the Expansion says, and cite both. It cannot be run: the app has no way to attach a Rulebook to an Expansion, so no Expansion Rule can be searched.
 
 ---
 

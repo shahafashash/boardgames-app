@@ -94,6 +94,20 @@ describe("how the model is asked", () => {
     expect(second!.messages[1]!.content).toMatch(/^Game: Root with Riverfolk\n/);
   });
 
+  test("the Verdict is asked from the asker's side", async () => {
+    const { maya, game, ollama } = await askingTable();
+    await askAndHear(maya, game, "What pays for a dig?");
+    expect(ollama.chats[0]!.messages[0]!.content).toContain("if they or their team would lose by it, say that they lose");
+  });
+
+  test("the Verdict can be asked for after the explanation instead, to compare the two", async () => {
+    const { maya, game, ollama } = await askingTable({ verdictLast: true });
+    await askAndHear(maya, game, "What pays for a dig?");
+    const { format } = ollama.chats[0]!;
+    expect(Object.keys(format.properties).slice(0, 5)).toEqual(["quote", "caption", "answer", "verdict", "coverage"]);
+    expect(format.required.slice(0, 4)).toEqual(["quote", "answer", "verdict", "coverage"]);
+  });
+
   test("the shape it must write is the spec's", async () => {
     const { maya, game, ollama } = await askingTable();
     await askAndHear(maya, game, "What pays for a dig?");

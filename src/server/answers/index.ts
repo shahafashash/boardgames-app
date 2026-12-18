@@ -11,14 +11,20 @@ const ANSWER_TOKENS = 900;
 
 const string = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
 
-/** The shape the model must write, in the order it writes it: the quote comes before the answer. */
-const shape = (rules: number) => ({
+/**
+ * The shape the model must write, in the order it writes it: the quote comes before the answer, and
+ * the Verdict before or after the explanation.
+ */
+const shape = (rules: number, verdictLast: boolean) => {
+  const verdict = { verdict: string("a few words, only when the Rules settle it") };
+  return {
   type: "object",
   properties: {
     quote: string('the sentence(s) from the Rules that settle it, word for word, or ""'),
-    verdict: string("a few words, only when the Rules settle it"),
+    ...(verdictLast ? {} : verdict),
     caption: string("what is shown, only when nothing is ruled on"),
     answer: string(),
+    ...(verdictLast ? verdict : {}),
     coverage: { type: "string", enum: COVERAGES },
     body: { type: "string", enum: BODIES },
     steps: { type: "array", items: string(), description: "the steps in order, when body is steps" },
@@ -40,8 +46,9 @@ const shape = (rules: number) => ({
     suggestion: string('the "Not from the Rulebook" block, or ""'),
     visual: { type: "object", properties: { kind: { type: "string", enum: SKETCH_KINDS }, brief: string() }, required: ["kind", "brief"] },
   },
-  required: ["quote", "verdict", "answer", "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
-});
+  required: ["quote", ...(verdictLast ? ["answer", "verdict"] : ["verdict", "answer"]), "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
+  };
+};
 
 /** Said first and the same every time, so the model can reuse its work on them. */
 export const INSTRUCTIONS = `You help a group of friends with the rules of the board game on their table.
@@ -51,7 +58,7 @@ First fill "quote": copy, word for word, the sentence(s) from the Rules that dir
 Silence is not a rule: never answer "no, you can't" (or "yes, you can") because the Rules don't mention something. Only a Rule that says so settles it.
 Examples of silence (from another game): "Can I give my cards to another player?" when no Rule mentions giving cards: quote "", answerable=false. Wrong: "No, the rules don't allow giving cards." A Rule about something nearby (looking at the top cards) does not settle a different Question (looking through the whole pile).
 
-"verdict": the ruling in a few words (a word, a number, an outcome or "Depends"), only when answerable. Otherwise "".
+"verdict": the ruling in a few words (a word, a number, an outcome or "Depends"), only when answerable. Otherwise "". It is the outcome for the person asking and their side, never the other side's: if they or their team would lose by it, say that they lose, even though that means someone else wins.
 "answer": 1 to 4 sentences in plain language. Keep every condition of the quoted Rule: who it applies to, limits, "only when", "even if", exceptions. Don't write the Rules' numbers in square brackets.
 When a Rule for one faction or character changes a general Rule, the specific Rule wins: say so and cite both. An errata note wins over the Rule it corrects.
 "body": "text", unless the answer is best read as steps, a sum, a table or base game beside Expansion. Then fill the one field of that name ("steps", "sum", "table" or "sides") and leave the others out. A "sum" is the working line by line, each line with its result. "sides" sets what the base game says beside what the Expansion says instead, each with the number of the Rule it is from; use it only when an Expansion is in play and its Rule changes the base game's.
@@ -103,9 +110,14 @@ export type Watch = {
 
 export type Outcome = { answer: Answer } | { stopped: true } | { failed: true };
 
-type Parts = { search: ReturnType<typeof openModelSearch>; ollama: ReturnType<typeof openOllama> };
+type Parts = {
+  search: ReturnType<typeof openModelSearch>;
+  ollama: ReturnType<typeof openOllama>;
+  /** The model writes its Verdict after the explanation: the quality check compares the two (#110). */
+  verdictLast?: boolean;
+};
 
-export function openAnswers({ search, ollama }: Parts) {
+export function openAnswers({ search, ollama, verdictLast = false }: Parts) {
   return {
     /** Never rejects: a Question that gets no answer says so. */
     async answer(about: About, signal: AbortSignal, watch: Watch): Promise<Outcome> {
@@ -127,7 +139,7 @@ export function openAnswers({ search, ollama }: Parts) {
 
         let quote: Answer["quote"] | undefined;
         const written = await ollama.chat(
-          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, history, rules) }], format: shape(rules.length), maxTokens: ANSWER_TOKENS },
+          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, history, rules) }], format: shape(rules.length, verdictLast), maxTokens: ANSWER_TOKENS },
           signal,
           (soFar) => {
             const quoted = field(soFar, "quote");
