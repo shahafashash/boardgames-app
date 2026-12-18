@@ -1,7 +1,7 @@
 // The Sketch under an answer: laid out here from what the model filled in, and opened full size.
 import { useState } from "react";
 import { Maximize2, Repeat, X } from "lucide-react";
-import { describe, type Drawing, type Flowchart, type Sketch } from "@/shared/sketches";
+import { describe, phaseName, type Drawing, type Flowchart, type Sketch } from "@/shared/sketches";
 import { Sheet } from "../sheet";
 import { Table } from "./forms";
 
@@ -14,21 +14,25 @@ const Down = () => (
 function Flow({ chart }: { chart: Flowchart }) {
   // What comes round again is set inside a dashed line.
   const from = chart.repeats ? chart.phases.findIndex((phase) => phase.name === chart.repeats) : -1;
-  const phase = ({ name, steps }: Flowchart["phases"][number], i: number) => (
-    <div key={i}>
-      {i > 0 && <Down />}
-      {name && <div className="mb-1 font-sc text-[14px] font-bold tracking-wider text-[#8f241c]">{name}</div>}
-      {steps.map((step, j) => (
-        <div key={j}>
-          {j > 0 && <Down />}
-          <div className={`rounded-sm border-[1.5px] bg-white/35 px-2.5 py-1.5 text-center font-sans text-[14px] leading-snug ${step.decision ? "border-dashed border-[#8f241c]" : "border-page-ink/70"}`}>
-            <span className="break-words">{step.label}</span>
-            {step.goTo && <span className="mt-0.5 block break-words font-serif text-[13px] italic text-[#8f241c]">If yes: {step.goTo}</span>}
+  const phase = (one: Flowchart["phases"][number], i: number) => {
+    const { steps } = one;
+    const name = phaseName(one);
+    return (
+      <div key={i}>
+        {i > 0 && <Down />}
+        {name && <div className="mb-1 font-sc text-[14px] font-bold tracking-wider text-[#8f241c]">{name}</div>}
+        {steps.map((step, j) => (
+          <div key={j}>
+            {j > 0 && <Down />}
+            <div className={`rounded-sm border-[1.5px] bg-white/35 px-2.5 py-1.5 text-center font-sans text-[14px] leading-snug ${step.decision ? "border-dashed border-[#8f241c]" : "border-page-ink/70"}`}>
+              <span className="break-words">{step.label}</span>
+              {step.goTo && <span className="mt-0.5 block break-words font-serif text-[13px] italic text-[#8f241c]">If yes: {step.goTo}</span>}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
+        ))}
+      </div>
+    );
+  };
   const before = from < 0 ? chart.phases : chart.phases.slice(0, from);
   return (
     <div>

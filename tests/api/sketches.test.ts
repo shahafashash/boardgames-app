@@ -289,6 +289,10 @@ describe("what may be drawn", () => {
       }),
     ).toBe("Flowchart. A turn. Dig: Dig, then Tied? (if yes, go to Dig). Rest. Then back to Dig. Ends when the acorns run out.");
     expect(inWords({ kind: "flowchart", title: "", phases: [], repeats: "", endsWhen: "" })).toBe("Flowchart.");
+    const step = (label: string) => ({ label, decision: false, goTo: "" });
+    expect(inWords({ kind: "flowchart", title: "", phases: [{ name: "Night", steps: [step("night")] }, { name: "Dig", steps: [step("Dig"), step("Rest")] }], repeats: "", endsWhen: "" })).toBe(
+      "Flowchart. night. Dig: Dig, then Rest.",
+    );
     expect(inWords({ kind: "grid", ...table })).toBe("Comparison. Clans. Moles, Ties: No ruler. Badgers, Ties: Rule.");
   });
 });
