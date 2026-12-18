@@ -111,7 +111,7 @@ test("an earlier answer is offered, flagged and marked out of date, on a phone",
     await page.getByRole("textbox", { name: "Look up a Rule" }).fill(tie);
     const before = page.getByRole("region", { name: "Asked before" });
     await expect(before).toContainText("No one");
-    await before.scrollIntoViewIfNeeded();
+    await before.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await shot(page, "phone-search");
     await before.getByRole("button").first().dispatchEvent("click");
     await expect(sheet.getByRole("article")).toHaveCount(2);
