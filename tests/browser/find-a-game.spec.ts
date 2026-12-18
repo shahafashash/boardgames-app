@@ -11,10 +11,10 @@ async function library(page: Page) {
   };
   await post("/api/members", { name: "Maya", pin: "4711" });
   const add = async (game: object) => (await post("/api/games", game)).game.id as number;
-  await add({ name: "Azul", minPlayers: 2, maxPlayers: 4, time: { min: 30, max: 45 }, weight: 1.8, modes: ["competitive"] });
-  await add({ name: "Gloomhaven", minPlayers: 1, maxPlayers: 4, time: { min: 90, max: 150 }, weight: 3.9, modes: ["coop", "solo"] });
+  await add({ name: "Azul", minPlayers: 2, maxPlayers: 4, time: { min: 30, max: 45 }, modes: ["competitive"] });
+  await add({ name: "Gloomhaven", minPlayers: 1, maxPlayers: 4, time: { min: 90, max: 150 }, modes: ["coop", "solo"] });
   await add({ name: "Mystery", minPlayers: 3, maxPlayers: 10 });
-  const root = await add({ name: "Root", minPlayers: 2, maxPlayers: 4, time: { min: 60, max: 90 }, weight: 2.8, modes: ["competitive"] });
+  const root = await add({ name: "Root", minPlayers: 2, maxPlayers: 4, time: { min: 60, max: 90 }, modes: ["competitive"] });
   await post("/api/expansions", { gameId: root, name: "Root: The Riverfolk Expansion", maxPlayers: 6 });
   await post(`/api/rulebooks?game=${root}&name=Law.pdf`, Buffer.from(pdf({ pages: 3, document: doclingJson(numbered) })), { "content-type": "application/pdf" });
   await page.goto("/library");
@@ -54,17 +54,18 @@ test("a Member narrows the Library on a phone", async ({ page }) => {
   });
 
   await test.step("a detail that isn't set still matches, and is marked", async () => {
-    await chip("Weight").tap();
-    await chip("Medium").tap();
-    await counted("2 of 4 fit 5 players, medium weight");
-    await expect(row("Mystery")).toContainText("Weight not set");
+    await expect(chip("Weight")).toHaveCount(0);
+    await chip("Time").tap();
+    await chip("Up to 2 h").tap();
+    await counted("2 of 4 fit 5 players, up to 2 h");
+    await expect(row("Mystery")).toContainText("Time not set");
   });
 
   await test.step("going to a Game and back keeps the filters", async () => {
     await row("Root").tap();
     await expect(page.getByRole("tab", { name: "About" })).toBeVisible();
     await page.getByRole("link", { name: "Library" }).first().tap();
-    await counted("2 of 4 fit 5 players, medium weight");
+    await counted("2 of 4 fit 5 players, up to 2 h");
   });
 
   await test.step("when nothing fits, loosening one brings Games back", async () => {
@@ -74,8 +75,8 @@ test("a Member narrows the Library on a phone", async ({ page }) => {
     await page.keyboard.press("Escape");
     await chip("5 players").tap();
     await chip("8").tap();
-    await chip("Medium").tap();
-    await chip("Heavy").tap();
+    await chip("Up to 2 h").tap();
+    await chip("Under an hour").tap();
     await chip("Co-op, Solo").tap();
     await chip("Solo").tap();
     await chip("All filters · 3").tap();
@@ -83,7 +84,7 @@ test("a Member narrows the Library on a phone", async ({ page }) => {
     await page.getByRole("button", { name: "Has a Rulebook" }).tap();
     await page.getByRole("button", { name: "Show 0 Games" }).tap();
     await expect(page.getByRole("heading", { name: "No Game fits all of these" })).toBeVisible();
-    await expect(page.getByText("Nothing in the Library is heavy co-op for 8 players, with a Rulebook.")).toBeVisible();
+    await expect(page.getByText("Nothing in the Library is co-op for 8 players under an hour, with a Rulebook.")).toBeVisible();
     await expect(page.getByRole("button", { name: /With or without a Rulebook.*Mystery.*1 Game/ })).toBeVisible();
     await page.getByRole("button", { name: "Clear all filters" }).tap();
     await counted("4 Games, A to Z");
@@ -118,19 +119,17 @@ test("a Member narrows the Library on a phone", async ({ page }) => {
   await test.step("the offer to loosen says what comes back", async () => {
     await chip("3 players").tap();
     await chip("Any number").tap();
-    await chip("Weight").tap();
-    await chip("Light").tap();
     await chip("Modes").tap();
     await chip("Co-op").tap();
     await page.keyboard.press("Escape");
     await chip("Under 30 min").tap();
-    await chip("Any").tap();
+    await chip("Under an hour").tap();
     await expect(page.getByRole("heading", { name: "No Game fits" })).toBeHidden();
     await chip("Players").tap();
     await chip("1").tap();
     await expect(page.getByRole("heading", { name: "No Game fits all of these" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Any number of players.*Mystery.*1 Game/ })).toBeVisible();
-    await page.getByRole("button", { name: /Any weight.*Gloomhaven.*1 Game/ }).tap();
+    await page.getByRole("button", { name: /Any time.*Gloomhaven.*1 Game/ }).tap();
     await expect(row("Gloomhaven")).toBeVisible();
     await counted("1 of 4 fit 1 player, co-op");
   });
@@ -152,14 +151,13 @@ test.describe("on a laptop", () => {
     await expect.poll(names).toEqual(["Root", "Mystery", "Gloomhaven", "Azul"]);
     await by("Players");
     await expect.poll(names).toEqual(["Gloomhaven", "Azul", "Root", "Mystery"]);
-    await by("Weight");
-    await expect.poll(names).toEqual(["Azul", "Root", "Gloomhaven", "Mystery"]);
-    await by("Weight");
-    // Not set stays last.
-    await expect.poll(names).toEqual(["Gloomhaven", "Root", "Azul", "Mystery"]);
-    await expect(page.getByRole("columnheader", { name: "Weight" })).toHaveAttribute("aria-sort", "descending");
     await by("Time");
     await expect.poll(names).toEqual(["Azul", "Root", "Gloomhaven", "Mystery"]);
+    await by("Time");
+    // Not set stays last.
+    await expect.poll(names).toEqual(["Gloomhaven", "Root", "Azul", "Mystery"]);
+    await expect(page.getByRole("columnheader", { name: "Time" })).toHaveAttribute("aria-sort", "descending");
+    await expect(page.getByRole("columnheader", { name: "Weight" })).toHaveCount(0);
     await by("Modes");
     await expect.poll(names).toEqual(["Gloomhaven", "Azul", "Root", "Mystery"]);
     await by("Rules");

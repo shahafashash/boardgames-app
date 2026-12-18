@@ -1,4 +1,4 @@
-import { TIME_LIMITS, WEIGHT_BANDS, type TimeLimit, type WeightBand } from "../../shared/find.ts";
+import { TIME_LIMITS, type TimeLimit } from "../../shared/find.ts";
 import { MODES, type Mode } from "../../shared/library.ts";
 import type { Member } from "../../shared/members.ts";
 import { PLAYERS_MAX, WAYS, type PickFilters, type PickProblem, type Way } from "../../shared/pick.ts";
@@ -23,11 +23,10 @@ const STATUS: Record<Refusal, number> = {
 
 const whole = (value: unknown): value is number => Number.isSafeInteger(value);
 
-function filters({ time, weight, modes }: Body): PickFilters | null {
+function filters({ time, modes }: Body): PickFilters | null {
   if (time !== null && !TIME_LIMITS.includes(time as TimeLimit)) return null;
-  if (weight !== null && !WEIGHT_BANDS.includes(weight as WeightBand)) return null;
   if (!Array.isArray(modes) || !modes.every((mode) => MODES.includes(mode))) return null;
-  return { time: time as TimeLimit | null, weight: weight as WeightBand | null, modes: MODES.filter((mode) => (modes as Mode[]).includes(mode)) };
+  return { time: time as TimeLimit | null, modes: MODES.filter((mode) => (modes as Mode[]).includes(mode)) };
 }
 
 /** No GET: phones hear the Pick over the live connection. */

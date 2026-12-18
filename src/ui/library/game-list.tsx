@@ -35,13 +35,12 @@ export function useGameList(typed: string) {
 
 const range = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`);
 
-/** "2018 · 2–4 players · 60–90 min · weight 3.8" */
+/** "2018 · 2–4 players · 60–90 min" */
 const listLine = (game: ListedGame) =>
   [
     game.year,
     game.minPlayers === null || game.maxPlayers === null ? `players ${NOT_SET}` : `${range(game.minPlayers, game.maxPlayers)} players`,
     game.time ? `${range(game.time.min, game.time.max)} min` : `time ${NOT_SET}`,
-    game.weight === null ? `weight ${NOT_SET}` : `weight ${game.weight.toFixed(1)}`,
   ]
     .filter((part) => part !== null)
     .join(" · ");

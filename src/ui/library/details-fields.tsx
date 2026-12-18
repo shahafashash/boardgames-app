@@ -45,13 +45,10 @@ export function DetailsFields({ draft, onChange, from, underName }: Props) {
         <Field label="Best with" hint={from?.bestWith ? <>Most &ldquo;Best&rdquo; votes in the list&apos;s poll</> : "Optional"}>
           {text("bestWith", "Best with", { inputMode: "numeric", placeholder: "–" })}
         </Field>
-        <Field label="Weight" hint={from?.weight ? "Out of 5" : "Optional, out of 5"}>
-          {text("weight", "Weight", { inputMode: "decimal", placeholder: "–" })}
+        <Field label="Time, minutes" hint={from?.time ? null : "Optional"}>
+          {text("time", "Time in minutes", { placeholder: "e.g. 30–60" })}
         </Field>
       </div>
-      <Field label="Time, minutes" hint={from?.time ? null : "Optional"}>
-        {text("time", "Time in minutes", { placeholder: "e.g. 30–60" })}
-      </Field>
       <Field label="Modes" hint={from ? "The list marks co-op and solo games; tick Competitive yourself." : "Optional"}>
         <div className="flex flex-wrap gap-2">
           {MODES.map((mode) => {

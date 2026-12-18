@@ -14,12 +14,11 @@ const tidied = (value: unknown, most: number) => {
 
 /** What a Game and an Expansion both say, tidied; null when it doesn't make sense. Left out is null. */
 function readValues(body: Record<string, unknown>) {
-  const { minPlayers = null, maxPlayers = null, bestWith = null, time = null, weight = null, modes = [] } = body;
+  const { minPlayers = null, maxPlayers = null, bestWith = null, time = null, modes = [] } = body;
   if (minPlayers !== null && !count(minPlayers, PLAYERS_MAX)) return null;
   if (maxPlayers !== null && !count(maxPlayers, PLAYERS_MAX)) return null;
   if (minPlayers !== null && maxPlayers !== null && minPlayers > maxPlayers) return null;
   if (bestWith !== null && !count(bestWith, PLAYERS_MAX)) return null;
-  if (weight !== null && !(typeof weight === "number" && weight >= 1 && weight <= 5)) return null;
   let minutes: GameDetails["time"] = null;
   if (time !== null) {
     const { min, max } = time as Record<string, unknown>;
@@ -27,7 +26,7 @@ function readValues(body: Record<string, unknown>) {
     minutes = { min, max };
   }
   if (!Array.isArray(modes) || !modes.every((mode) => (MODES as readonly unknown[]).includes(mode))) return null;
-  return { minPlayers, maxPlayers, bestWith, time: minutes, weight, modes: MODES.filter((mode) => modes.includes(mode)) };
+  return { minPlayers, maxPlayers, bestWith, time: minutes, modes: MODES.filter((mode) => modes.includes(mode)) };
 }
 
 /** The details a phone sent, tidied; null when they don't make sense. Anything left out is "not set". */

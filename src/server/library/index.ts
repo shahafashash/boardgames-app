@@ -22,6 +22,8 @@ export const libraryMigrations: Migration[] = [
   // The row of the offline list a Game came from, so it is known there under any name.
   { id: "library-2", sql: "ALTER TABLE games ADD COLUMN list_id INTEGER" },
   ...expansionMigrations,
+  // The group doesn't use weight (#116).
+  { id: "library-no-weight", sql: "ALTER TABLE games DROP COLUMN weight; ALTER TABLE expansions DROP COLUMN weight" },
 ];
 
 type Row = Record<string, string | number | null>;
@@ -34,14 +36,13 @@ const game = (row: Row): Omit<Game, "expansions"> => ({
   maxPlayers: Number(row.max_players),
   bestWith: row.best_with as number | null,
   time: row.min_minutes === null ? null : { min: Number(row.min_minutes), max: Number(row.max_minutes) },
-  weight: row.weight as number | null,
   modes: JSON.parse(String(row.modes)),
 });
 
 const columns = (d: GameDetails) =>
-  [d.name, d.minPlayers, d.maxPlayers, d.bestWith, d.time?.min ?? null, d.time?.max ?? null, d.weight, JSON.stringify(d.modes)] as const;
+  [d.name, d.minPlayers, d.maxPlayers, d.bestWith, d.time?.min ?? null, d.time?.max ?? null, JSON.stringify(d.modes)] as const;
 
-const nothing: ExpansionChanges = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, weight: null, modes: [] };
+const nothing: ExpansionChanges = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, modes: [] };
 
 export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGameList>) {
   const expansions = openExpansions(db);
@@ -93,7 +94,7 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
       if (exists) return { exists };
       const { lastInsertRowid } = db
         .prepare(
-          "INSERT INTO games (name, min_players, max_players, best_with, min_minutes, max_minutes, weight, modes, changed_by, list_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO games (name, min_players, max_players, best_with, min_minutes, max_minutes, modes, changed_by, list_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .run(...columns(details), by, listId);
       const id = Number(lastInsertRowid);
@@ -116,7 +117,7 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
       const exists = named(details.name);
       if (exists && exists.id !== id) return { exists };
       db.prepare(
-        "UPDATE games SET name = ?, min_players = ?, max_players = ?, best_with = ?, min_minutes = ?, max_minutes = ?, weight = ?, modes = ?, changed_by = ?, version = version + 1 WHERE id = ?",
+        "UPDATE games SET name = ?, min_players = ?, max_players = ?, best_with = ?, min_minutes = ?, max_minutes = ?, modes = ?, changed_by = ?, version = version + 1 WHERE id = ?",
       ).run(...columns(details), by, id);
       return { edited: find(id)! };
     },

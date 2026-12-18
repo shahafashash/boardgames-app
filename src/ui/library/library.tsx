@@ -11,7 +11,7 @@ import { GameMenu, OnTableMark } from "../table/game-menu";
 import { Crest } from "./crest";
 import { countLine, needsLine, unsureLine } from "./filter-text";
 import { FilterChips } from "./filters";
-import { MODE_LABEL, NOT_SET, playersText, statsLine, timeText, useGames, weightText } from "./games";
+import { MODE_LABEL, NOT_SET, playersText, statsLine, timeText, useGames } from "./games";
 import { NoMatch } from "./no-match";
 import { useRulebookGames } from "./rulebooks";
 import { sorted, type Column, type Order } from "./sorting";
@@ -145,7 +145,6 @@ const COLUMNS: { by: Column; title: string; room?: string }[] = [
   { by: "name", title: "Game" },
   { by: "players", title: "Players" },
   { by: "time", title: "Time" },
-  { by: "weight", title: "Weight" },
   { by: "modes", title: "Modes", room: ROOM.modes },
   { by: "rules", title: "Rules", room: ROOM.rules },
 ];
@@ -194,7 +193,6 @@ function Table({ found, rulebooks, order, sort }: TableProps) {
               </td>
               <td className="whitespace-nowrap">{playersText(game)}</td>
               <td className="whitespace-nowrap">{orNotSet(timeText(game))}</td>
-              <td className="whitespace-nowrap">{orNotSet(weightText(game))}</td>
               <td className={ROOM.modes}>{orNotSet(game.modes.map((mode) => MODE_LABEL[mode]).join(", ") || null)}</td>
               <td className={ROOM.rules}>{rulebooks.has(game.id) ? <ScrollText size={17} className="text-gold" aria-label="Has a Rulebook" /> : <span className="text-muted">—</span>}</td>
               <td className="w-11">

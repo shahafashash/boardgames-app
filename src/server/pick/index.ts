@@ -33,6 +33,7 @@ import type { openNowPlaying } from "../now-playing/index.ts";
 export const pickMigrations: Migration[] = [
   // At most one row: the open Pick and the last one. No other history is kept.
   { id: "pick-1", sql: "CREATE TABLE pick (id INTEGER PRIMARY KEY CHECK (id = 1), state TEXT NOT NULL)" },
+  { id: "pick-no-weight", sql: "UPDATE pick SET state = json_remove(state, '$.open.weight', '$.last.played.weight')" },
 ];
 
 /** How long "tonight" lasts: an older Pick, open or ended, is forgotten. */
@@ -89,7 +90,7 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
   const write = (stored: Stored) =>
     void db.prepare("INSERT INTO pick (id, state) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET state = excluded.state").run(JSON.stringify(stored));
 
-  const wanted = (open: Open) => ({ ...NOTHING, players: open.players, time: open.time, weight: open.weight, modes: open.modes });
+  const wanted = (open: Open) => ({ ...NOTHING, players: open.players, time: open.time, modes: open.modes });
   const fitting = (open: Open) => find(library.list(), wanted(open), new Set());
 
   const ended = (open: Open) => ({
@@ -206,7 +207,7 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
       const stored = read();
       if (stored.open) return "pick-open";
       const id = stored.count + 1;
-      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, weight: null, modes: [], step: "filters", way: null, nominations: [], spin: null, ballots: [], results: null };
+      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, modes: [], step: "filters", way: null, nominations: [], spin: null, ballots: [], results: null };
       write({ ...stored, count: id, open });
       return null;
     },

@@ -4,8 +4,8 @@ import type { Expansion } from "../../src/shared/expansions.ts";
 import { active, ANY, find, fit, loosen, NOTHING, type DetailFilters, type Wanted } from "../../src/shared/find.ts";
 import type { Game } from "../../src/shared/library.ts";
 
-const root: Game = { id: 1, version: 1, name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, weight: 2.5, modes: ["competitive"], expansions: [] };
-const x = (name: string, changes: Partial<Expansion> = {}): Expansion => ({ id: name.length, version: 1, name, minPlayers: null, maxPlayers: null, bestWith: null, time: null, weight: null, modes: [], ...changes });
+const root: Game = { id: 1, version: 1, name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, modes: ["competitive"], expansions: [] };
+const x = (name: string, changes: Partial<Expansion> = {}): Expansion => ({ id: name.length, version: 1, name, minPlayers: null, maxPlayers: null, bestWith: null, time: null, modes: [], ...changes });
 const wanting = (wanted: Partial<DetailFilters>) => ({ ...ANY, ...wanted });
 const has = (...expansions: Expansion[]) => ({ ...root, expansions });
 const fitted = (game: Game, wanted: Partial<DetailFilters>) => {
@@ -38,34 +38,22 @@ describe("whether a Game fits", () => {
     expect(fitted({ ...root, time }, { time: limit })).toEqual(answer);
   });
 
-  it.each([
-    [1, "light"],
-    [1.99, "light"],
-    [2, "medium"],
-    [2.99, "medium"],
-    [3, "heavy"],
-    [5, "heavy"],
-  ] as const)("weight %d is %s", (weight, band) => {
-    const fits = (["light", "medium", "heavy"] as const).filter((one) => fit({ ...root, weight }, wanting({ weight: one })));
-    expect(fits).toEqual([band]);
-  });
-
   it("when it can be played in any one of the Modes asked for", () => {
     expect(fitted(root, { modes: ["coop"] })).toBeNull();
     expect(fitted(root, { modes: ["coop", "competitive"] })).toEqual(alone);
   });
 
   it("when everything asked holds at once", () => {
-    expect(fitted(root, { players: 3, time: 120, weight: "medium", modes: ["competitive"] })).toEqual(alone);
-    expect(fitted(root, { players: 3, weight: "heavy" })).toBeNull();
+    expect(fitted(root, { players: 3, time: 120, modes: ["competitive"] })).toEqual(alone);
+    expect(fitted(root, { players: 3, time: 60 })).toBeNull();
   });
 });
 
 describe("a detail that isn't set", () => {
   it("never hides the Game, and is marked when it was asked about", () => {
-    const bare: Game = { ...root, time: null, weight: null, modes: [] };
+    const bare: Game = { ...root, time: null, modes: [] };
 
-    expect(fitted(bare, { time: 30, weight: "heavy", modes: ["solo"] })).toEqual({ needs: [], unsure: ["time", "weight", "modes"] });
+    expect(fitted(bare, { time: 30, modes: ["solo"] })).toEqual({ needs: [], unsure: ["time", "modes"] });
     expect(fitted(bare, { players: 3 })).toEqual(alone);
   });
 
@@ -80,9 +68,9 @@ describe("a detail that isn't set", () => {
   });
 
   it("is settled by the needed Expansion that says it, over one that doesn't", () => {
-    const game = { ...has(x("Marauder", { maxPlayers: 6 }), x("Riverfolk", { maxPlayers: 6, weight: 3.5 })), weight: null };
+    const game = { ...has(x("Marauder", { maxPlayers: 6 }), x("Riverfolk", { maxPlayers: 6, time: { min: 60, max: 90 } })), time: null };
 
-    expect(fitted(game, { players: 6, weight: "heavy" })).toEqual({ needs: ["Riverfolk"], unsure: [] });
+    expect(fitted(game, { players: 6, time: 120 })).toEqual({ needs: ["Riverfolk"], unsure: [] });
   });
 });
 
@@ -112,20 +100,16 @@ describe("with its Expansions", () => {
     expect(fitted(game, { players: 6, time: 120 })).toEqual({ needs: ["Riverfolk"], unsure: [] });
   });
 
-  it("counts an Expansion that makes it heavier", () => {
-    expect(fitted(has(x("Homeland", { weight: 3.2 })), { weight: "heavy" })).toEqual({ needs: ["Homeland"], unsure: [] });
-  });
-
   it("names every one needed, and no more", () => {
-    const game = has(x("Clockwork", { modes: ["coop"] }), x("Homeland", { weight: 3.2 }), x("Marauder"), x("Riverfolk", { maxPlayers: 6 }));
+    const game = has(x("Clockwork", { modes: ["coop"] }), x("Homeland", { time: { min: 90, max: 120 } }), x("Marauder"), x("Riverfolk", { maxPlayers: 6 }));
 
-    expect(fitted(game, { players: 6, weight: "heavy", modes: ["coop"] })).toEqual({ needs: ["Clockwork", "Homeland", "Riverfolk"], unsure: [] });
+    expect(fitted(game, { players: 6, modes: ["coop"] })).toEqual({ needs: ["Clockwork", "Riverfolk"], unsure: [] });
   });
 });
 
 const shelf: Game[] = [
-  { ...root, id: 1, name: "Azul", time: { min: 30, max: 45 }, weight: 1.8 },
-  { ...root, id: 2, name: "Gloomhaven", time: { min: 90, max: 150 }, weight: 3.9, modes: ["coop", "solo"] },
+  { ...root, id: 1, name: "Azul", time: { min: 30, max: 45 } },
+  { ...root, id: 2, name: "Gloomhaven", time: { min: 90, max: 150 }, modes: ["coop", "solo"] },
   { ...root, id: 3, name: "Root", expansions: [x("Riverfolk", { maxPlayers: 8 })] },
 ];
 const rulebooks = new Set([3]);
@@ -152,9 +136,9 @@ describe("narrowing the Library", () => {
   });
 
   it("says which filters are on, in the order they are shown", () => {
-    const all = asking({ name: "a", players: 2, time: 30, weight: "light", modes: ["solo"], rulebook: true });
+    const all = asking({ name: "a", players: 2, time: 30, modes: ["solo"], rulebook: true });
 
-    expect(active(all)).toEqual(["name", "players", "time", "weight", "modes", "rulebook"]);
+    expect(active(all)).toEqual(["name", "players", "time", "modes", "rulebook"]);
   });
 });
 
@@ -177,13 +161,6 @@ describe("when nothing fits", () => {
     expect(loosened({ name: "azul", rulebook: true })).toEqual([
       ["name", ["Root"]],
       ["rulebook", ["Azul"]],
-    ]);
-  });
-
-  it("can give up the weight", () => {
-    expect(loosened({ weight: "light", players: 8 })).toEqual([
-      ["players", ["Azul"]],
-      ["weight", ["Root"]],
     ]);
   });
 });

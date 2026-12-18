@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { changedBy, combine, type ExpansionChanges } from "../../src/shared/expansions.ts";
 import type { GameDetails } from "../../src/shared/library.ts";
 
-const base: GameDetails = { name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, weight: 3, modes: ["competitive"] };
-const nothing: ExpansionChanges = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, weight: null, modes: [] };
+const base: GameDetails = { name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, modes: ["competitive"] };
+const nothing: ExpansionChanges = { minPlayers: null, maxPlayers: null, bestWith: null, time: null, modes: [] };
 const changing = (changes: Partial<ExpansionChanges>) => ({ ...nothing, ...changes });
 
 describe("a Game with Expansions in play", () => {
@@ -28,12 +28,12 @@ describe("a Game with Expansions in play", () => {
     expect(combine(base, [changing({ modes: ["solo"] }), changing({ modes: ["coop", "competitive"] })]).modes).toEqual(["competitive", "coop", "solo"]);
   });
 
-  it("takes the highest time and weight", () => {
-    const longer = changing({ time: { min: 90, max: 120 }, weight: 3.8 });
-    const shorter = changing({ time: { min: 30, max: 45 }, weight: 2 });
+  it("takes the highest time", () => {
+    const longer = changing({ time: { min: 90, max: 120 } });
+    const shorter = changing({ time: { min: 30, max: 45 } });
 
-    expect(combine(base, [longer, shorter])).toMatchObject({ time: { min: 90, max: 120 }, weight: 3.8 });
-    expect(combine(base, [shorter])).toMatchObject({ time: { min: 60, max: 90 }, weight: 3 });
+    expect(combine(base, [longer, shorter])).toMatchObject({ time: { min: 90, max: 120 } });
+    expect(combine(base, [shorter])).toMatchObject({ time: { min: 60, max: 90 } });
   });
 
   it("takes the higher of each end of the time", () => {
@@ -41,11 +41,11 @@ describe("a Game with Expansions in play", () => {
     expect(combine(base, [changing({ time: { min: 75, max: 80 } })]).time).toEqual({ min: 75, max: 90 });
   });
 
-  it("takes an Expansion's time and weight when the Game's are not set, and leaves them not set otherwise", () => {
-    const bare = { ...base, time: null, weight: null };
+  it("takes an Expansion's time when the Game's is not set, and leaves it not set otherwise", () => {
+    const bare = { ...base, time: null };
 
-    expect(combine(bare, [changing({ time: { min: 30, max: 45 }, weight: 2 })])).toMatchObject({ time: { min: 30, max: 45 }, weight: 2 });
-    expect(combine(bare, [nothing])).toMatchObject({ time: null, weight: null });
+    expect(combine(bare, [changing({ time: { min: 30, max: 45 } })])).toMatchObject({ time: { min: 30, max: 45 } });
+    expect(combine(bare, [nothing])).toMatchObject({ time: null });
   });
 
   it("is best with what the one Expansion that says so says", () => {
@@ -62,7 +62,7 @@ describe("a Game with Expansions in play", () => {
 describe("what one Expansion changes", () => {
   it("is nothing when it says nothing, or only repeats the Game", () => {
     expect(changedBy(base, nothing)).toEqual([]);
-    expect(changedBy(base, changing({ minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, weight: 3, modes: ["competitive"] }))).toEqual([]);
+    expect(changedBy(base, changing({ minPlayers: 2, maxPlayers: 4, bestWith: 3, time: { min: 60, max: 90 }, modes: ["competitive"] }))).toEqual([]);
   });
 
   it.each([
@@ -71,13 +71,12 @@ describe("what one Expansion changes", () => {
     ["bestWith", { bestWith: 4 }],
     ["time", { time: { min: 61, max: 90 } }],
     ["time", { time: { min: 60, max: 91 } }],
-    ["weight", { weight: 3.1 }],
     ["modes", { modes: ["solo" as const] }],
   ])("names %s", (name, change) => {
     expect(changedBy(base, changing(change))).toEqual([name]);
   });
 
-  it("names a time or weight it gives a Game that had none", () => {
-    expect(changedBy({ ...base, time: null, weight: null }, changing({ time: { min: 60, max: 90 }, weight: 3 }))).toEqual(["time", "weight"]);
+  it("names a time it gives a Game that had none", () => {
+    expect(changedBy({ ...base, time: null }, changing({ time: { min: 60, max: 90 } }))).toEqual(["time"]);
   });
 });
