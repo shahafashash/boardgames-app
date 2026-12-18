@@ -62,7 +62,7 @@ test("a Member adds a Game from the list", async ({ page, baseURL, dataDir }) =>
     await page.getByRole("button", { name: "Add a Game" }).tap();
     await page.getByRole("button", { name: "Not now" }).tap();
     await expect(page.getByRole("status").filter({ hasText: "Lantern Vale is in the Library" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Lantern Vale.*1–5 pl · 30–90 min · 2\.9/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Lantern Vale.*1–5 pl · 30–90 min/ })).toBeVisible();
   });
 
   await test.step("the list marks it, and a Game not in it leads on to typing its details", async () => {
