@@ -1,11 +1,12 @@
 // Sketches: the picture that follows an answer, from a second call to a fake model.
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { Chat, Question } from "../../src/shared/chats.ts";
 import { describe as inWords } from "../../src/shared/sketches.ts";
 import { checkDrawing, wanted } from "../../src/server/sketches/kinds.ts";
 import type { ServerOptions } from "../../src/server/app.ts";
 import { askAndHear, ask, askingTable, type ModelOptions } from "./chat.ts";
 import { listen } from "./live.ts";
+import { app, freshDataDir, phone } from "./phone.ts";
 import type { Phone } from "./rulebook.ts";
 
 const base = {
@@ -265,5 +266,34 @@ describe("what may be drawn", () => {
     ).toBe("Flowchart. A turn. Dig: Dig, then Tied? (if yes, go to Dig). Rest. Then back to Dig. Ends when the acorns run out.");
     expect(inWords({ kind: "flowchart", title: "", phases: [], repeats: "", endsWhen: "" })).toBe("Flowchart.");
     expect(inWords({ kind: "grid", ...table })).toBe("Comparison. Clans. Moles, Ties: No ruler. Badgers, Ties: Rule.");
+  });
+});
+
+describe("a Sketch that outlives what it was for", () => {
+  test("a Game removed while its Question is answered gets no Sketch and no error", async () => {
+    const held = gate();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const made = await sketching({ model: { write: async (body) => (drawing(body) ? flow : (await held.opened, withVisual("flowchart"))) } });
+    await ask(made.maya, made.game, "Who rules a tied burrow?");
+    await expect.poll(() => made.ollama.chats.length).toBe(1);
+    expect((await made.maya("POST", "/api/games/remove", { id: made.game })).status).toBeLessThan(300);
+    held.open();
+    const next = await made.maya("POST", "/api/games", { name: "Wingspan", minPlayers: 1, maxPlayers: 5 });
+    expect(next.status).toBe(201);
+    expect(made.ollama.chats).toHaveLength(1);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  test("one the app closed on is said to have failed after a restart", async () => {
+    const dataDir = await freshDataDir();
+    const made = await sketching({ model: { write: (body) => (drawing(body) ? new Promise<object>(() => {}) : withVisual("flowchart")) }, dataDir });
+    const asked = await ask(made.maya, made.game, "Who rules a tied burrow?");
+    await expect.poll(() => made.ollama.chats.length).toBe(2);
+    await made.server.close();
+    const again = await app({ dataDir });
+    const maya = phone(again.url);
+    await maya("POST", "/api/sign-ins", { memberId: 1, pin: "4711" });
+    expect((await chatOf(maya, asked.body.chatId)).questions[0]).toMatchObject({ state: "answered", sketch: { state: "failed", drawing: null } });
   });
 });

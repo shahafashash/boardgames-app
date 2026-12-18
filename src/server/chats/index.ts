@@ -159,7 +159,9 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
     if (signal.aborted && signal.reason !== "member" && !("answer" in outcome)) return;
     ended(id, Math.round((now().getTime() - started) / 1000), signal.aborted && !("answer" in outcome) ? { stopped: true } : outcome);
     // The answer is out: its Sketch follows.
-    if ("answer" in outcome) sketches.answered({ questionId: id, game, text, answer: outcome.answer, found: question(db.prepare("SELECT * FROM questions WHERE id = ?").get(id) as Row).found });
+    // Its Game may have been removed meanwhile, and the Question with it.
+    const kept = db.prepare("SELECT * FROM questions WHERE id = ?").get(id) as Row | undefined;
+    if ("answer" in outcome && kept) sketches.answered({ questionId: id, game, text, answer: outcome.answer, found: question(kept).found });
   }
 
   function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null, by: string) {

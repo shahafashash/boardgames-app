@@ -234,12 +234,14 @@ function Answered({ question, answer, href }: { question: Question; answer: Answ
   const ruled = answer.kind === "verdict";
   const caption = answer.kind === "caption";
   const cited = answer.cites.flatMap((id) => question.found.filter((rule) => rule.id === id));
-  const under = caption ? SHOWN[answer.sketch.kind].name : note(answer, question.by.name);
+  // What was drawn, where the Member asked for more than the answer thought of.
+  const shown = question.sketch?.drawing?.kind ?? answer.sketch.kind;
+  const under = caption ? SHOWN[shown].name : note(answer, question.by.name);
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
       <div className="mt-4 flex items-center gap-3.5">
         <motion.div initial={{ scale: 1.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }}>
-          <KindSeal kind={answer.kind} shown={answer.sketch.kind} />
+          <KindSeal kind={answer.kind} shown={shown} />
         </motion.div>
         <div className="min-w-0">
           <h3 className={`break-words font-sc leading-[0.95] ${caption ? "text-[25px] font-bold" : "text-[30px] font-extrabold"} ${ruled ? "text-[#8f241c]" : answer.kind === "ask-back" ? "text-[#8a5d0f]" : caption ? "text-page-ink" : "text-page-muted"}`}>
