@@ -88,8 +88,7 @@ function phone(url: string) {
   }
   /** Waits for a Question to end, hearing its Chat as a phone does. */
   async function answered(chatId: number, questionId: number): Promise<Question> {
-    const stop = new AbortController();
-    const response = await fetch(`${url}/api/live?on=chat:${chatId}`, { headers: { cookie }, signal: AbortSignal.any([stop.signal, AbortSignal.timeout(ANSWER_MS)]) });
+    const response = await fetch(`${url}/api/live?on=chat:${chatId}`, { headers: { cookie }, signal: AbortSignal.timeout(ANSWER_MS) });
     let buffer = "";
     const text = new TextDecoder();
     for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
@@ -100,8 +99,7 @@ function phone(url: string) {
         const chat = data ? (JSON.parse(data) as { state?: Chat }).state : undefined;
         const question = chat?.questions?.find((one) => one.id === questionId);
         if (question && ["answered", "stopped", "failed"].includes(question.state)) {
-          stop.abort();
-          return question;
+          return question; // Leaving the loop closes the connection.
         }
       }
     }
