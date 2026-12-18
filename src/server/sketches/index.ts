@@ -1,5 +1,5 @@
 // Sketches: a second call to the model, after the answer is saved, that fills the shape of the
-// picture its answer asked for. It waits behind Questions, and gives way to one that arrives.
+// picture its answer asked for. It waits behind Questions, and gives way to each one that arrives.
 import type { DatabaseSync } from "node:sqlite";
 import type { Answer, FoundRule } from "../../shared/chats.ts";
 import type { Drawing, Sketch } from "../../shared/sketches.ts";
@@ -64,7 +64,7 @@ export function openSketches(db: DatabaseSync, now: () => Date, { queue, ollama,
       })
       .join("\n\n");
 
-  function draw(about: Answered, kind: Drawn, mayGiveWay: boolean) {
+  function draw(about: Answered, kind: Drawn) {
     const id = about.questionId;
     queue.add(
       async (signal) => {
@@ -72,8 +72,8 @@ export function openSketches(db: DatabaseSync, now: () => Date, { queue, ollama,
         // The Rules are gone with their Rulebook: there is nothing to draw from.
         if (!rules) return set(id, "failed");
         const giveWay = new AbortController();
-        // Once only, so that a busy evening can't keep it from ever being drawn.
-        const stopWatching = mayGiveWay ? queue.watch(() => queue.has("question") && giveWay.abort()) : undefined;
+        // Questions come first, however long that keeps the Sketch waiting.
+        const stopWatching = queue.watch(() => queue.has("question") && giveWay.abort());
         const started = now().getTime();
         const seconds = () => Math.round((now().getTime() - started) / 1000);
         set(id, "drawing");
@@ -97,12 +97,12 @@ export function openSketches(db: DatabaseSync, now: () => Date, { queue, ollama,
           if (signal.aborted) return;
           if (giveWay.signal.aborted) {
             set(id, "queued");
-            return draw(about, kind, false);
+            return draw(about, kind);
           }
           console.error(error);
           set(id, "failed", null, seconds());
         } finally {
-          stopWatching?.();
+          stopWatching();
         }
       },
       { kind: "sketch" },
@@ -116,7 +116,7 @@ export function openSketches(db: DatabaseSync, now: () => Date, { queue, ollama,
       if (!kind) return;
       db.prepare("INSERT INTO sketches (question_id, state) VALUES (?, 'queued')").run(about.questionId);
       changed();
-      draw(about, kind, true);
+      draw(about, kind);
     },
 
     /** A Question's Sketch, or null when its answer has none. */

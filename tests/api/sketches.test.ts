@@ -128,15 +128,15 @@ describe("a Sketch under an answer", () => {
     expect(question).toMatchObject({ state: "answered", sketch: { state: "failed" } });
   });
 
-  test("a Question that arrives while a Sketch is drawn goes first, and the Sketch is drawn after", async () => {
+  test("every Question that arrives while a Sketch is drawn goes first, and the Sketch is drawn after", async () => {
     const held = gate();
     let sketches = 0;
     const made = await sketching({
       model: {
         write: async (body) => {
           if (!drawing(body)) return body.messages.at(-1)!.content.includes("Question: Digging?") ? base : withVisual("flowchart");
-          // The first drawing never ends by itself.
-          if (++sketches === 1) await held.opened;
+          // The first two drawings never end by themselves.
+          if (++sketches <= 2) await held.opened;
           return flow;
         },
       },
@@ -145,8 +145,12 @@ describe("a Sketch under an answer", () => {
     await expect.poll(() => sketches).toBe(1);
     const second = await askAndHear(made.maya, made.game, "Digging?");
     expect(second.state).toBe("answered");
+    // Drawn anew, and put aside again for the next.
+    await expect.poll(() => sketches).toBe(2);
+    const third = await askAndHear(made.maya, made.game, "Digging?");
+    expect(third.state).toBe("answered");
     await expect.poll(async () => (await chatOf(made.maya, first.body.chatId)).questions[0]!.sketch?.state).toBe("ready");
-    expect(sketches).toBe(2);
+    expect(sketches).toBe(3);
     held.open();
   });
 });

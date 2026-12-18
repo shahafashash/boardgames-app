@@ -67,7 +67,7 @@ export function SketchBlock({ sketch }: { sketch: Sketch }) {
   if (!drawing)
     return (
       <div role="status" className={`${frame} border-dashed text-center font-serif text-[16px] italic text-page-muted`}>
-        {sketch.state === "failed" ? "The Sketch didn't come out. The answer above stands." : <span className="animate-pulse">{sketch.state === "drawing" ? "Drawing a Sketch" : "A Sketch follows"}</span>}
+        {sketch.state === "failed" ? "The Sketch didn't come out. The answer stands." : <span className="animate-pulse">{sketch.state === "drawing" ? "Drawing a Sketch" : "A Sketch follows"}</span>}
       </div>
     );
   return (

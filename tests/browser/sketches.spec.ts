@@ -91,7 +91,7 @@ test("a flowchart and a comparison, on a phone", async ({ page }) => {
   await shot(page, "phone-grid");
 
   await ask("broken clans");
-  await expect(last.getByText("The Sketch didn't come out. The answer above stands.")).toBeVisible();
+  await expect(last.getByText("The Sketch didn't come out. The answer stands.")).toBeVisible();
   await expect(last.getByRole("heading", { name: "Badgers." })).toBeVisible();
   await last.getByText("The Sketch didn't come out.").scrollIntoViewIfNeeded();
   await shot(page, "phone-failed");
