@@ -88,6 +88,12 @@ describe("the Setup and what must be taught", () => {
     expect(taughtIn.map(([title]) => title)).toEqual(["Setting up", "All", "Two", "Three", "Four", "Five"]);
   });
 
+  test("a lesson given only the opening Rule of such a part gets the rest of it", async () => {
+    const lines = chapters(["Setup", "Burrows", "Acorns"], ["Player Turn", "Digging", "Paying", "Resting", "Peeking"], ["Combat Setup", "Lines", "Rows", "Wings"], ["Winning", "Last burrow"]);
+    const { taughtIn } = await taught({ lines, plan: { goal: "", lessons: [lesson("Fight", "concept", 7), lesson("Two", "turn", 3, 4), lesson("Three", "turn", 5), lesson("Four", "concept", 6), lesson("Five", "end", 10)] } });
+    expect(Object.fromEntries(taughtIn)["Fight"]).toEqual(["Lines", "Rows", "Wings"]);
+  });
+
   test("what follows a fight comes at the end of a plan", async () => {
     const { taughtIn } = await taught({ lines: more });
     expect(taughtIn.map(([title]) => title)).toEqual(["One", "Setting up", "Preparing each fight", "Two", "Three", "After the battle", "Four", "Five"]);
@@ -126,6 +132,12 @@ describe("a lesson", () => {
     { answer: "" },
   ])("has no check with %j", async (changes) => {
     expect(await check(changes)).toBeNull();
+  });
+
+  test("loses the numbers the model puts in its words", async () => {
+    const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards.", cites: [1] }];
+    const { lessons } = await taught({ lesson: { ...written, steps } });
+    expect(lessons[0]!.steps.map((step) => step.say)).toEqual(["Reset it.", "Draw cards."]);
   });
 
   test("keeps eight steps at most and drops an empty one", async () => {

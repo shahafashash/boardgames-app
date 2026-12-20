@@ -111,6 +111,9 @@ describe("writing a Tutorial", () => {
     const rule = await ids(maya, game);
 
     expect(done.goal).toBe("Keep your burrow.");
+    const [planned, ...lessons] = ollama.chats.map((body) => body.messages[0]!.content);
+    expect(planned).toMatch(/On winning:\n.*one burrow is left standing/);
+    expect(lessons.filter((prompt) => prompt.includes("This is setting up"))).toHaveLength(2);
     expect(done.lessons.map((one) => one.title)).toEqual(["The aim", "Getting ready", "Combat Setup", "Your turn", "The badgers", "Rewards", "Winning"]);
     expect(done.stages).toEqual(["Planning the lessons", ...done.lessons.map((one) => one.title), "Drawing the round"]);
     expect(done.done).toBe(done.stages.length);
@@ -143,7 +146,7 @@ describe("writing a Tutorial", () => {
   });
 
   test("draws the round in the order of the turn lessons", async () => {
-    const { maya, game } = await teaching();
+    const { maya, game, ollama } = await teaching();
     const done = await until(maya, game, "ready");
     const rule = await ids(maya, game);
 
@@ -155,6 +158,10 @@ describe("writing a Tutorial", () => {
       ],
       endsWhen: "one burrow is left",
     });
+    // A list of boxes is asked for each turn lesson, so that no side is left out.
+    const asked = ollama.chats.at(-1)!;
+    expect(Object.keys(asked.format.properties)).toEqual(["title", "part_1", "part_2", "ends_when"]);
+    expect(asked.messages[0]!.content).toContain('- "part_2": The badgers, from Rules');
   });
 
   test("cuts off a run of blank and keeps what was written", async () => {

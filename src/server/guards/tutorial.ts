@@ -16,8 +16,6 @@ export const LESSONS = { min: 5, max: 8 };
 export const STEPS = { min: 2, max: 8 };
 /** The most Rules the model's own choice may give a lesson. */
 export const LESSON_RULES = 14;
-/** The most Rules a lesson the app adds takes under one heading. */
-const ADDED_RULES = 10;
 const ROUND_BOXES = { min: 2, perPhase: 8 };
 const LABEL_MAX = 60;
 const CHOICES = 3;
@@ -128,8 +126,15 @@ function withSetup(lessons: Planned[], rules: Teachable[]) {
 function withNeeded(lessons: Planned[], rules: Teachable[]) {
   const taught = new Set(lessons.flatMap((lesson) => lesson.rules));
   for (const { kind, at, found, main } of needed(rules)) {
-    if (found.some((rule) => taught.has(rule.id))) continue;
-    const adds = main.rules.slice(0, ADDED_RULES).map((rule) => rule.id);
+    const adds = main.rules.slice(0, LESSON_RULES).map((rule) => rule.id);
+    const already = found.filter((rule) => taught.has(rule.id));
+    if (already.length) {
+      // Only the part's opening Rule, which is often no more than its heading: the rest goes with it.
+      const home = already.length === 1 && already[0] === main.rules[0] && lessons.find((lesson) => lesson.rules.includes(adds[0]!));
+      if (home) home.rules = unique([...home.rules, ...adds]);
+      adds.forEach((id) => taught.add(id));
+      continue;
+    }
     adds.forEach((id) => taught.add(id));
     const firstTurn = lessons.findIndex((lesson) => lesson.kind === "turn");
     const lastTurn = lastIndex(lessons, "turn");
@@ -205,7 +210,9 @@ const short = (value: unknown) => {
  */
 export function checkRound(written: string, rules: Teachable[], lessons: Planned[]): Round | null {
   const said = fields(closeJson(written));
-  const boxes: RoundStep[] = list(said.steps)
+  // Asked for in one list for each turn lesson; a box goes where its Rule is, whichever it was in.
+  const boxes: RoundStep[] = Object.values(said)
+    .flatMap(list)
     .map(fields)
     .flatMap((box) => {
       const rule = rules.find((one) => one.id === ruleNumbered(box.rule, rules));

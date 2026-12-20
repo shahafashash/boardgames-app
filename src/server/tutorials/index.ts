@@ -129,7 +129,7 @@ export function openTutorials(db: DatabaseSync, now: () => Date, { queue, ollama
     const given = rules.filter((rule) => turns.has(rule.id));
     // A round that can't be drawn is left out; the lessons stand without it.
     let round: Round | null = null;
-    if (given.length) await ask(roundAsk(game, given), (text) => (round = checkRound(text, given, plan.lessons)));
+    if (given.length) await ask(roundAsk(game, plan.lessons.filter((lesson) => lesson.kind === "turn"), given), (text) => (round = checkRound(text, given, plan.lessons)));
     return { sql: "round = ?, state = 'ready'", values: [round && JSON.stringify(round)] };
   }
 

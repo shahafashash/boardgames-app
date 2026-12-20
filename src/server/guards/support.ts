@@ -7,7 +7,7 @@
 export type Supplied = { id: number; text: string; correctedBy?: { id: number }[]; changes?: { id: number }[] };
 
 /** "[2]" or "[1, 3]": the prompt's numbering, which means nothing on a phone. */
-const MARKS = /\s*\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]/g;
+const MARKS = /\s*\[\s*\d+(?:\.\d+)*(?:\s*[,;–-]\s*\d+(?:\.\d+)*)*\s*\]/g;
 
 /** The model's words without the numbers it was given the Rules under. */
 export const clean = (text: unknown) => (typeof text === "string" ? text.replace(MARKS, "").trim() : "");
