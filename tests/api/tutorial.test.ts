@@ -77,8 +77,10 @@ async function teaching(changed?: Writes, options: Parameters<typeof readingTabl
   const ollama = await fakeOllama({ write: writer(changed) });
   onTestFinished(() => void ollama.close());
   const table = await readingTable({ ollama: { url: ollama.url, models: MODELS }, liveEveryMs: 20, ...options });
-  await attach(table.maya, table.game, rulebook(lines));
-  await read(table.maya, table.game);
+  if (lines.length) {
+    await attach(table.maya, table.game, rulebook(lines));
+    await read(table.maya, table.game);
+  }
   return { ...table, ollama };
 }
 
@@ -278,5 +280,34 @@ describe("writing a Tutorial", () => {
     await until(maya, game, "ready");
     await maya("POST", "/api/games/remove", { id: game });
     expect(await tutorial(maya, game)).toBeNull();
+  });
+
+  test("cuts a long book down to what the model can hold, keeping the Setup", async () => {
+    const chapters = Array.from({ length: 40 }, (_, c) => [
+      heading(`${c + 7}. A chapter of the long law, number ${c}, about rare things`, { page: 3 + c }),
+      item(`${c + 7}.1 Outer rule ${c}. ${"Moles seldom do this. ".repeat(3)}`, { page: 3 + c }),
+      ...Array.from({ length: 6 }, (_, i) => item(`${c + 7}.1.${i + 1} A very particular clause about a rare thing, number ${c} and ${i}. It hardly ever happens.`, { page: 3 + c })),
+    ]).flat();
+    const long = [book[0]!, item(`1.1 Burrows. ${"Deal every mole three burrows. ".repeat(900)}`), ...book.slice(2), ...chapters];
+    const { maya, game, ollama } = await teaching(undefined, {}, long);
+    await until(maya, game, "ready");
+
+    const [first, ...rest] = ollama.chats;
+    expect(first!.messages[0]!.content.length).toBeLessThan(18_000);
+    expect(first!.messages[0]!.content).toMatch(/^\[\d+\] .*Burrows/m);
+    const setup = rest.find((body) => body.messages[0]!.content.includes("Lesson: Getting ready."))!.messages[0]!.content;
+    expect(setup.length).toBeLessThan(19_000);
+    // The short Rule keeps all its words beside the long one.
+    expect(setup).toContain("Every mole takes two acorns from the middle pile.");
+  });
+
+  test("gives the model a corrected Rule with the errata that wins", async () => {
+    const { maya, game, ollama } = await teaching(async () => undefined, {}, []);
+    await maya("POST", `/api/rulebooks?game=${game}&name=Errata.pdf&kind=errata`, rulebook([item("3.1 Digging. Dig twice a turn, under your own burrows.")]), { "content-type": "application/pdf" });
+    await read(maya, game);
+    await attach(maya, game, rulebook(book));
+    await read(maya, game);
+    await until(maya, game, "ready");
+    expect(ollama.chats.some((body) => /Corrected by errata, which wins over the words above: .*Dig twice/.test(body.messages[0]!.content))).toBe(true);
   });
 });

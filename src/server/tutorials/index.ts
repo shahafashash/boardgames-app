@@ -110,8 +110,10 @@ export function openTutorials(db: DatabaseSync, now: () => Date, { queue, ollama
 
     if (!plan) {
       const all = teachable(rules);
-      const must = needed(all).map((one) => one.main.rules[0]!);
-      const shown = outline(all, new Set(must.map((rule) => rule.id)));
+      const parts = needed(all).map((one) => one.main.rules);
+      const must = parts.map((part) => part[0]!);
+      // However long the book, the Setup and what must be taught stay in sight.
+      const shown = outline(all, new Set([...all.filter(underSetup), ...parts.flat()].map((rule) => rule.id)));
       // Numbered as shown; a heading left out of a long book comes back with the Setup or a forced one.
       const found = await ask(planAsk(game, shown, must), (text) => checkPlan(text, shown));
       return found && { sql: "plan = ?", values: [JSON.stringify(found)] };
