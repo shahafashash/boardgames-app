@@ -70,15 +70,15 @@ const headings = (rule: Teachable) => [...rule.path, rule.title].map((title) => 
 export const underSetup = (rule: Teachable) => headings(rule).some((title) => SETUP.test(title));
 
 /** A heading and the Rules under it, in book order. */
-type Part = { title: string; rules: Teachable[] };
+type Part<T> = { title: string; rules: T[] };
 
 /**
  * For each thing that must be taught that this Game has: every part of the Rulebook about it, and
  * the one that says most.
  */
-export function needed(rules: Teachable[]) {
+export function needed<T extends Teachable>(rules: T[]) {
   return NEEDED.flatMap(({ kind, at, heading }) => {
-    const parts = new Map<string, Part>();
+    const parts = new Map<string, Part<T>>();
     for (const rule of rules) {
       if (underSetup(rule)) continue;
       const names = headings(rule);
@@ -91,7 +91,7 @@ export function needed(rules: Teachable[]) {
     }
     const [first, ...rest] = parts.values();
     if (!first) return [];
-    const weight = (part: Part) => part.rules.reduce((sum, rule) => sum + rule.text.length, 0);
+    const weight = (part: Part<T>) => part.rules.reduce((sum, rule) => sum + rule.text.length, 0);
     const main = rest.reduce((best, part) => (weight(part) > weight(best) ? part : best), first);
     return [{ kind, at, found: [first, ...rest].flatMap((part) => part.rules), main }];
   });
