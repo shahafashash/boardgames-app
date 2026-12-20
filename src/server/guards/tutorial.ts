@@ -110,6 +110,11 @@ function withSetup(lessons: Planned[], rules: Teachable[]) {
   const setups = lessons.filter((lesson) => lesson.kind === "setup");
   let home = setups.reduce<Planned | undefined>((best, lesson) => (!best || held(lesson) > held(best) ? lesson : best), undefined);
   if (!home) {
+    // A full plan gives up its last lesson about something else to make room.
+    if (lessons.length >= LESSONS.max) {
+      const spare = lastIndex(lessons, "concept");
+      lessons.splice(spare < 0 ? lessons.length - 1 : spare, 1);
+    }
     home = { title: "Setting up", teaches: "Set the game up.", kind: "setup", rules: [] };
     const at = lessons.findIndex((lesson) => lesson.kind !== "overview");
     lessons.splice(at < 0 ? lessons.length : at, 0, home);
