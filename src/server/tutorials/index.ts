@@ -125,11 +125,11 @@ export function openTutorials(db: DatabaseSync, now: () => Date, { queue, ollama
       const found = await ask(lessonAsk(game, next, given), (text) => checkLesson(text, given));
       return found && { sql: "lessons = ?", values: [JSON.stringify([...written, { ...next, rules: given.map((rule) => rule.id), ...found }])] };
     }
-    const turns = new Set(plan.lessons.filter((lesson) => lesson.kind === "turn").flatMap((lesson) => lesson.rules));
-    const given = rules.filter((rule) => turns.has(rule.id));
+    const turns = plan.lessons.filter((lesson) => lesson.kind === "turn");
+    const given = rules.filter((rule) => turns.some((lesson) => lesson.rules.includes(rule.id)));
     // A round that can't be drawn is left out; the lessons stand without it.
     let round: Round | null = null;
-    if (given.length) await ask(roundAsk(game, plan.lessons.filter((lesson) => lesson.kind === "turn"), given), (text) => (round = checkRound(text, given, plan.lessons)));
+    if (given.length) await ask(roundAsk(game, turns, given), (text) => (round = checkRound(text, given, turns)));
     return { sql: "round = ?, state = 'ready'", values: [round && JSON.stringify(round)] };
   }
 

@@ -52,7 +52,7 @@ export function closeJson(written: string): Record<string, unknown> | null {
     }
     try {
       const read: unknown = JSON.parse(text + (quoted ? '"' : "") + [...open].reverse().join(""));
-      return typeof read === "object" && read !== null ? (read as Record<string, unknown>) : null;
+      return Object(read) as Record<string, unknown>;
     } catch {
       text = text.slice(0, comma);
     }
@@ -70,7 +70,7 @@ const NEEDED = [
 ] as const;
 
 /** The headings a Rule sits under, and its own title. */
-const headings = (rule: Teachable) => [...rule.path, rule.title].map((title) => title.trim());
+const headings = (rule: Teachable) => [...rule.path, rule.title];
 
 /** Whether a Rule is under a Setup heading, or is one. */
 export const underSetup = (rule: Teachable) => headings(rule).some((title) => SETUP.test(title));
@@ -136,7 +136,7 @@ function withNeeded(lessons: Planned[], rules: Teachable[]) {
     const already = found.filter((rule) => taught.has(rule.id));
     if (already.length) {
       // Only the part's opening Rule, which is often no more than its heading: the rest goes with it.
-      const home = already.length === 1 && already[0] === main.rules[0] && lessons.find((lesson) => lesson.rules.includes(adds[0]!));
+      const home = already.length === 1 && lessons.find((lesson) => lesson.rules.includes(adds[0]!));
       if (home) home.rules = unique([...home.rules, ...adds]);
       adds.forEach((id) => taught.add(id));
       continue;
@@ -144,7 +144,7 @@ function withNeeded(lessons: Planned[], rules: Teachable[]) {
     adds.forEach((id) => taught.add(id));
     const firstTurn = lessons.findIndex((lesson) => lesson.kind === "turn");
     const lastTurn = lastIndex(lessons, "turn");
-    const place = at === "before-turns" ? Math.max(firstTurn, 0) : lastTurn < 0 ? lessons.length : lastTurn + 1;
+    const place = at === "before-turns" ? Math.max(firstTurn, 0) : lastTurn + 1;
     if (lessons.length < LESSONS.max) lessons.splice(place, 0, { title: main.title, teaches: `Know what the Rulebook says about ${main.title}.`, kind, rules: adds });
     else {
       const home = lessons[at === "before-turns" ? place : Math.max(lastTurn, 0)]!;
@@ -246,7 +246,6 @@ export function checkRound(written: string, rules: Teachable[], lessons: Planned
       return rule && label ? [{ label, rule: rule.id, page: rule.page }] : [];
     });
   const phases = lessons
-    .filter((lesson) => lesson.kind === "turn")
     .map((lesson) => ({ name: lesson.title, steps: boxes.filter((box) => lesson.rules.includes(box.rule)).slice(0, ROUND_BOXES.perPhase) }))
     .filter((phase) => phase.steps.length);
   if (phases.flatMap((phase) => phase.steps).length < ROUND_BOXES.min) return null;
