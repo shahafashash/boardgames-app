@@ -20,6 +20,12 @@ const ROUND_BOXES = { min: 2, perPhase: 8 };
 const LABEL_MAX = 60;
 const CHOICES = 3;
 
+/** This many blank characters in a row are no longer spacing. */
+const BLANK_RUN = 40;
+
+/** Whether the model has run away into blank, which it sometimes never leaves. */
+export const blankRun = (written: string) => written.length > BLANK_RUN && !written.slice(-BLANK_RUN).trim();
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const fields = (value: unknown) => Object(value) as Record<string, unknown>;
 
@@ -244,5 +250,6 @@ export function checkRound(written: string, rules: Teachable[], lessons: Planned
     .map((lesson) => ({ name: lesson.title, steps: boxes.filter((box) => lesson.rules.includes(box.rule)).slice(0, ROUND_BOXES.perPhase) }))
     .filter((phase) => phase.steps.length);
   if (phases.flatMap((phase) => phase.steps).length < ROUND_BOXES.min) return null;
-  return { title: short(said.title), phases, endsWhen: short(said.ends_when) };
+  // It goes round: back to the first of the turn lessons, whatever the model drew.
+  return { title: short(said.title), phases, repeats: phases[0]!.name, endsWhen: short(said.ends_when) };
 }

@@ -185,6 +185,58 @@ describe("which part of the Rulebook, and how much of it", () => {
   });
 });
 
+describe("the headings the app knows", () => {
+  const filler = ["Player Turn", "Digging", "Paying", "Resting", "Peeking", "Hiding", "Waving", "Napping", "Humming"] as [string, ...string[]];
+  const lessons = [lesson("Aim", "overview", 3), lesson("Mine", "turn", 4), lesson("A", "concept", 5), lesson("B", "concept", 6), lesson("End", "end", 7)];
+  const under = async (name: string) => (await taught({ lines: chapters([name, "Burrows", "Acorns"], filler), plan: { goal: "", lessons } })).taughtIn.map(([title]) => title);
+
+  test.each(["Setup", "Set up", "Set-up", "Game setup", "Setting up", "Setting up the game"])("takes %j for the Setup", async (name) => {
+    expect(await under(name)).toContain("Setting up");
+  });
+
+  test.each(["Solo setup rules", "A game setup", "Setting up the game table"])("does not take %j for the Setup", async (name) => {
+    expect(await under(name)).not.toContain("Setting up");
+  });
+
+  const added = async (name: string) => {
+    const lines = chapters(["Burrows", "One", "Two"], filler, [name, "Lines"]);
+    return (await taught({ lines, plan: { goal: "", lessons } })).taughtIn.map(([title]) => title).includes(name);
+  };
+
+  test.each([
+    "Combat Setup",
+    "Encounter set-up",
+    "Fight set up",
+    "Battle-setup",
+    "Round setup",
+    "Skirmish Setup",
+    "Set up a fight",
+    "Setting up an encounter",
+    "Setup for each round",
+    "Preparing the battle",
+    "Preparing for combat",
+    "End of Combat",
+    "End of an encounter",
+    "End of the fight",
+    "End of each battle",
+    "After combat",
+    "After a fight",
+    "After an encounter",
+    "After the battle",
+    "After each round",
+    "After the skirmish",
+    "Rewards",
+    "Reward",
+    "Combat Rewards",
+  ])("teaches what is under %j though the plan does not", async (name) => {
+    expect(await added(name)).toBe(true);
+  });
+
+  test.each(["End of round", "End of Turn", "Ascension Rewards", "Rewards of patience", "After dinner"])("leaves %j to the plan", async (name) => {
+    expect(await added(name)).toBe(false);
+  });
+});
+
 describe("a lesson", () => {
   const check = async (changes: object) => (await taught({ lesson: { ...written, check: { ...written.check, ...changes } } })).lessons[0]!.check;
 
@@ -204,7 +256,7 @@ describe("a lesson", () => {
   });
 
   test("loses the numbers the model puts in its words", async () => {
-    const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards (Rule 2) (Rules 3 and 4).", cites: [1] }];
+    const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards (Rule 2) (Rules 3 and 4) [ 1 – 2; 3-4 ] (Rules 5, 6 & 7)( Rule 8 – 9 ) [3.1.2].", cites: [1] }];
     const { lessons } = await taught({ lesson: { ...written, steps } });
     expect(lessons[0]!.steps.map((step) => step.say)).toEqual(["Reset it.", "Draw cards."]);
   });

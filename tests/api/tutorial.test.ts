@@ -156,6 +156,7 @@ describe("writing a Tutorial", () => {
         { name: "Your turn", steps: [{ label: "Dig", rule: rule["Digging"], page: 2 }, { label: "Pay an acorn", rule: rule["Paying"], page: 2 }] },
         { name: "The badgers", steps: [{ label: "A badger bites", rule: rule["Biting"], page: 2 }] },
       ],
+      repeats: "Your turn",
       endsWhen: "one burrow is left",
     });
     // A list of boxes is asked for each turn lesson, so that no side is left out.
@@ -257,7 +258,7 @@ describe("writing a Tutorial", () => {
     const ollama = await fakeOllama({ write: writer() });
     const { url } = ollama;
     await ollama.close();
-    const table = await readingTable({ ollama: { url, models: MODELS }, tutorialAwayMs: 20 });
+    const table = await readingTable({ ollama: { url, models: MODELS }, tutorialAwayMs: 100 });
     await attach(table.maya, table.game, rulebook(book));
     await read(table.maya, table.game);
     await new Promise((resolve) => setTimeout(resolve, 200));

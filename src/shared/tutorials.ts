@@ -26,7 +26,7 @@ export type Lesson = {
 export type RoundStep = { label: string; rule: number; page: number };
 
 /** The first round: a phase for each turn lesson, in their order, which is also the order it loops in. */
-export type Round = { title: string; phases: { name: string; steps: RoundStep[] }[]; endsWhen: string };
+export type Round = { title: string; phases: { name: string; steps: RoundStep[] }[]; repeats: string; endsWhen: string };
 
 /** Each part being written, in the order it is written: the plan, each lesson, then the round. */
 export type Tutorial = {

@@ -1,5 +1,6 @@
 // The model, which runs in Ollama. Everything that talks to Ollama goes through here.
 import type { Env } from "../data-dir.ts";
+import { blankRun } from "../guards/tutorial.ts";
 
 export const MODEL = "gemma4:12b";
 export const EMBED_MODEL = "qwen3-embedding:0.6b";
@@ -30,8 +31,6 @@ export type Ask = { messages: Message[]; format: object; maxTokens: number; cutB
 const TEMPERATURE = 0.2;
 /** The longest an answer may take before it counts as none. */
 const ANSWER_MS = 3 * 60 * 1000;
-/** This many blank characters in a row are no longer spacing. */
-const BLANK_RUN = 40;
 const LOAD_MS = 5 * 60 * 1000;
 const UNLOAD_MS = 10 * 1000;
 
@@ -114,7 +113,7 @@ export function openOllama(url: string, { model, embedModel }: Models) {
           if (!event.message?.content) continue;
           written += event.message.content;
           onText(written);
-          if (cutBlank && written.length > BLANK_RUN && !written.slice(-BLANK_RUN).trim()) {
+          if (cutBlank && blankRun(written)) {
             done = true;
             break reading;
           }

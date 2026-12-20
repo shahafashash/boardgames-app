@@ -13,11 +13,11 @@ import { useLive } from "../live";
 const left = (seconds: number) => `About ${Math.max(1, Math.round(seconds / 60))} min left`;
 
 /** The round as a flowchart Sketch, to draw. */
-const roundChart = ({ title, phases, endsWhen }: Round): Flowchart => ({
+const roundChart = ({ title, phases, repeats, endsWhen }: Round): Flowchart => ({
   kind: "flowchart",
   title,
   phases: phases.map(({ name, steps }) => ({ name, steps: steps.map(({ label, page }) => ({ label, decision: false, goTo: "", note: `p.${page}` })) })),
-  repeats: phases[0]?.name ?? "",
+  repeats,
   endsWhen,
 });
 
