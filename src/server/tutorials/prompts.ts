@@ -84,6 +84,7 @@ export function lessonAsk(game: string, { title, teaches, kind }: Planned, rules
 Lesson: ${title}. After it, the players can: ${teaches}
 Use ONLY the numbered Rules below. Do not add anything they don't say; if something the lesson needs is missing, say so in "not_covered" (else "").
 - "steps": 2 to 8 steps in the order the group would do or learn them. Each "say" is one or two plain sentences a teacher would read aloud, in your own words (no long quotes). Cite the numbers of the Rules that actually say it (not a title or heading Rule).${kind === "setup" ? "\n- This is setting up: the steps must get the table ready to play, covering every setup action in the Rules in their order (join short ones into one step). Leave out what isn't something to set up." : ""}
+- Rule numbers go in "cites" only, never in the words.
 - "try_it": one short thing the group does with the real components right now to practise this lesson (or "" if nothing fits).
 - "check": one multiple-choice question with 3 choices that tests the most important point, the right choice copied exactly as "answer", a one-sentence "why", and its Rule numbers.
 

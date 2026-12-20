@@ -110,6 +110,18 @@ describe("the Setup and what must be taught", () => {
     expect(lessons[6]!.rules).toHaveLength(1);
   });
 
+  test("a turn lesson takes the rest of the turn it teaches from, as far as a lesson holds", async () => {
+    const steps = Array.from({ length: 16 }, (_, i) => `Act ${i}`);
+    const lines = chapters(["Setup", "Burrows"], ["Player Turn", ...steps], ["Enemy Turn", "Biting", "Sleeping"], ["Winning", "Last burrow"]);
+    const lessons = [lesson("Aim", "overview", 20), lesson("Mine", "turn", 3), lesson("Theirs", "turn", 18), lesson("Extra", "concept", 4), lesson("End", "end", 20)];
+    const { taughtIn } = await taught({ lines, plan: { goal: "", lessons } });
+    const rules = Object.fromEntries(taughtIn);
+    expect(rules["Mine"]).toEqual(["Act 0", "Act 1", ...steps.slice(3, 15)]);
+    expect(rules["Theirs"]).toEqual(["Biting", "Sleeping"]);
+    expect(rules["Extra"]).toEqual(["Act 2"]);
+    expect(rules["Aim"]).toEqual(["Last burrow"]);
+  });
+
   test("a plan with no lesson about a turn is no plan", async () => {
     const lessons = five.map((one) => ({ ...one, kind: "concept" }));
     expect((await taught({ plan: { goal: "", lessons } })).state).toBe("failed");
@@ -135,7 +147,7 @@ describe("a lesson", () => {
   });
 
   test("loses the numbers the model puts in its words", async () => {
-    const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards.", cites: [1] }];
+    const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards (Rule 2) (Rules 3 and 4).", cites: [1] }];
     const { lessons } = await taught({ lesson: { ...written, steps } });
     expect(lessons[0]!.steps.map((step) => step.say)).toEqual(["Reset it.", "Draw cards."]);
   });

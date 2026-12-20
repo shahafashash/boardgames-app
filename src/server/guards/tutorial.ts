@@ -149,6 +149,26 @@ function withNeeded(lessons: Planned[], rules: Teachable[]) {
 }
 
 /**
+ * A turn lesson also takes what else is under the headings it teaches from: the model picks some of
+ * a turn's steps and leaves the rest.
+ */
+function withWholeTurns(lessons: Planned[], rules: Teachable[]) {
+  const heading = ({ documentId, path }: Teachable) => (path.length ? JSON.stringify([documentId, path]) : null);
+  const taught = new Set(lessons.flatMap((lesson) => lesson.rules));
+  for (const lesson of lessons.filter((one) => one.kind === "turn")) {
+    const headings = new Set(rules.filter((rule) => lesson.rules.includes(rule.id)).map(heading));
+    const missed = rules
+      .filter((rule) => !taught.has(rule.id) && heading(rule) !== null && headings.has(heading(rule)))
+      .map((rule) => rule.id)
+      .slice(0, Math.max(LESSON_RULES - lesson.rules.length, 0));
+    missed.forEach((id) => taught.add(id));
+    const held = new Set([...lesson.rules, ...missed]);
+    lesson.rules = rules.filter((rule) => held.has(rule.id)).map((rule) => rule.id);
+  }
+  return lessons;
+}
+
+/**
  * The plan to write lessons from. The model numbered the Rules from 1, in the order of `rules`.
  * Null when it isn't a plan: too few lessons with Rules, or none about a turn.
  */
@@ -165,7 +185,7 @@ export function checkPlan(written: string, rules: Teachable[]): Plan | null {
     .filter((lesson) => lesson.title && lesson.rules.length)
     .slice(0, LESSONS.max);
   if (lessons.length < LESSONS.min || !lessons.some((lesson) => lesson.kind === "turn")) return null;
-  return { goal: clean(said.goal), lessons: withNeeded(withSetup(lessons, rules), rules) };
+  return { goal: clean(said.goal), lessons: withWholeTurns(withNeeded(withSetup(lessons, rules), rules), rules) };
 }
 
 /** A choice or answer as compared: case, punctuation, spacing and a leading "B)" don't count. */
