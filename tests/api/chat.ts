@@ -28,7 +28,7 @@ export type ModelOptions = Parameters<typeof fakeOllama>[0];
 export async function askingTable({ model, lines = law, ...options }: { model?: ModelOptions; lines?: typeof law } & Partial<ServerOptions> = {}) {
   const ollama = await fakeOllama(model);
   onTestFinished(() => void ollama.close());
-  const table = await readingTable({ ollama: { url: ollama.url, models: MODELS }, reranker: fakeReranker, liveEveryMs: 20, ...options });
+  const table = await readingTable({ ollama: { url: ollama.url, models: MODELS }, reranker: fakeReranker, liveEveryMs: 20, ...options, limits: { fused: 0, ...options.limits } }); // The searches' own best join only where a test asks for them.
   if (lines.length) {
     await attach(table.maya, table.game, rulebook(lines));
     await read(table.maya, table.game);

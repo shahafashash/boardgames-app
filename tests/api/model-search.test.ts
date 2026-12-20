@@ -47,6 +47,13 @@ describe("the Rules a Question is answered from", () => {
     expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(7);
   });
 
+  test("what the two searches like best joins them even when the reranker likes it least", async () => {
+    const { maya, game } = await askingTable({ lines: many(12), limits: { best: 3, fused: 2 } });
+    const found = titles(await askAndHear(maya, game, "moles burrow [rerank:reverse]"));
+    expect(found).toHaveLength(5);
+    expect(found).toEqual(expect.arrayContaining(["Clause0", "Clause1"]));
+  });
+
   test("the numbers can be adjusted", async () => {
     const { maya, game } = await askingTable({ lines: many(12), limits: { best: 3 } });
     expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(3);
@@ -90,7 +97,7 @@ describe("how the model is asked", () => {
     await askAndHear(maya, game, "What pays for a dig?");
     await askAndHear(maya, game, "Who rules a tied burrow?", { expansions: [add] });
     const [first, second] = ollama.chats;
-    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0.2, num_ctx: 8192, num_predict: 900 } });
+    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0, num_ctx: 8192, num_predict: 900 } });
     expect(Object.keys(first!.format.properties)).toEqual(["quote", "verdict", "caption", "answer", "coverage", "body", "steps", "sum", "table", "sides", "cases", "cited", "answerable", "ask_back", "suggestion", "visual"]);
     expect(first!.format.properties.cited.items.maximum).toBe((first!.messages[1]!.content.match(/^\[\d+\]/gm) ?? []).length);
     expect(first!.messages[0]!.role).toBe("system");

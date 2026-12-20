@@ -21,6 +21,8 @@ export const LIMITS = {
   chapter: 8,
   /** The Rules the reranker picks. The quality check found the answering Rule seventh twice with six (#110). */
   best: 8,
+  /** How many of the two searches' very best also go in when the reranker ranks them lower. */
+  fused: 3,
   /** Further places for linked Rules it scores at least `linkedScore`. */
   linked: 2,
   linkedScore: 0.5,
@@ -123,6 +125,8 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
       // The best always goes in.
       const picked = [...best.slice(0, at.best), ...more.slice(0, at.linked)]
         .map((i) => pool[i]!)
+        .concat(candidates.slice(0, at.fused))
+        .filter((rule, i, all) => all.indexOf(rule) === i)
         .filter((rule, i) => (used += Math.min(rule.doc.length, TEXT_MAX)) <= at.room);
       const corrections = (rule: One) => links.get(rule.id)?.correctedBy ?? [];
       const changes = (rule: One) => links.get(rule.id)?.changes ?? [];

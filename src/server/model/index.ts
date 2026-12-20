@@ -26,7 +26,8 @@ export function ollamaUrl(host = "") {
 export type Message = { role: "system" | "user" | "assistant"; content: string };
 export type Ask = { messages: Message[]; format: object; maxTokens: number };
 
-const TEMPERATURE = 0.2;
+/** No dice in a ruling: the same Question is answered the same way, and the quality check can tell a change from luck (#110). */
+const TEMPERATURE = 0;
 /** The longest an answer may take before it counts as none. */
 const ANSWER_MS = 3 * 60 * 1000;
 const LOAD_MS = 5 * 60 * 1000;
