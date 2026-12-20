@@ -6,8 +6,8 @@
  */
 export type Supplied = { id: number; text: string; correctedBy?: { id: number }[]; changes?: { id: number }[] };
 
-/** "[2]" or "[1, 3]": the prompt's numbering, which means nothing on a phone. */
-const MARKS = /\s*\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]/g;
+/** "[2]", "[1, 3]" or "(Rule 2)": the prompt's numbering, which means nothing on a phone. */
+const MARKS = /\s*(?:\[\s*\d+(?:\.\d+)*(?:\s*[,;–-]\s*\d+(?:\.\d+)*)*\s*\]|\(\s*Rules?\s+\d+(?:\s*(?:,|and|&|–|-)\s*\d+)*\s*\))/g;
 
 /** The model's words without the numbers it was given the Rules under. */
 export const clean = (text: unknown) => (typeof text === "string" ? text.replace(MARKS, "").trim() : "");

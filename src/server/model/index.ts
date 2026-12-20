@@ -1,5 +1,6 @@
 // The model, which runs in Ollama. Everything that talks to Ollama goes through here.
 import type { Env } from "../data-dir.ts";
+import { blankRun } from "../guards/tutorial.ts";
 
 export const MODEL = "gemma4:12b";
 export const EMBED_MODEL = "qwen3-embedding:0.6b";
@@ -24,7 +25,8 @@ export function ollamaUrl(host = "") {
 }
 
 export type Message = { role: "system" | "user" | "assistant"; content: string };
-export type Ask = { messages: Message[]; format: object; maxTokens: number };
+/** `cutBlank` ends the writing at a long run of blank, which the model sometimes never leaves. */
+export type Ask = { messages: Message[]; format: object; maxTokens: number; cutBlank?: boolean };
 
 const TEMPERATURE = 0.2;
 /** The longest an answer may take before it counts as none. */
@@ -79,7 +81,7 @@ export function openOllama(url: string, { model, embedModel }: Models) {
      * Asks the model for JSON of a given shape and gives all it wrote, telling `onText` as it grows.
      * Thinking is off and the answer is kept close to the Rules.
      */
-    async chat({ messages, format, maxTokens }: Ask, signal: AbortSignal, onText: (soFar: string) => void) {
+    async chat({ messages, format, maxTokens, cutBlank }: Ask, signal: AbortSignal, onText: (soFar: string) => void) {
       const response = await fetch(`${url}/api/chat`, {
         method: "POST",
         body: JSON.stringify({
@@ -99,7 +101,8 @@ export function openOllama(url: string, { model, embedModel }: Models) {
       let buffer = "";
       let done = false;
       const text = new TextDecoder();
-      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      // Leaving the loop early drops the connection, and Ollama stops writing.
+      reading: for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
         const lines = (buffer += text.decode(chunk, { stream: true })).split("\n");
         buffer = lines.pop()!;
         for (const line of lines) {
@@ -110,6 +113,10 @@ export function openOllama(url: string, { model, embedModel }: Models) {
           if (!event.message?.content) continue;
           written += event.message.content;
           onText(written);
+          if (cutBlank && blankRun(written)) {
+            done = true;
+            break reading;
+          }
         }
       }
       if (!done) throw new Error("The model stopped before it finished.");

@@ -7,6 +7,8 @@ export type Step = {
   decision: boolean;
   /** The step or phase that "yes" leads to, or "". */
   goTo: string;
+  /** Where it is printed, if the box says so. */
+  note?: string;
 };
 
 export type Flowchart = {

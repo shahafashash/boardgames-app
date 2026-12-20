@@ -9,9 +9,7 @@ import { Contents } from "./contents";
 import { useDocuments } from "./documents";
 import { Reading } from "./reading";
 import { RuleSearch } from "./search";
-
-/** The Tutorial (#113) takes this place. */
-const notYet = { title: "No Tutorial yet", body: "Writing one isn't ready yet. Browse the Rules for now." };
+import { Learn } from "../tutorial/learn";
 
 export function RulebookSection({ section, game }: { section: "ask" | "rules" | "learn"; game: Game }) {
   const documents = useDocuments(game.id);
@@ -38,10 +36,7 @@ export function RulebookSection({ section, game }: { section: "ask" | "rules" | 
         ) : section === "ask" ? (
           <AskSection game={game} />
         ) : (
-          <div className="mx-auto max-w-md text-center">
-            <h2 className="font-sc text-[27px] font-bold leading-tight tracking-wide">{notYet.title}</h2>
-            <p className="mt-2 font-serif text-[18px] leading-snug text-muted">{notYet.body}</p>
-          </div>
+          <Learn gameId={game.id} />
         ))}
     </motion.div>
   );

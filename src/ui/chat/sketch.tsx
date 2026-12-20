@@ -26,6 +26,7 @@ function Flow({ chart }: { chart: Flowchart }) {
             {j > 0 && <Down />}
             <div className={`rounded-sm border-[1.5px] bg-white/35 px-2.5 py-1.5 text-center font-sans text-[14px] leading-snug ${step.decision ? "border-dashed border-[#8f241c]" : "border-page-ink/70"}`}>
               <span className="break-words">{step.label}</span>
+              {step.note && <span className="ml-2 whitespace-nowrap font-sc text-[12px] tracking-wider text-page-muted">{step.note}</span>}
               {step.goTo && <span className="mt-0.5 block break-words font-serif text-[13px] italic text-[#8f241c]">If yes: {step.goTo}</span>}
             </div>
           </div>
@@ -54,7 +55,7 @@ function Flow({ chart }: { chart: Flowchart }) {
 }
 
 /** A drawing with its title; to a screen reader, one picture said in words. */
-function Picture({ drawing }: { drawing: Drawing }) {
+export function Picture({ drawing }: { drawing: Drawing }) {
   return (
     <figure role="img" aria-label={describe(drawing)}>
       {drawing.title && <figcaption className="mb-2 text-center font-sc text-[17px] font-bold tracking-wide">{drawing.title}</figcaption>}

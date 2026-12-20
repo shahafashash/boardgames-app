@@ -235,6 +235,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       console.error(error);
       fail(id, "damaged");
     }
+    // Also when it failed: what was waiting for every document to be done with may go on.
+    ready?.();
   }
 
   /** Gives a draft's finished reading to the document it became. */
