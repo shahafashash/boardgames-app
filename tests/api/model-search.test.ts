@@ -22,7 +22,7 @@ describe("the Rules a Question is answered from", () => {
     expect(ollama.chats[0]!.messages.at(-1)!.content).not.toContain("oldest bird");
   });
 
-  test("are the six the reranker likes best, and up to two linked ones it also likes", async () => {
+  test("are the ones the reranker likes best, and up to two linked ones it also likes", async () => {
     const lines = [
       ...many(12),
       // Each refers to a clause above, and has the Question's words.
@@ -31,14 +31,20 @@ describe("the Rules a Question is answered from", () => {
       item("2.2 Beta. Moles in a burrow dig thrice, despite 1.2 above.", { page: 3 }),
       item("2.3 Gamma. Moles in a burrow never dig, despite 1.3 above.", { page: 3 }),
     ];
-    const { maya, game } = await askingTable({ lines, limits: { candidates: 12 } });
+    const { maya, game } = await askingTable({ lines, limits: { candidates: 12, best: 6 } });
     const question = await askAndHear(maya, game, "moles burrow");
     expect(question.found.length).toBe(8);
   });
 
   test("never more than the reranker's best when nothing is linked", async () => {
     const { maya, game } = await askingTable({ lines: many(12) });
-    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(6);
+    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(8);
+  });
+
+  test("leave out the least liked when together they would not fit the model's context", async () => {
+    const { maya, game } = await askingTable({ lines: many(12, "moles burrow ".repeat(300)) });
+    // Eight of 2400 characters are more than there is room for.
+    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(7);
   });
 
   test("the numbers can be adjusted", async () => {
@@ -97,7 +103,7 @@ describe("how the model is asked", () => {
   test("the Verdict is asked from the asker's side", async () => {
     const { maya, game, ollama } = await askingTable();
     await askAndHear(maya, game, "What pays for a dig?");
-    expect(ollama.chats[0]!.messages[0]!.content).toContain("if they or their team would lose by it, say that they lose");
+    expect(ollama.chats[0]!.messages[0]!.content).toContain("when their own side does what loses, they lose; when another side does it, the asker's side gains by it");
   });
 
   test("the Verdict can be asked for after the explanation instead, to compare the two", async () => {

@@ -9,8 +9,17 @@ export type Supplied = { id: number; text: string; correctedBy?: { id: number }[
 /** "[2]" or "[1, 3]": the prompt's numbering, which means nothing on a phone. */
 const MARKS = /\s*\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]/g;
 
+/** A Rule called by nothing but its number: without it, "Rule states" is no sentence. */
+const UNNAMED = /(?<!\b(?:the|a|this|that|these|those) )\brules?(?=\s*\[\s*\d)/gi;
+
+function named(word: string, at: number, text: string) {
+  const article = word.toLowerCase() === "rules" ? "the" : "a";
+  const opens = /(?:^|[.!?]\s+)$/.test(text.slice(0, at));
+  return `${opens ? article[0]!.toUpperCase() + article.slice(1) : article} ${word}`;
+}
+
 /** The model's words without the numbers it was given the Rules under. */
-export const clean = (text: unknown) => (typeof text === "string" ? text.replace(MARKS, "").trim() : "");
+export const clean = (text: unknown) => (typeof text === "string" ? text.replace(UNNAMED, named).replace(MARKS, "").trim() : "");
 
 /** The id of the Rule the model gave this number to, if it was given one. */
 export const ruleNumbered = (number: unknown, rules: Supplied[]) => (Number.isInteger(number) ? rules[(number as number) - 1]?.id : undefined);

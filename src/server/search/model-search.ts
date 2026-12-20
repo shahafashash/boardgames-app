@@ -19,11 +19,13 @@ export const LIMITS = {
   extra: 30,
   /** How many of a named chapter's Rules join. */
   chapter: 8,
-  /** The Rules the reranker picks. */
-  best: 6,
+  /** The Rules the reranker picks. The quality check found the answering Rule seventh twice with six (#110). */
+  best: 8,
   /** Further places for linked Rules it scores at least `linkedScore`. */
   linked: 2,
   linkedScore: 0.5,
+  /** The most characters of picked Rules the model is given: more would push its instructions out of context. */
+  room: 18_000,
   /** The most general Rules added because a picked Rule changes them. */
   general: 2,
 };
@@ -117,7 +119,11 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
       const scored = await scores(question, pool);
       const best = order(scored);
       const more = best.slice(at.best).filter((i) => linked.has(pool[i]!.id) && scored[i]! >= at.linkedScore);
-      const picked = [...best.slice(0, at.best), ...more.slice(0, at.linked)].map((i) => pool[i]!);
+      let used = 0;
+      // The best always goes in.
+      const picked = [...best.slice(0, at.best), ...more.slice(0, at.linked)]
+        .map((i) => pool[i]!)
+        .filter((rule, i) => (used += Math.min(rule.doc.length, TEXT_MAX)) <= at.room);
       const corrections = (rule: One) => links.get(rule.id)?.correctedBy ?? [];
       const changes = (rule: One) => links.get(rule.id)?.changes ?? [];
       // An exception is read with the general Rule it changes, and errata wins: whatever corrects a
