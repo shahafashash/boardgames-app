@@ -11,6 +11,8 @@ import { freePort } from "../fakes/ports.ts";
 import { fakeTools } from "../fakes/tools.ts";
 
 const docling = [process.execPath, fileURLToPath(new URL("../fakes/docling.mjs", import.meta.url))];
+// Never the project's real reranker, which loads where tools/.venv is installed.
+const reranker = [process.execPath, fileURLToPath(new URL("../fakes/reranker.mjs", import.meta.url))];
 
 test("Ctrl+C while a Rulebook is being read leaves it to be read next time", async () => {
   test.setTimeout(120_000);
@@ -20,7 +22,7 @@ test("Ctrl+C while a Rulebook is being read leaves it to be read next time", asy
   const port = await freePort();
   // Docling's stand-in waits for a file that never comes.
   const hold = join(dataDir, "never");
-  const env = { ...process.env, ...tools.env, OLLAMA_HOST: model.url, GAMENIGHT_DATA_DIR: dataDir, GAMENIGHT_PORT: String(port), GAMENIGHT_NAME: "testnight", GAMENIGHT_DOCLING: JSON.stringify(docling) };
+  const env = { ...process.env, ...tools.env, OLLAMA_HOST: model.url, GAMENIGHT_DATA_DIR: dataDir, GAMENIGHT_PORT: String(port), GAMENIGHT_NAME: "testnight", GAMENIGHT_DOCLING: JSON.stringify(docling), GAMENIGHT_RERANKER: JSON.stringify(reranker) };
   // In a process group of its own, so that it can be interrupted the way Terminal does it: all of the group at once.
   const command = spawn(process.execPath, ["bin/gamenight.js"], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let output = "";
@@ -47,7 +49,7 @@ test("Ctrl+C while a Rulebook is being read leaves it to be read next time", asy
     process.kill(-command.pid!, "SIGINT");
     expect(await exited).toBe(0);
 
-    const next = await startServer({ dataDir, host: "127.0.0.1", docling });
+    const next = await startServer({ dataDir, host: "127.0.0.1", docling, reranker });
     try {
       expect((await documents(next.url))[0]).toMatchObject({ state: "reading", problem: null });
     } finally {

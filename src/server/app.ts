@@ -31,6 +31,7 @@ import { rulebookRoutes } from "./rulebooks/routes.ts";
 import { openRuleSearch } from "./search/index.ts";
 import { openModelSearch, type Limits } from "./search/model-search.ts";
 import { searchRoutes } from "./search/routes.ts";
+import { openSketches, sketchesMigrations } from "./sketches/index.ts";
 import { openVectors, searchMigrations } from "./search/vectors.ts";
 
 export type ServerOptions = {
@@ -71,7 +72,7 @@ export type ServerOptions = {
 };
 
 /** Every module's steps, in the order a database takes them. */
-export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations];
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations, ...sketchesMigrations];
 
 export async function startServer({
   dataDir,
@@ -128,6 +129,7 @@ export async function startServer({
     answers: openAnswers({ search, ollama: model, verdictLast }),
     queue,
     keeper,
+    sketches: openSketches(db, now, { queue, ollama: model, rulebooks, changed: () => live.changed() }),
     nameOf: (gameId) => library.find(gameId)?.name,
     changed: () => live.changed(),
     changes: rulebooks.changes,

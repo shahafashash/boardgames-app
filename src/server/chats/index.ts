@@ -6,6 +6,7 @@ import type { Earlier, openAnswers, Outcome } from "../answers/index.ts";
 import type { Migration } from "../db.ts";
 import type { openKeeper } from "../model/keeper.ts";
 import type { openModelQueue } from "../queue/index.ts";
+import type { openSketches } from "../sketches/index.ts";
 import { matches, vectorsFor, type Vectors } from "./asked-before.ts";
 import type { Flagged } from "./export.ts";
 
@@ -58,6 +59,8 @@ type Parts = {
   queue: ReturnType<typeof openModelQueue>;
   /** Whether the model is up, and starting it again when it is not. */
   keeper: Pick<ReturnType<typeof openKeeper>, "alive" | "start" | "awake" | "woke">;
+  /** The pictures under answers. */
+  sketches: ReturnType<typeof openSketches>;
   /** The Game's name, or nothing when it is gone. */
   nameOf: (gameId: number) => string | undefined;
   /** Something a phone may be showing is different. */
@@ -79,7 +82,7 @@ export type Asked = {
   expansions: { id: number; name: string }[];
 };
 
-export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, keeper, nameOf, changed, changes, vectors }: Parts) {
+export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, keeper, sketches, nameOf, changed, changes, vectors }: Parts) {
   // A Question the last run didn't finish will get no answer now.
   db.prepare("UPDATE questions SET state = CASE WHEN partial IS NULL THEN 'failed' ELSE 'stopped' END WHERE state IN ('queued', 'searching', 'waking', 'writing')").run();
 
@@ -118,6 +121,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       seconds: row.seconds as number | null,
       ahead: last ? { count: before.length, by: last.label ?? null } : null,
       follows: row.follows === null ? null : Number(row.follows),
+      sketch: sketches.of(id),
       // Before it was recorded, a link is taken to have been a follow-up.
       followed: row.follows !== null && row.followed !== 0,
       flagged: row.flagged_by === null ? null : { by: String(row.flagged_by) },
@@ -183,6 +187,10 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
     // Stopped with the app: the database is closing, and the next start tidies up.
     if (signal.aborted && signal.reason !== "member" && !("answer" in outcome)) return;
     ended(id, Math.round((now().getTime() - started) / 1000), signal.aborted && !("answer" in outcome) ? { stopped: true } : outcome);
+    // The answer is out: its Sketch follows.
+    // Its Game may have been removed meanwhile, and the Question with it.
+    const kept = db.prepare("SELECT * FROM questions WHERE id = ?").get(id) as Row | undefined;
+    if ("answer" in outcome && kept) sketches.answered({ questionId: id, game, text, answer: outcome.answer, found: question(kept, unchanged).found });
   }
 
   function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null, by: string) {

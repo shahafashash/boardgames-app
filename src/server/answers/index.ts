@@ -4,6 +4,7 @@ import { BODIES, COVERAGES, SKETCH_KINDS, headline, type Answer, type Unfinished
 import { checkAnswer, clean, findQuote } from "../guards/index.ts";
 import type { openOllama } from "../model/index.ts";
 import type { ModelRule, openModelSearch } from "../search/model-search.ts";
+import { pointsBack } from "../sketches/kinds.ts";
 import { field } from "./partial.ts";
 
 /** The most the model may write for one answer. */
@@ -72,7 +73,7 @@ If the Rules do not answer the Question (all but "full"): set answerable=false, 
 "suggestion" is "" when the Rules answer the Question.
 "ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question. If the Member is replying to your question back, never ask back again: answer.
 
-"visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show.`;
+"visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show. When the Member asks for a picture, a drawing, a chart or a Sketch, "visual" is never "none".`;
 
 /** An exchange an earlier Question had: what was asked, what it was told, and the Rules it was written from. */
 export type Earlier = { question: string; answer: Answer; found: number[] };
@@ -128,7 +129,8 @@ export function openAnswers({ search, ollama, verdictLast = false }: Parts) {
         let rules: ModelRule[] | undefined;
         // A follow-up is searched for along with the Question before it, but only if it is about the same
         // Rules as that answer: a Question on its own is tried first, and a reply to a question back has no Rules of its own.
-        if (last && !replying(history)) {
+        // "Draw that" says nothing by itself, so it is never read alone.
+        if (last && !replying(history) && !pointsBack(about.text)) {
           rules = await search.find(about.gameId, about.text, signal);
           if (!rules.some((rule) => last.found.includes(rule.id))) history = [];
         }
