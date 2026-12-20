@@ -53,6 +53,7 @@ export async function trial(dataDir: string, { appDir, env = process.env }: { ap
       port: 0,
       pages: (req, res) => void handle(req, res),
       docling: waitingReader,
+      writeTutorials: false,
       interfaces: () => ({}),
       say: () => {},
     });
