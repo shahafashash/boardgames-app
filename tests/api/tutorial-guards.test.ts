@@ -128,6 +128,63 @@ describe("the Setup and what must be taught", () => {
   });
 });
 
+describe("which part of the Rulebook, and how much of it", () => {
+  const turn = ["Player Turn", "Digging", "Paying", "Resting", "Peeking", "Hiding", "Waving"] as [string, ...string[]];
+  const end = ["Winning", "Last burrow", "Ties"] as [string, ...string[]];
+  const names = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}`);
+
+  test.each([
+    ["the second says more", ["Lines"], ["Rows", "Wings"], "Round set-up"],
+    ["they say as much", ["Lines"], ["Rows"], "Combat Setup"],
+  ])("of two parts about setting up a fight, when %s", async (_, one, two, title) => {
+    const lines = chapters(["Setup", "Burrows"], turn, ["Combat Setup", ...(one as [string])], ["Round set-up", ...(two as [string])], end);
+    const { taughtIn } = await taught({ lines, plan: { goal: "", lessons: [lesson("Aim", "overview", 2), lesson("Mine", "turn", 3), lesson("A", "concept", 4), lesson("B", "concept", 5), lesson("End", "end", 6)] } });
+    expect(taughtIn.map(([name]) => name)).toContain(title);
+    expect(taughtIn.map(([name]) => name)).not.toContain(title === "Combat Setup" ? "Round set-up" : "Combat Setup");
+  });
+
+  test("a Game with no Setup heading is given no setup lesson", async () => {
+    const lines = chapters(turn, end, ["Extras", "Shouting", "Singing"]);
+    const { taughtIn } = await taught({ lines, plan: { goal: "", lessons: [lesson("Aim", "overview", 7), lesson("Mine", "turn", 1), lesson("A", "concept", 9), lesson("B", "concept", 10), lesson("End", "end", 8)] } });
+    expect(taughtIn.map(([name]) => name)).toEqual(["Aim", "Mine", "A", "B", "End"]);
+  });
+
+  test("every Setup Rule is in the setup lesson, however many, while the model's own choice is capped", async () => {
+    const lines = chapters(["Setup", ...(names(16, "Lay") as [string])], turn, end, ["Extras", ...(names(16, "Extra") as [string])]);
+    const lessons = [lesson("Aim", "overview", 23), lesson("Ready", "setup", 1, 24), lesson("Mine", "turn", 17), lesson("Lots", "concept", ...Array.from({ length: 16 }, (_, i) => 25 + i)), lesson("End", "end", 24)];
+    const { taughtIn } = await taught({ lines, plan: { goal: "", lessons } });
+    const rules = Object.fromEntries(taughtIn);
+    expect(rules["Ready"]).toEqual(names(16, "Lay"));
+    expect(rules["Lots"]).toEqual(names(14, "Extra"));
+  });
+
+  test("an added part is capped, and a part taught past its opening is left as planned", async () => {
+    const lines = chapters(["Setup", "Burrows"], turn, ["Combat Setup", ...(names(16, "Line") as [string])], ["Rewards", "Spoils", "Trophies", "Medals"], end);
+    const rewards = 24;
+    const base = [lesson("Aim", "overview", 27), lesson("Mine", "turn", 2), lesson("A", "concept", 3), lesson("B", "concept", 4), lesson("End", "end", 28)];
+    const fresh = await taught({ lines, plan: { goal: "", lessons: base } });
+    expect(Object.fromEntries(fresh.taughtIn)["Combat Setup"]).toEqual(names(14, "Line"));
+    expect(fresh.lessons.find((one) => one.title === "Rewards")!.teaches).toBe("Know what the Rulebook says about Rewards.");
+
+    for (const chosen of [[rewards, rewards + 1], [rewards + 1]]) {
+      const { taughtIn } = await taught({ lines, plan: { goal: "", lessons: [...base, lesson("Loot", "concept", ...chosen)] } });
+      expect(Object.fromEntries(taughtIn)["Loot"]).toHaveLength(chosen.length);
+    }
+  });
+
+  test("of two setup lessons holding as much, the first takes all of the Setup", async () => {
+    const { taughtIn } = await taught({ plan: { goal: "", lessons: [lesson("Early", "setup", 1), lesson("Late", "setup", 2), ...five.slice(1)] } });
+    expect(Object.fromEntries(taughtIn)["Early"]).toEqual(["Burrows", "Acorns"]);
+  });
+
+  test("a full plan with nothing to spare gives up its last lesson for the setup", async () => {
+    const lessons = [lesson("A", "overview", 9), ...Array.from({ length: 6 }, (_, i) => lesson(`T${i}`, "turn", 3 + i)), lesson("Z", "end", 10)];
+    const { taughtIn, lessons: done } = await taught({ plan: { goal: "", lessons } });
+    expect(taughtIn.map(([name]) => name)).toEqual(["A", "Setting up", "T0", "T1", "T2", "T3", "T4", "T5"]);
+    expect(done[1]!.teaches).toBe("Set the game up.");
+  });
+});
+
 describe("a lesson", () => {
   const check = async (changes: object) => (await taught({ lesson: { ...written, check: { ...written.check, ...changes } } })).lessons[0]!.check;
 
@@ -150,6 +207,24 @@ describe("a lesson", () => {
     const steps = [{ say: "Reset it [3.1, 3.2].", cites: [1] }, { say: "Draw [2] cards (Rule 2) (Rules 3 and 4).", cites: [1] }];
     const { lessons } = await taught({ lesson: { ...written, steps } });
     expect(lessons[0]!.steps.map((step) => step.say)).toEqual(["Reset it.", "Draw cards."]);
+  });
+
+  test.each([
+    ["Once - a turn!", ["Twice", "Once a turn", "Never"], "Once a turn"],
+    ["Goon", ["Stay", "Go on", "Never"], null],
+    ["plan now", ["Plan a) now", "Stay", "Never"], null],
+  ])("reads the answer %j as words", async (answer, choices, named) => {
+    expect((await check({ choices, answer }))?.answer ?? null).toBe(named);
+  });
+
+  const start = '{"steps":[{"say":"First.","cites":[1]},{"say":"Second.","cites":[1]}';
+  test.each([
+    ["in the middle of a third step", `${start},{"say":"Third.","cites":[1`, ["First.", "Second.", "Third."]],
+    ["inside words with quotes and brackets", `${start},{"say":"He says \\"go}]\\", then, {stop`, ["First.", "Second.", 'He says "go}]", then, {stop']],
+    ["inside words, at a line's end", `${start},{"say":"Third, and\n`, ["First.", "Second.", "Third, and"]],
+  ])("cut off %s is closed", async (_, cut, said) => {
+    const { lessons } = await taught({ lesson: cut as unknown as typeof written });
+    expect(lessons[0]!.steps.map((step) => step.say)).toEqual(said);
   });
 
   test("keeps eight steps at most and drops an empty one", async () => {
@@ -191,6 +266,12 @@ describe("the round", () => {
     expect(round!.phases.map((phase) => [phase.name, phase.steps.length])).toEqual([["Two", 8]]);
     expect(round!.phases[0]!.steps[0]!.label).toHaveLength(60);
     expect(round!.phases[0]!.steps[0]!.label.endsWith("…")).toBe(true);
+  });
+
+  test("of two boxes is drawn, and a label that just fits is whole", async () => {
+    const label = "x".repeat(60);
+    const { round } = await taught({ round: { ...boxes, steps: [{ label, rule: 1 }, { label: "Pay", rule: 2 }] } });
+    expect(round!.phases[0]!.steps.map((box) => box.label)).toEqual([label, "Pay"]);
   });
 
   test("of one box is not drawn", async () => {

@@ -3,13 +3,23 @@
 import { useState } from "react";
 import { BookOpen, Check, GraduationCap, Hand, Map as MapIcon, Sparkles, Swords } from "lucide-react";
 import { motion } from "motion/react";
-import { roundChart, type Lesson, type Tutorial } from "@/shared/tutorials";
+import type { Flowchart } from "@/shared/sketches";
+import type { Lesson, Round, Tutorial } from "@/shared/tutorials";
 import { call, CANT_REACH } from "../api";
 import { Picture } from "../chat/sketch";
 import { BigButton } from "../kit";
 import { useLive } from "../live";
 
 const left = (seconds: number) => `About ${Math.max(1, Math.round(seconds / 60))} min left`;
+
+/** The round as a flowchart Sketch, to draw. */
+const roundChart = ({ title, phases, endsWhen }: Round): Flowchart => ({
+  kind: "flowchart",
+  title,
+  phases: phases.map(({ name, steps }) => ({ name, steps: steps.map(({ label, page }) => ({ label, decision: false, goTo: "", note: `p.${page}` })) })),
+  repeats: phases[0]?.name ?? "",
+  endsWhen,
+});
 
 function Plain({ title, children }: { title: string; children: React.ReactNode }) {
   return (

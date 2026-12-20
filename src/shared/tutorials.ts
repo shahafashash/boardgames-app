@@ -1,5 +1,4 @@
 // A Tutorial as phones see it: what the model wrote from the Rulebook, after the app's checks.
-import type { Flowchart } from "./sketches.ts";
 
 export const LESSON_KINDS = ["overview", "setup", "turn", "concept", "end"] as const;
 export type LessonKind = (typeof LESSON_KINDS)[number];
@@ -49,12 +48,3 @@ export type Tutorial = {
 
 export const PLAN_STAGE = "Planning the lessons";
 export const ROUND_STAGE = "Drawing the round";
-
-/** The round as a flowchart Sketch, to draw. */
-export const roundChart = ({ title, phases, endsWhen }: Round): Flowchart => ({
-  kind: "flowchart",
-  title,
-  phases: phases.map(({ name, steps }) => ({ name, steps: steps.map(({ label, page }) => ({ label, decision: false, goTo: "", note: `p.${page}` })) })),
-  repeats: phases[0]?.name ?? "",
-  endsWhen,
-});
