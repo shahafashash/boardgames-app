@@ -31,6 +31,21 @@ const flow = {
   repeats: "Count",
   ends_when: "the burrows are full",
 };
+const scene = {
+  title: "A burrow at dusk",
+  rows: [
+    { name: "Hand", objects: [{ id: "deck", type: "pile", label: "Draw pile", count: 12 }, { id: "hand", type: "card", label: "Hand", count: 3 }] },
+    { name: "Board", objects: [{ id: "clearing", type: "clearing", label: "Fox clearing" }, { id: "w", type: "warrior", label: "Moles", count: 4 }] },
+  ],
+  arrows: [{ from: "deck", to: "hand", label: "draw" }],
+};
+const anatomy = {
+  title: "A faction board",
+  parts: [
+    { label: "Reserve", region: "left", note: "Warriors not yet placed" },
+    { label: "Track", region: "top", note: "Counts points" },
+  ],
+};
 const table = { title: "Clans", columns: ["Clan", "Ties"], rows: [["Moles", "No ruler"], ["Badgers", "Rule"]] };
 
 const withVisual = (kind: string) => ({ ...base, visual: { kind, brief: "how a burrow is ruled" } });
@@ -108,7 +123,7 @@ describe("a Sketch under an answer", () => {
   test("no Sketch where nothing is ruled, none wanted, or a kind the app can't draw yet", async () => {
     let said: object = base;
     const made = await askingTable({ model: { write: () => said } });
-    for (const next of [base, withVisual("scene"), { ...withVisual("flowchart"), answerable: false, coverage: "gap", verdict: "" }]) {
+    for (const next of [base, withVisual("none"), { ...withVisual("flowchart"), answerable: false, coverage: "gap", verdict: "" }]) {
       said = next;
       const question = await askAndHear(made.maya, made.game, "Who rules a tied burrow?");
       expect(question.sketch).toBeNull();
@@ -211,15 +226,16 @@ describe("asking for a Sketch", () => {
     expect(wanted("How does digging go?", { kind: "verdict", sketch: sketch("none") })).toBeNull();
     expect(wanted("Compare them", { kind: "verdict", sketch: sketch("none") })).toBeNull();
     expect(wanted("How does digging go?", { kind: "caption", sketch: sketch("grid") })).toBe("grid");
-    expect(wanted("Draw the table", { kind: "verdict", sketch: sketch("scene") })).toBeNull();
-    expect(wanted("Draw the card", { kind: "verdict", sketch: sketch("anatomy") })).toBeNull();
+    expect(wanted("How is the table set?", { kind: "verdict", sketch: sketch("scene") })).toBe("scene");
+    expect(wanted("What is on the card?", { kind: "caption", sketch: sketch("anatomy") })).toBe("anatomy");
+    expect(wanted("How is the table set?", { kind: "not-covered", sketch: sketch("scene") })).toBeNull();
     expect(wanted("Draw it", { kind: "not-covered", sketch: sketch("flowchart") })).toBeNull();
     expect(wanted("Draw it", { kind: "ask-back", sketch: sketch("flowchart") })).toBeNull();
   });
 });
 
 describe("what may be drawn", () => {
-  const check = (said: unknown, kind: "flowchart" | "grid" = "flowchart") => checkDrawing(kind, typeof said === "string" ? said : JSON.stringify(said));
+  const check = (said: unknown, kind: "flowchart" | "grid" | "scene" | "anatomy" = "flowchart") => checkDrawing(kind, typeof said === "string" ? said : JSON.stringify(said));
   const steps = (...labels: string[]) => labels.map((label) => ({ label }));
 
   test("a flowchart needs two steps, and empty steps and phases are left out", () => {
@@ -294,6 +310,95 @@ describe("what may be drawn", () => {
       "Flowchart. night. Dig: Dig, then Rest.",
     );
     expect(inWords({ kind: "grid", ...table })).toBe("Comparison. Clans. Moles, Ties: No ruler. Badgers, Ties: Rule.");
+  });
+});
+
+describe("a table scene and the parts of a component", () => {
+  const check = (said: unknown, kind: "scene" | "anatomy") => checkDrawing(kind, typeof said === "string" ? said : JSON.stringify(said));
+
+  test("a scene and a component are drawn from their own shapes, under a Verdict or a Caption", async () => {
+    const made = await sketching({ said: withVisual("scene"), drawn: scene });
+    const first = await askAndDraw(made.maya, made.game, "How is a burrow set up?");
+    expect(first.sketch).toMatchObject({ state: "ready", drawing: { kind: "scene", title: "A burrow at dusk" } });
+    expect(Object.keys(made.ollama.chats.at(-1)!.format.properties)).toEqual(["title", "rows", "arrows"]);
+
+    const parts = await sketching({ said: { ...withVisual("anatomy"), verdict: "", caption: "A faction board" }, drawn: anatomy });
+    const second = await askAndDraw(parts.maya, parts.game, "What is on a faction board?");
+    expect(second.answer).toMatchObject({ kind: "caption" });
+    expect(second.sketch).toMatchObject({ state: "ready", drawing: { kind: "anatomy", parts: [{ label: "Reserve", region: "left" }, { label: "Track", region: "top" }] } });
+    expect(Object.keys(parts.ollama.chats.at(-1)!.format.properties)).toEqual(["title", "parts"]);
+  });
+
+  test("a scene keeps its rows, counts and arrows, and is cut to what a phone holds", () => {
+    expect(check(scene, "scene")).toEqual({
+      kind: "scene",
+      title: "A burrow at dusk",
+      rows: [
+        { name: "Hand", objects: [{ type: "pile", label: "Draw pile", count: 12 }, { type: "card", label: "Hand", count: 3 }] },
+        { name: "Board", objects: [{ type: "clearing", label: "Fox clearing", count: 0 }, { type: "warrior", label: "Moles", count: 4 }] },
+      ],
+      arrows: [{ from: "Draw pile", to: "Hand", label: "draw" }],
+    });
+    const object = (i: number) => ({ id: `o${i}`, type: "card", label: `Card ${i}` });
+    const big = check({ rows: Array.from({ length: 6 }, () => ({ name: "Row", objects: Array.from({ length: 8 }, (_, i) => object(i)) })), arrows: Array.from({ length: 12 }, (_, i) => ({ from: "o0", to: "o1", label: `l${i}` })) }, "scene") as {
+      rows: { objects: unknown[] }[];
+      arrows: unknown[];
+    };
+    expect(big.rows).toHaveLength(4);
+    expect(big.rows[0]!.objects).toHaveLength(6);
+    expect(big.arrows).toHaveLength(8);
+  });
+
+  test("an object of a kind nobody knows is still drawn, and an arrow to nothing is left out", () => {
+    const drawn = check(
+      {
+        rows: [{ name: "", objects: [{ id: "A", type: "Spaceship", label: "Odd thing", count: -2 }, { id: "b", type: "DIE", label: "Die", count: 2.7 }, { id: "c", type: "token", label: "" }, null] }, { name: "x", objects: [] }, "no"],
+        arrows: [{ from: "a", to: "B", label: "rolls" }, { from: "a", to: "zzz" }, { from: "zzz", to: "b" }, { from: "a", to: "a" }, { from: "a", to: "b", label: "rolls" }, null, { to: "a" }],
+      },
+      "scene",
+    );
+    expect(drawn).toMatchObject({
+      rows: [{ objects: [{ type: "other", label: "Odd thing", count: 0 }, { type: "die", label: "Die", count: 2 }] }],
+      arrows: [{ from: "Odd thing", to: "Die", label: "rolls" }],
+    });
+    expect((drawn as { arrows: unknown[] }).arrows).toHaveLength(1);
+  });
+
+  test("a scene with no object, or nothing drawn at all, is no drawing", () => {
+    expect(check("nonsense", "scene")).toBeNull();
+    expect(check({ rows: [{ objects: [{ id: "a", type: "card", label: "" }] }] }, "scene")).toBeNull();
+    expect(check({ rows: "no" }, "scene")).toBeNull();
+    expect(check({}, "scene")).toBeNull();
+  });
+
+  test("an arrow goes to the first object that has the name", () => {
+    const drawn = check({ rows: [{ objects: [{ id: "x", type: "card", label: "Card" }, { id: "x", type: "card", label: "Card again" }, { type: "pile", label: "Pile" }] }], arrows: [{ from: "x", to: "Pile" }] }, "scene");
+    expect(drawn).toMatchObject({ arrows: [{ from: "Card", to: "Pile" }] });
+  });
+
+  test("a component is its parts by region, each with its note", () => {
+    expect(check(anatomy, "anatomy")).toEqual({
+      kind: "anatomy",
+      title: "A faction board",
+      parts: [
+        { label: "Reserve", region: "left", note: "Warriors not yet placed" },
+        { label: "Track", region: "top", note: "Counts points" },
+      ],
+    });
+    const drawn = check({ parts: [{ label: "Hub", region: "MIDDLE", note: "" }, { label: "Edge", region: " Bottom " }, { label: "", region: "top" }, null, { label: "x".repeat(200), region: "top" }] }, "anatomy") as { parts: any[] };
+    expect(drawn.parts.map((part) => [part.label.slice(0, 5), part.region, part.note])).toEqual([["Hub", "center", ""], ["Edge", "bottom", ""], ["xxxxx", "top", ""]]);
+    expect(check({ parts: [{ label: "Alone", region: "top" }] }, "anatomy")).toBeNull();
+    expect(check({ parts: "no" }, "anatomy")).toBeNull();
+    expect((check({ parts: Array.from({ length: 12 }, (_, i) => ({ label: `P${i}`, region: "top" })) }, "anatomy") as { parts: unknown[] }).parts).toHaveLength(8);
+  });
+
+  test("they are said in words", () => {
+    expect(inWords(check(scene, "scene") as never)).toBe("Table scene. A burrow at dusk. Hand: Draw pile (12), Hand (3). Board: Fox clearing, Moles (4). Draw pile to Hand: draw.");
+    expect(inWords(check(anatomy, "anatomy") as never)).toBe("Component. A faction board. Reserve, on the left: Warriors not yet placed. Track, at the top: Counts points.");
+    expect(inWords({ kind: "scene", title: "", rows: [{ name: "", objects: [{ type: "card", label: "Card", count: 0 }] }], arrows: [{ from: "Card", to: "Card 2", label: "" }] })).toBe("Table scene. Card. Card to Card 2.");
+    expect(inWords({ kind: "anatomy", title: "", parts: [{ label: "Hub", region: "center", note: "" }, { label: "Foot", region: "bottom", note: "" }, { label: "Side", region: "right", note: "" }] })).toBe(
+      "Component. Hub, in the middle. Foot, at the bottom. Side, on the right.",
+    );
   });
 });
 

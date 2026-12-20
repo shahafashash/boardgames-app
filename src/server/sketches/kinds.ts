@@ -1,12 +1,13 @@
 // The kinds of Sketch the app can draw: when one is wanted, what the model is asked to fill, and the
 // check of what it filled. Another kind is another entry in SHAPES with its check in `checks`.
 import type { Answer } from "../../shared/chats.ts";
-import type { Drawing, Flowchart, Grid, Step } from "../../shared/sketches.ts";
+import { OBJECT_TYPES, REGIONS, type Anatomy, type Drawing, type Flowchart, type Grid, type ObjectType, type Region, type Scene, type Step } from "../../shared/sketches.ts";
 import { clean } from "../guards/index.ts";
 
 export type Drawn = Drawing["kind"];
 
 const string = { type: "string" };
+const integer = { type: "integer" };
 const array = (items: object) => ({ type: "array", items });
 const object = (properties: Record<string, object>, ...required: string[]) => ({ type: "object", properties, required });
 
@@ -30,6 +31,23 @@ export const SHAPES: Record<Drawn, { guide: string; format: object }> = {
     guide: "Make a small comparison table: 2-5 columns, 2-8 rows, cells under 8 words. First column names the things compared.",
     format: object({ title: string, columns: array(string), rows: array(array(string)) }, "title", "columns", "rows"),
   },
+  scene: {
+    guide: `Draw the table as rows of the things the Rules put there (${OBJECT_TYPES.join(", ")}). Each thing has a short id, a type, a label of a few words and a count when the Rules give one. 1-4 rows, up to 6 things in a row. Arrows join two things by id, for what moves from one to the other ("label": what moves). Draw only what the Rules say is there.`,
+    format: object(
+      {
+        title: string,
+        rows: array(object({ name: string, objects: array(object({ id: string, type: { type: "string", enum: [...OBJECT_TYPES] }, label: string, count: integer }, "id", "type", "label")) }, "objects")),
+        arrows: array(object({ from: string, to: string, label: string }, "from", "to")),
+      },
+      "title",
+      "rows",
+      "arrows",
+    ),
+  },
+  anatomy: {
+    guide: `Draw one component and its parts: 2-8 parts, each with a label of a few words, the region of the component it is in (${REGIONS.join(", ")}) and a note on what the Rules say it does. Draw only what the Rules say is there.`,
+    format: object({ title: string, parts: array(object({ label: string, region: { type: "string", enum: [...REGIONS] }, note: string }, "label", "region")) }, "title", "parts"),
+  },
 };
 
 // Games are full of drawing and showing cards, so those words ask for a picture only as a request.
@@ -50,7 +68,7 @@ export const pointsBack = (text: string) => asksForSketch(text) && /\b(it|that|t
 /** The kind of Sketch to draw under an answer, if any: only where something is ruled or shown. */
 export function wanted(question: string, { kind, sketch }: Pick<Answer, "kind" | "sketch">): Drawn | null {
   if (kind !== "verdict" && kind !== "caption") return null;
-  if (sketch.kind === "flowchart" || sketch.kind === "grid") return sketch.kind;
+  if (sketch.kind !== "none") return sketch.kind;
   // Asked for, though the model saw no use in one.
   return sketch.kind === "none" && asksForSketch(question) ? (COMPARING.test(question) ? "grid" : "flowchart") : null;
 }
@@ -109,7 +127,60 @@ function grid(said: Record<string, unknown>): Grid | null {
   return rows.length ? { kind: "grid", title: short(said.title), columns, rows } : null;
 }
 
-const checks: Record<Drawn, (said: Record<string, unknown>) => Drawing | null> = { flowchart, grid };
+const OBJECTS_IN_A_ROW = 6;
+const ROWS_ON_A_TABLE = 4;
+const ARROWS = 8;
+const PARTS = 8;
+
+const count = (value: unknown) => (typeof value === "number" && value >= 1 ? Math.floor(value) : 0);
+
+function scene(said: Record<string, unknown>): Scene | null {
+  const rows = list(said.rows)
+    .map(fields)
+    .map((row) => ({
+      name: short(row.name),
+      objects: list(row.objects)
+        .map(fields)
+        .map((one) => ({ id: short(one.id).toLowerCase(), type: (OBJECT_TYPES.find((type) => type === short(one.type).toLowerCase()) ?? "other") as ObjectType, label: short(one.label), count: count(one.count) }))
+        .filter((one) => one.label)
+        .slice(0, OBJECTS_IN_A_ROW),
+    }))
+    .filter((row) => row.objects.length)
+    .slice(0, ROWS_ON_A_TABLE);
+  const things = rows.flatMap((row) => row.objects);
+  if (!things.length) return null;
+  // An arrow names its ends by id, or by label; the first thing with the name is the one.
+  const find = (name: unknown) => {
+    const by = short(name).toLowerCase();
+    return by ? (things.find((one) => one.id === by) ?? things.find((one) => one.label.toLowerCase() === by)) : undefined;
+  };
+  const arrows: Scene["arrows"] = [];
+  for (const arrow of list(said.arrows).map(fields)) {
+    const [from, to] = [find(arrow.from), find(arrow.to)];
+    // An arrow that leads to nothing drawn, or back to where it began, is left out, and so is one said twice.
+    if (!from || !to || from === to) continue;
+    const one = { from: from.label, to: to.label, label: short(arrow.label) };
+    if (!arrows.some((other) => other.from === one.from && other.to === one.to && other.label === one.label)) arrows.push(one);
+  }
+  return {
+    kind: "scene",
+    title: short(said.title),
+    rows: rows.map(({ name, objects }) => ({ name, objects: objects.map(({ type, label, count }) => ({ type, label, count })) })),
+    arrows: arrows.slice(0, ARROWS),
+  };
+}
+
+function anatomy(said: Record<string, unknown>): Anatomy | null {
+  const parts = list(said.parts)
+    .map(fields)
+    .map((part) => ({ label: short(part.label), region: (REGIONS.find((region) => region === short(part.region).toLowerCase()) ?? "center") as Region, note: short(part.note) }))
+    .filter((part) => part.label)
+    .slice(0, PARTS);
+  // One part is no anatomy.
+  return parts.length < 2 ? null : { kind: "anatomy", title: short(said.title), parts };
+}
+
+const checks: Record<Drawn, (said: Record<string, unknown>) => Drawing | null> = { flowchart, grid, scene, anatomy };
 
 /** What may be drawn of what the model wrote; null when it isn't a drawing. */
 export function checkDrawing(kind: Drawn, written: string): Drawing | null {

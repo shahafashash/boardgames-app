@@ -76,6 +76,9 @@ export type Context = {
   expansions?: boolean;
 };
 
+/** What a Verdict reads like when it only says what is drawn, not what is ruled. */
+const NAMES_A_PICTURE = /^(an? |the )?(flow ?chart|diagram|chart|sketch|picture|drawing|comparison|table|grid|scene)( (of|for|showing) [^.]+)?\.?$/i;
+
 /**
  * The answer a phone may see, from what the model wrote. Null when it isn't the shape asked for, or
  * says nothing at all.
@@ -106,8 +109,11 @@ export function checkAnswer(written: string, rules: Supplied[], { replying = fal
   const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : []), ...sidesRules], rules);
   // Settled means the model says so and can show a Rule for it.
   const settled = said.answerable === true && (says === undefined || says === "full") && cites.length > 0;
-  const caption = clean(said.caption);
-  const verdict = clean(said.verdict);
+  const spoken = clean(said.verdict);
+  // A "Verdict" that only names the picture ("Flowchart") rules on nothing: it is what is shown.
+  const naming = NAMES_A_PICTURE.test(spoken);
+  const caption = clean(said.caption) || (naming ? spoken : "");
+  const verdict = naming ? "" : spoken;
   const kind = askBack ? "ask-back" : !settled ? "not-covered" : verdict || !caption ? "verdict" : "caption";
 
   // Only where nothing is ruled is the Rulebook partly, or not at all, the answer.
