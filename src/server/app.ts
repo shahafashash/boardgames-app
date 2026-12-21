@@ -33,6 +33,7 @@ import { openModelSearch, type Limits } from "./search/model-search.ts";
 import { searchRoutes } from "./search/routes.ts";
 import { openSketches, sketchesMigrations } from "./sketches/index.ts";
 import { openTutorials, tutorialsMigrations } from "./tutorials/index.ts";
+import { openPlay, playMigrations } from "./tutorials/play.ts";
 import { tutorialRoutes } from "./tutorials/routes.ts";
 import { openVectors, searchMigrations } from "./search/vectors.ts";
 
@@ -76,7 +77,7 @@ export type ServerOptions = {
 };
 
 /** Every module's steps, in the order a database takes them. */
-export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations, ...sketchesMigrations, ...tutorialsMigrations];
+export const appMigrations = [...membersMigrations, ...libraryMigrations, ...rulebooksMigrations, ...nowPlayingMigrations, ...pickMigrations, ...searchMigrations, ...chatsMigrations, ...sketchesMigrations, ...tutorialsMigrations, ...playMigrations];
 
 export async function startServer({
   dataDir,
@@ -130,6 +131,14 @@ export async function startServer({
   const nameOf = (gameId: number) => library.find(gameId)?.name;
   // `live` is made below; this is only called once something is written.
   const tutorials = openTutorials(db, now, { queue, ollama: model, rulebooks, nameOf, changed: () => live.changed(), awayMs: tutorialAwayMs });
+  const play = openPlay(db, now, {
+    tutorials,
+    roster: members.roster,
+    nameOf,
+    rulesOf: (gameId) =>
+      rulebooks.searchable(gameId).flatMap((book) => book.rules.map((rule) => ({ id: rule.id, title: [rule.number, rule.title].filter(Boolean).join(" "), page: rule.page }))),
+    changed: () => live.changed(),
+  });
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const nowPlaying = openNowPlaying(db, now, {
     find: library.find,
@@ -158,7 +167,7 @@ export async function startServer({
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),
-    ...tutorialRoutes(tutorials),
+    ...tutorialRoutes(tutorials, play),
   ];
   const serveApi = api(routes, whoIs(members));
   // What an open page can hear. A module with news for phones adds its topic here.
@@ -167,6 +176,7 @@ export async function startServer({
     ["pick", (_, me) => pick.state(me.member)],
     ["documents", (gameId) => rulebooks.list(Number(gameId))],
     ["tutorial", (gameId) => tutorials.of(Number(gameId))],
+    ["play", (gameId, me) => (gameId === undefined ? play.now() : play.state(Number(gameId), me.member))],
     ["chat", (id) => chats.get(Number(id))],
     ["chats", (gameId) => chats.of(Number(gameId))],
     ["all-chats", () => chats.all()],

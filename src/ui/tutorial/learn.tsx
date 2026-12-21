@@ -1,14 +1,16 @@
 "use client";
 // Learn on a Game's page: the Tutorial as it is being written, and once it is ready.
 import { useState } from "react";
-import { BookOpen, Check, GraduationCap, Hand, Map as MapIcon, Sparkles, Swords } from "lucide-react";
+import { BookOpen, Check, GraduationCap, Hand, Sparkles, Swords } from "lucide-react";
 import { motion } from "motion/react";
 import type { Flowchart } from "@/shared/sketches";
 import type { Lesson, Round, Tutorial } from "@/shared/tutorials";
 import { call, CANT_REACH } from "../api";
 import { Picture } from "../chat/sketch";
 import { BigButton } from "../kit";
-import { useLive } from "../live";
+import { useLaptop, useLive } from "../live";
+import { LaterLessons } from "./later";
+import { leaveRound, usePlay, usePlaySend } from "./state";
 
 const left = (seconds: number) => `About ${Math.max(1, Math.round(seconds / 60))} min left`;
 
@@ -81,14 +83,29 @@ function Failed({ gameId }: { gameId: number }) {
 
 const titles = (lessons: Lesson[]) => lessons.map((lesson) => lesson.title).join(" · ");
 
-function Landing({ tutorial: { goal, lessons, round, seconds } }: { tutorial: Tutorial }) {
+const playedOn = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: "long" });
+
+function Landing({ gameId, tutorial }: { gameId: number; tutorial: Tutorial }) {
+  const { goal, lessons, round, seconds } = tutorial;
+  const play = usePlay(gameId);
+  const { send, problem, lost } = usePlaySend();
+  const { lost: gone } = useLaptop();
+  const session = play?.session;
+  const open = session && !session.endedAt ? session : null;
+  const played = session?.endedAt ? session : null;
+  const later = lessons.some((lesson) => lesson.kind !== "setup" && lesson.kind !== "turn");
   const groups = [
     { title: "Set up together", icon: Hand, lessons: lessons.filter((lesson) => lesson.kind === "setup") },
     { title: "Play the first round, phase by phase", icon: Swords, lessons: lessons.filter((lesson) => lesson.kind === "turn") },
-    { title: "The rest when it comes up", icon: MapIcon, lessons: lessons.filter((lesson) => lesson.kind !== "setup" && lesson.kind !== "turn") },
   ].filter((group) => group.lessons.length);
+  const begin = () => !(lost || gone) && void send("start", { gameId }).then((took) => took && leaveRound(null));
   return (
     <div className="space-y-6">
+      {played && (
+        <p className="flex items-center gap-2 rounded-md border border-gold/50 bg-bg-2 px-3 py-2 font-sans text-[14px]">
+          <Check size={16} className="shrink-0 text-gold" aria-hidden /> First round played on {playedOn(played.endedAt!)}, led by {played.leader.name}.
+        </p>
+      )}
       <div>
         <h2 className="font-sc text-[26px] font-bold leading-tight">Learn it by playing</h2>
         {goal && <p className="mt-1 font-serif text-[18px] italic text-muted">{goal}</p>}
@@ -106,6 +123,37 @@ function Landing({ tutorial: { goal, lessons, round, seconds } }: { tutorial: Tu
           </li>
         ))}
       </ol>
+      {open ? (
+        <BigButton onClick={() => leaveRound(null)}>
+          <Swords size={18} aria-hidden /> Rejoin the Tutorial
+        </BigButton>
+      ) : (
+        !played && (
+          <div>
+            <BigButton aria-disabled={lost || gone || undefined} onClick={begin}>
+              <Swords size={18} aria-hidden /> Start at the table
+            </BigButton>
+            <p className="mt-2 text-center font-sans text-[13px] text-muted">Opens on every phone signed in tonight. You lead; the others follow along.</p>
+          </div>
+        )
+      )}
+      {problem && (
+        <p role="alert" className="text-center font-sans text-[14px] text-blood">
+          {problem}
+        </p>
+      )}
+      {later && (
+        <section aria-label="When it comes up" className="space-y-3">
+          <h2 className="font-sc text-[22px] font-bold">When it comes up</h2>
+          <p className="-mt-2 font-serif text-[16px] italic text-muted">Open one when the table gets there.</p>
+          <LaterLessons gameId={gameId} tutorial={tutorial} play={play} />
+        </section>
+      )}
+      {played && (
+        <button type="button" onClick={begin} aria-disabled={lost || gone || undefined} className="flex min-h-12 items-center gap-2 font-sc text-[16px] text-gold">
+          <Swords size={16} aria-hidden /> Play the first round again
+        </button>
+      )}
       {round && (
         <div className="grain rounded-sm bg-page px-4 py-4 text-page-ink shadow-[0_14px_40px_rgba(0,0,0,.45)] sm:px-6">
           <Picture drawing={roundChart(round)} />
@@ -114,7 +162,7 @@ function Landing({ tutorial: { goal, lessons, round, seconds } }: { tutorial: Tu
       <p className="flex items-start gap-2 font-sans text-[13px] leading-snug text-muted">
         <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
         <span>
-          Written by the app from the Rulebook ({Math.max(1, Math.round(seconds! / 60))} min on the laptop). Each step names the Rule it comes from.
+          Written by the app from the Rulebook ({Math.max(1, Math.round(seconds! / 60))} min on the laptop). Each step names the Rule it comes from; flag any step that&apos;s wrong.
         </span>
       </p>
     </div>
@@ -133,7 +181,7 @@ export function Learn({ gameId }: { gameId: number }) {
       ) : tutorial.state === "failed" ? (
         <Failed gameId={gameId} />
       ) : (
-        <Landing tutorial={tutorial} />
+        <Landing gameId={gameId} tutorial={tutorial} />
       )}
     </div>
   );
