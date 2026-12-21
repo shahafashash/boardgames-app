@@ -45,12 +45,14 @@ test.use({
     write: (body: ChatBody) => {
       const said = body.messages.at(-1)!.content;
       const shape = body.format.properties;
+      // A follow-up's message also holds the exchange before it: only its last line is the Question.
+      const now = said.trim().split("\n").at(-1)!;
       if (shape.phases) return flow;
       if (shape.rows && shape.arrows) return scene;
       if (shape.parts) return anatomy;
       if (shape.columns) return said.includes("broken") ? "Sorry, no." : grid;
-      if (/laid out/.test(said)) return { ...answer, verdict: "Nine things", visual: { kind: "scene", brief: "the burrow" } };
-      if (/parts of/.test(said)) return { ...answer, caption: "A clan board", visual: { kind: "anatomy", brief: "the board" } };
+      if (/laid out/.test(now)) return { ...answer, verdict: "Nine things", visual: { kind: "scene", brief: "the burrow" } };
+      if (/parts of/.test(now)) return { ...answer, caption: "A clan board", visual: { kind: "anatomy", brief: "the board" } };
       return /Compare|broken/.test(said)
         ? { ...answer, verdict: "Badgers", visual: { kind: "grid", brief: "the clans" } }
         : { ...answer, caption: "A turn, step by step", visual: { kind: "flowchart", brief: "a turn" } };
@@ -117,7 +119,7 @@ test("a flowchart and a comparison, on a phone", async ({ page }) => {
   const table = last.getByRole("img", { name: /^Table scene\. The burrow at dusk\. Hand: Acorn pile \(12\), Your hand \(3\), Dig die\./ });
   await expect(table).toBeVisible();
   await expect(last.getByText("A thing the app doesn't know")).toBeVisible();
-  await expect(table.getByText("Acorn pile")).toBeVisible();
+  await expect(table.getByText("Acorn pile").first()).toBeVisible();
   await expect(table.getByText("lost")).toHaveCount(0);
   await table.scrollIntoViewIfNeeded();
   await shot(page, "phone-scene");
@@ -154,7 +156,8 @@ test.describe("on a laptop", () => {
     await expect(chart).toBeVisible();
     await chart.scrollIntoViewIfNeeded();
     await shot(page, "laptop-flowchart");
-    await dock.getByRole("button", { name: "Full size" }).click();
+    // WebKit sometimes reports the page itself at the button's point though a hit test finds the button: press it from the keyboard.
+    await dock.getByRole("button", { name: "Full size" }).press("Enter");
     await shot(page, "laptop-flowchart-full");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Sketch" })).toHaveCount(0);

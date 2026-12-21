@@ -217,6 +217,7 @@ describe("asking for a Sketch", () => {
     "Do I show my hand?",
     "What does the picture on a card mean?",
     "When do the Moles show me their acorns?",
+    "When do we draw a new round?",
   ])("“%s” is about the game, not a request for a picture", (question) => {
     expect(wanted(question, { kind: "verdict", sketch: { kind: "none", brief: "" } })).toBeNull();
   });
@@ -309,6 +310,7 @@ describe("what may be drawn", () => {
     expect(inWords({ kind: "flowchart", title: "", phases: [{ name: "Night", steps: [step("night")] }, { name: "Dig", steps: [step("Dig"), step("Rest")] }], repeats: "", endsWhen: "" })).toBe(
       "Flowchart. night. Dig: Dig, then Rest.",
     );
+    expect(inWords({ kind: "flowchart", title: "", phases: [{ name: "Night", steps: [step("Rest")] }], repeats: "", endsWhen: "" })).toBe("Flowchart. Night: Rest.");
     expect(inWords({ kind: "grid", ...table })).toBe("Comparison. Clans. Moles, Ties: No ruler. Badgers, Ties: Rule.");
   });
 });
@@ -433,6 +435,39 @@ describe("a Sketch that outlives what it was for", () => {
 
 describe("what the model is asked to fill", () => {
   const text = { type: "string" };
+
+  test("a scene and a component are asked for in their own shapes", () => {
+    const types = ["card", "pile", "mat", "enemy", "token", "die", "warrior", "clearing", "other"];
+    expect(SHAPES.scene.format).toEqual({
+      type: "object",
+      properties: {
+        title: text,
+        rows: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: text,
+              objects: { type: "array", items: { type: "object", properties: { id: text, type: { type: "string", enum: types }, label: text, count: { type: "integer" } }, required: ["id", "type", "label"] } },
+            },
+            required: ["objects"],
+          },
+        },
+        arrows: { type: "array", items: { type: "object", properties: { from: text, to: text, label: text }, required: ["from", "to"] } },
+      },
+      required: ["title", "rows", "arrows"],
+    });
+    expect(SHAPES.anatomy.format).toEqual({
+      type: "object",
+      properties: {
+        title: text,
+        parts: { type: "array", items: { type: "object", properties: { label: text, region: { type: "string", enum: ["top", "left", "center", "right", "bottom"] }, note: text }, required: ["label", "region"] } },
+      },
+      required: ["title", "parts"],
+    });
+    expect(SHAPES.scene.guide).toContain("1-4 rows, up to 6 things in a row");
+    expect(SHAPES.anatomy.guide).toContain("2-8 parts");
+  });
 
   test("is the spec's shape for each kind, with no positions, and how to fill it", () => {
     expect(SHAPES.flowchart.format).toEqual({

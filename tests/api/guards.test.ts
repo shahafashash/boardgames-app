@@ -155,9 +155,14 @@ describe("the headline", () => {
     expect((await hear({ verdict, caption: "The order of a turn" }, text)).answer).toMatchObject({ kind: "caption", caption: "The order of a turn", verdict: "" });
   });
 
-  test.each(["Yes", "No one", "Depends", "A flowchart is not needed", "Table first"])("a ruling (“%s”) stays a Verdict", async (verdict) => {
+  test.each(["Yes", "No one", "Depends", "A flowchart is not needed", "Table first", "Not a table", "Use the table"])("a ruling (“%s”) stays a Verdict", async (verdict) => {
     const { hear } = await table();
     expect((await hear({ verdict })).answer).toMatchObject({ kind: "verdict", verdict });
+  });
+
+  test("a Caption keeps the form of the answer, like a Verdict", async () => {
+    const { hear } = await table();
+    expect((await hear({ verdict: "", caption: "The order of a turn", body: "steps", steps: ["Dig.", "Fill."] })).answer).toMatchObject({ kind: "caption", body: "steps", steps: ["Dig.", "Fill."] });
   });
 
   test("a settled answer without a Verdict or Caption still leads with something", async () => {
