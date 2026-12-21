@@ -14,6 +14,8 @@ import { signedInUntil, useSignIn } from "./signed-in";
 import { Dock } from "./table/dock";
 import { useJustPut, useNowPlaying } from "./table/now-playing";
 import { Ribbon } from "./table/ribbon";
+import { AtTheTable, RejoinCard } from "./tutorial/at-the-table";
+import { useLeft, usePlayingNow } from "./tutorial/state";
 
 const tabs = [
   { href: "/library", label: "Library", icon: Library },
@@ -30,6 +32,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   usePickNews();
   const table = useNowPlaying();
   const justPut = useJustPut(table);
+  const playing = usePlayingNow();
+  const left = useLeft();
+  /** A card above the ribbon takes this phone back into the Tutorial. */
+  const rejoin = !!playing && left === playing.id;
 
   // A page under a tab (a Game's) brings its own header, with the way back.
   const under = path.split("/").length > 2 && !path.endsWith("/add");
@@ -72,7 +78,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className={`min-w-0 flex-1 lg:pb-16 ${table ? "pb-[calc(env(safe-area-inset-bottom)+168px)]" : "pb-[calc(env(safe-area-inset-bottom)+96px)]"}`}>
+      <div className={`min-w-0 flex-1 lg:pb-16 ${rejoin ? "pb-[calc(env(safe-area-inset-bottom)+248px)]" : table ? "pb-[calc(env(safe-area-inset-bottom)+168px)]" : "pb-[calc(env(safe-area-inset-bottom)+96px)]"}`}>
         {!under && (
           <header className="sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-end justify-between border-b border-line bg-bg/90 px-4 pb-1.5 backdrop-blur lg:hidden">
             {path === "/members" ? (
@@ -105,6 +111,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <Dock table={table ?? null} fresh={justPut} />
         <ChatSheet />
       </Suspense>
+      <AtTheTable />
 
       {/* Above the tabs on a phone: what is on the table, and over it anything said. */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] z-40 lg:bottom-6">
@@ -118,6 +125,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             )}
           </AnimatePresence>
         </div>
+        <RejoinCard />
         {table && (
           <div className="lg:hidden">
             <Ribbon table={table} fresh={justPut} />

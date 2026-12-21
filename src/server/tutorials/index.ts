@@ -254,6 +254,9 @@ export function openTutorials(db: DatabaseSync, now: () => Date, { queue, ollama
       };
     },
 
+    /** The row a Game's Tutorial is kept in, for what is made on it. */
+    idOf: (gameId: number) => find(gameId)?.id ?? null,
+
     /** Writes a failed one again, from the stage it failed at. False when none has failed. */
     retry(gameId: number) {
       const row = find(gameId);

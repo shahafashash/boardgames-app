@@ -13,6 +13,8 @@
   --gold: #8a5d0f;
   --gold-ink: #fff8e6;
   --blood: #8f241c;
+  /* Text in the blood colour on the page's own ground: dark red on Vellum, pale on Candlelit. */
+  --blood-ink: #8f241c;
   --seal: #9e2a22;
   --on-seal: #fbe5cf;
   --glow: rgba(138, 93, 15, 0.1);
@@ -30,6 +32,7 @@
   --gold: #d9ab4f;
   --gold-ink: #1a1208;
   --blood: #b23a2f;
+  --blood-ink: #e8a89b;
   --seal: #9e2a22;
   --glow: rgba(217, 171, 79, 0.16);
   color-scheme: dark;
@@ -47,6 +50,7 @@
   --color-gold: var(--gold);
   --color-gold-ink: var(--gold-ink);
   --color-blood: var(--blood);
+  --color-blood-ink: var(--blood-ink);
   --color-seal: var(--seal);
   --color-on-seal: var(--on-seal);
   --font-serif: "Alegreya", serif;
