@@ -40,6 +40,7 @@
     "setup:reranker": "uv sync --project tools && tools/.venv/bin/python tools/rerank.py --download",
     "game-list": "node src/server/library/list/setup.ts",
     "typecheck": "next typegen && tsc",
+    "eval": "caffeinate -i node evals/run.ts",
     "test": "vitest run",
     "test:browser": "next build && playwright test",
     "test:mutation": "stryker run && node scripts/guard-score.mjs"

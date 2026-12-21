@@ -12,14 +12,20 @@ const ANSWER_TOKENS = 900;
 
 const string = (description?: string) => ({ type: "string", ...(description ? { description } : {}) });
 
-/** The shape the model must write, in the order it writes it: the quote comes before the answer. */
-const shape = (rules: number) => ({
+/**
+ * The shape the model must write, in the order it writes it: the quote comes before the answer, and
+ * the Verdict before or after the explanation.
+ */
+const shape = (rules: number, verdictLast: boolean) => {
+  const verdict = { verdict: string("a few words, only when the Rules settle it") };
+  return {
   type: "object",
   properties: {
     quote: string('the sentence(s) from the Rules that settle it, word for word, or ""'),
-    verdict: string("a few words, only when the Rules settle it"),
+    ...(verdictLast ? {} : verdict),
     caption: string("what is shown, only when nothing is ruled on"),
     answer: string(),
+    ...(verdictLast ? verdict : {}),
     coverage: { type: "string", enum: COVERAGES },
     body: { type: "string", enum: BODIES },
     steps: { type: "array", items: string(), description: "the steps in order, when body is steps" },
@@ -41,8 +47,9 @@ const shape = (rules: number) => ({
     suggestion: string('the "Not from the Rulebook" block, or ""'),
     visual: { type: "object", properties: { kind: { type: "string", enum: SKETCH_KINDS }, brief: string() }, required: ["kind", "brief"] },
   },
-  required: ["quote", "verdict", "answer", "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
-});
+  required: ["quote", ...(verdictLast ? ["answer", "verdict"] : ["verdict", "answer"]), "coverage", "body", "cited", "answerable", "ask_back", "suggestion", "visual"],
+  };
+};
 
 /** Said first and the same every time, so the model can reuse its work on them. */
 export const INSTRUCTIONS = `You help a group of friends with the rules of the board game on their table.
@@ -51,20 +58,21 @@ Answer ONLY from the numbered Rules you are given. Never use what you know about
 First fill "quote": copy, word for word, the sentence(s) from the Rules that directly settle the Question. If no sentence settles it, "quote" is "" and the Question is not answerable.
 Silence is not a rule: never answer "no, you can't" (or "yes, you can") because the Rules don't mention something. Only a Rule that says so settles it.
 Examples of silence (from another game): "Can I give my cards to another player?" when no Rule mentions giving cards: quote "", answerable=false. Wrong: "No, the rules don't allow giving cards." A Rule about something nearby (looking at the top cards) does not settle a different Question (looking through the whole pile).
+A Rule that lets you do something in one case says nothing about other cases: never turn it into "only then".
 
-"verdict": the ruling in a few words (a word, a number, an outcome or "Depends"), only when answerable. Otherwise "".
-"answer": 1 to 4 sentences in plain language. Keep every condition of the quoted Rule: who it applies to, limits, "only when", "even if", exceptions. Don't write the Rules' numbers in square brackets.
+"verdict": the ruling in a few words (a word, a number, an outcome or "Depends"), only when answerable. Otherwise "". It is the outcome for the person asking and their side. Check who did it: when their own side does what loses, they lose; when another side does it, the asker's side gains by it, so say what that means for the asker. Example (from another game): the Rule says whoever draws the joker is out. "They drew the joker, what now": the verdict is "They are out", never "You are out".
+"answer": 1 to 4 sentences in plain language, about the same player or side as the Question. A follow-up keeps everything the Question before it set up: work the whole result out again with all of it. Keep every condition of the quoted Rule: who it applies to, limits, "only when", "even if", exceptions. Never mention a Rule by the number you were given it under, in brackets or as "Rule 3": the app shows which ones you cited.
 When a Rule for one faction or character changes a general Rule, the specific Rule wins: say so and cite both. An errata note wins over the Rule it corrects.
 "body": "text", unless the answer is best read as steps, a sum, a table or base game beside Expansion. Then fill the one field of that name ("steps", "sum", "table" or "sides") and leave the others out. A "sum" is the working line by line, each line with its result. "sides" sets what the base game says beside what the Expansion says instead, each with the number of the Rule it is from; use it only when an Expansion is in play and its Rule changes the base game's.
 When the answer is "Depends", give one entry in "cases" for each case, and say in "verdict" just "Depends".
 "caption": only when the Member asked to be shown something and nothing is ruled on. Otherwise "".
 
-"coverage": "full" when the Rules answer all of it. "part" when they answer some of it: say what they cover, citing it, and what they don't. "gap" when they say nothing on it. "outside" when it isn't about the rules at all.
+"coverage": "full" when the Rules answer all of it, even when the answer is a condition, an exception or "it depends on". "part" when they answer some of it: say what they cover, citing it, and what they don't. "gap" when they say nothing on it. "outside" when it isn't about the rules at all.
 If the Rules do not answer the Question (all but "full"): set answerable=false, begin "answer" with "The Rulebook doesn't cover this." and cite the closest Rules. Never invent or guess a rule. Then:
 - If the Question is outside the rules (strategy, how long a game takes, packing it away) or only partly covered, put a short helpful suggestion from general knowledge in "suggestion". It is shown under "Not from the Rulebook", so say it may be wrong when unsure.
 - If it is a gap in the rules themselves, do NOT state a ruling, not even as a suggestion: "suggestion" is "": the app itself tells the table to agree on one.
 "suggestion" is "" when the Rules answer the Question.
-"ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask back when the Rules don't cover the Question. If the Member is replying to your question back, never ask back again: answer.
+"ask_back": almost always "". Only if the reason behind the Question would change the answer and you can't tell it, put one short question here and keep "answer" brief, with verdict "". Never ask back about what the Member holds or has done: put it in "answer" as a condition. Never ask the Member what the game or its Rules say. Never ask back when the Rules don't cover the Question. If the Member is replying to your question back, never ask back again: answer.
 
 "visual": whether a picture would help. "flowchart": steps or an order of play. "scene": pieces laid out on the table. "anatomy": the parts of one component. "grid": a comparison. "none": a yes or no, a single fact, or a picture would add nothing. "brief": one sentence on what it must show. When the Member asks for a picture, a drawing, a chart or a Sketch, "visual" is never "none".`;
 
@@ -104,9 +112,14 @@ export type Watch = {
 
 export type Outcome = { answer: Answer } | { stopped: true } | { failed: true };
 
-type Parts = { search: ReturnType<typeof openModelSearch>; ollama: ReturnType<typeof openOllama> };
+type Parts = {
+  search: ReturnType<typeof openModelSearch>;
+  ollama: ReturnType<typeof openOllama>;
+  /** The model writes its Verdict after the explanation: the quality check compares the two (#110). */
+  verdictLast?: boolean;
+};
 
-export function openAnswers({ search, ollama }: Parts) {
+export function openAnswers({ search, ollama, verdictLast = false }: Parts) {
   return {
     /** Never rejects: a Question that gets no answer says so. */
     async answer(about: About, signal: AbortSignal, watch: Watch): Promise<Outcome> {
@@ -129,7 +142,7 @@ export function openAnswers({ search, ollama }: Parts) {
 
         let quote: Answer["quote"] | undefined;
         const written = await ollama.chat(
-          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, history, rules) }], format: shape(rules.length), maxTokens: ANSWER_TOKENS },
+          { messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: prompt(about, history, rules) }], format: shape(rules.length, verdictLast), maxTokens: ANSWER_TOKENS },
           signal,
           (soFar) => {
             const quoted = field(soFar, "quote");

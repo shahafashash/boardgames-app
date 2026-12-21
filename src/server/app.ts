@@ -60,6 +60,8 @@ export type ServerOptions = {
   relaunch?: (signal: AbortSignal) => Promise<void>;
   /** The command that scores passages. Tests set a fake one. */
   reranker?: string[];
+  /** The model writes its Verdict after the explanation, not before. */
+  verdictLast?: boolean;
   /** The numbers of the model's search. */
   limits?: Partial<Limits>;
   /** The largest PDF taken. */
@@ -97,6 +99,7 @@ export async function startServer({
   relaunch,
   reranker = projectReranker,
   limits,
+  verdictLast,
   writeTutorials = true,
   tutorialAwayMs,
 }: ServerOptions) {
@@ -147,7 +150,7 @@ export async function startServer({
   // `live` is made below; the Pick only calls this later, when a Wheel has stopped.
   const pick = openPick(db, now, { library, nowPlaying, draw, spinMs, changed: () => live.changed() });
   const chats = openChats(db, now, {
-    answers: openAnswers({ search, ollama: model }),
+    answers: openAnswers({ search, ollama: model, verdictLast }),
     queue,
     keeper,
     sketches: openSketches(db, now, { queue, ollama: model, rulebooks, changed: () => live.changed() }),

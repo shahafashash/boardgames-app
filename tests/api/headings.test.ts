@@ -224,6 +224,13 @@ describe("cutting a Rulebook organised by headings", () => {
     expect(rules.Digging!.text).toBe(`Every player takes one acorn from the pile before anybody moves.\n${long}`);
   });
 
+  test("a short sentence in a picture is a Rule too; a label, a shout or a name is not", async () => {
+    const rule = "Touch the badger and you lose!";
+    const short = [rule, "Now it is your turn!", "THE BADGER IS VERY ANGRY WITH YOU.", "one mole two moles three moles four"];
+    const { rules } = await cut([chapter("Digging"), burrow, ...short.map((text) => prose(text, { pictured: true }))]);
+    expect(rules.Digging!.text).toBe(`Every player takes one acorn from the pile before anybody moves.\n${rule}`);
+  });
+
   test("a term is found by its dash, a question by its mark", async () => {
     const { outline } = await cut([
       chapter("Keywords"),

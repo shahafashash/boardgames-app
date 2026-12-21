@@ -22,7 +22,7 @@ describe("the Rules a Question is answered from", () => {
     expect(ollama.chats[0]!.messages.at(-1)!.content).not.toContain("oldest bird");
   });
 
-  test("are the six the reranker likes best, and up to two linked ones it also likes", async () => {
+  test("are the ones the reranker likes best, and up to two linked ones it also likes", async () => {
     const lines = [
       ...many(12),
       // Each refers to a clause above, and has the Question's words.
@@ -31,14 +31,27 @@ describe("the Rules a Question is answered from", () => {
       item("2.2 Beta. Moles in a burrow dig thrice, despite 1.2 above.", { page: 3 }),
       item("2.3 Gamma. Moles in a burrow never dig, despite 1.3 above.", { page: 3 }),
     ];
-    const { maya, game } = await askingTable({ lines, limits: { candidates: 12 } });
+    const { maya, game } = await askingTable({ lines, limits: { candidates: 12, best: 6 } });
     const question = await askAndHear(maya, game, "moles burrow");
     expect(question.found.length).toBe(8);
   });
 
   test("never more than the reranker's best when nothing is linked", async () => {
     const { maya, game } = await askingTable({ lines: many(12) });
-    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(6);
+    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(8);
+  });
+
+  test("leave out the least liked when together they would not fit the model's context", async () => {
+    const { maya, game } = await askingTable({ lines: many(12, "moles burrow ".repeat(300)) });
+    // Eight of 2400 characters are more than there is room for.
+    expect((await askAndHear(maya, game, "moles burrow")).found).toHaveLength(7);
+  });
+
+  test("what the two searches like best joins them even when the reranker likes it least", async () => {
+    const { maya, game } = await askingTable({ lines: many(12), limits: { best: 3, fused: 2 } });
+    const found = titles(await askAndHear(maya, game, "moles burrow [rerank:reverse]"));
+    expect(found).toHaveLength(5);
+    expect(found).toEqual(expect.arrayContaining(["Clause0", "Clause1"]));
   });
 
   test("the numbers can be adjusted", async () => {
@@ -84,7 +97,7 @@ describe("how the model is asked", () => {
     await askAndHear(maya, game, "What pays for a dig?");
     await askAndHear(maya, game, "Who rules a tied burrow?", { expansions: [add] });
     const [first, second] = ollama.chats;
-    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0.2, num_ctx: 8192, num_predict: 900 } });
+    expect(first).toMatchObject({ model: MODELS.model, think: false, stream: true, keep_alive: -1, options: { temperature: 0, num_ctx: 8192, num_predict: 900 } });
     expect(Object.keys(first!.format.properties)).toEqual(["quote", "verdict", "caption", "answer", "coverage", "body", "steps", "sum", "table", "sides", "cases", "cited", "answerable", "ask_back", "suggestion", "visual"]);
     expect(first!.format.properties.cited.items.maximum).toBe((first!.messages[1]!.content.match(/^\[\d+\]/gm) ?? []).length);
     expect(first!.messages[0]!.role).toBe("system");
@@ -92,6 +105,20 @@ describe("how the model is asked", () => {
     expect(first!.messages[1]!.content).toMatch(/^Game: Root\n\nRules:\n\[1\] Law of Root: .*Acorns\nAn acorn pays for one dig/s);
     expect(first!.messages[1]!.content).toMatch(/\n\nQuestion: What pays for a dig\?$/);
     expect(second!.messages[1]!.content).toMatch(/^Game: Root with Riverfolk\n/);
+  });
+
+  test("the Verdict is asked from the asker's side", async () => {
+    const { maya, game, ollama } = await askingTable();
+    await askAndHear(maya, game, "What pays for a dig?");
+    expect(ollama.chats[0]!.messages[0]!.content).toContain("when their own side does what loses, they lose; when another side does it, the asker's side gains by it");
+  });
+
+  test("the Verdict can be asked for after the explanation instead, to compare the two", async () => {
+    const { maya, game, ollama } = await askingTable({ verdictLast: true });
+    await askAndHear(maya, game, "What pays for a dig?");
+    const { format } = ollama.chats[0]!;
+    expect(Object.keys(format.properties).slice(0, 5)).toEqual(["quote", "caption", "answer", "verdict", "coverage"]);
+    expect(format.required.slice(0, 4)).toEqual(["quote", "answer", "verdict", "coverage"]);
   });
 
   test("the shape it must write is the spec's", async () => {

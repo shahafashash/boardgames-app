@@ -126,6 +126,12 @@ describe("the headline", () => {
     expect(question.answer!.text).toBe("A tie counts for no one.");
   });
 
+  test("a Rule the model names by its prompt number reads as a Rule, not as a gap in the sentence", async () => {
+    const { hear } = await table();
+    const question = await hear({ answer: "Rule [1] states a tie. Rules [1, 2] agree, and so does rule [ 2 ]. See the Rule [3] and that Rules [3] one." });
+    expect(question.answer!.text).toBe("A Rule states a tie. The Rules agree, and so does a rule. See the Rule and that Rules one.");
+  });
+
   test("a question back drops the Verdict, and stands in for a missing answer", async () => {
     const { hear } = await table();
     const question = await hear({ ask_back: "In a battle?", answer: "" });

@@ -17,6 +17,10 @@ const CHAPTER_RANK = 0.85;
 
 /** Words in a picture shorter than this are labels and card names, not the book's prose. */
 const PICTURED_MIN = 60;
+/** Unless they make a sentence of at least this many: a picture can hold a Rule of its own. */
+const PICTURED_WORDS = 6;
+
+const label = (text: string) => text.length < PICTURED_MIN && !(/\p{Ll}.*[.!?]["”')]?$/su.test(text) && text.split(/\s+/).length >= PICTURED_WORDS);
 
 const EXAMPLE = /\bexamples?$/i;
 const NOTE = /^(designer['’]?s note|tip)\b/i;
@@ -84,7 +88,7 @@ function sections(lines: Line[]): Item[] {
       continue;
     }
     if (skipping !== null || !current) continue;
-    if (line.kind !== "table" && (NOISE.test(line.text) || (line.pictured && line.text.length < PICTURED_MIN))) continue;
+    if (line.kind !== "table" && (NOISE.test(line.text) || (line.pictured && label(line.text)))) continue;
     add(current, line);
   }
   return found;
