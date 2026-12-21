@@ -24,6 +24,7 @@ export type Options = {
   pages?: ServerOptions["pages"];
   docling?: ServerOptions["docling"];
   reranker?: ServerOptions["reranker"];
+  writeTutorials?: boolean;
   interfaces?: Interfaces;
   /** Tells the Host something, in Terminal. */
   say?: (line: string) => void;
@@ -72,6 +73,7 @@ export async function startGamenight({
   pages,
   docling,
   reranker,
+  writeTutorials,
   interfaces = networkInterfaces,
   say = console.log,
   signal = new AbortController().signal,
@@ -117,7 +119,7 @@ export async function startGamenight({
       await launch();
     }
 
-    const server = await startServer({ dataDir, port, name, pages, docling, reranker, interfaces, ollama: { url: host, models }, relaunch }).catch(async (error: NodeJS.ErrnoException) => {
+    const server = await startServer({ dataDir, port, name, pages, docling, reranker, writeTutorials, interfaces, ollama: { url: host, models }, relaunch }).catch(async (error: NodeJS.ErrnoException) => {
       if (error.code === "EADDRINUSE" || error.code === "EACCES") throw await portTaken(port);
       throw error;
     });

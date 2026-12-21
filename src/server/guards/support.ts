@@ -6,8 +6,8 @@
  */
 export type Supplied = { id: number; text: string; correctedBy?: { id: number }[]; changes?: { id: number }[] };
 
-/** "[2]" or "[1, 3]": the prompt's numbering, which means nothing on a phone. */
-const MARKS = /\s*\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]/g;
+/** "[2]", "[1, 3]" or "(Rule 2)": the prompt's numbering, which means nothing on a phone. */
+const MARKS = /\s*(?:\[\s*\d+(?:\.\d+)*(?:\s*[,;–-]\s*\d+(?:\.\d+)*)*\s*\]|\(\s*Rules?\s+\d+(?:\s*(?:,|and|&|–|-)\s*\d+)*\s*\))/g;
 
 /** A Rule called by nothing but its number: without it, "Rule states" is no sentence. */
 const UNNAMED = /(?<!\b(?:the|a|this|that|these|those) )\brules?(?=\s*\[\s*\d)/gi;
