@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Layers, Pencil } from "lucide-react";
 import type { ChatSummary } from "@/shared/chats";
 import type { Game } from "@/shared/library";
+import type { Tutorial } from "@/shared/tutorials";
 import { useLive } from "../live";
 import { AddDocumentCard, Documents } from "../rules/about-documents";
 import { useDocuments } from "../rules/documents";
@@ -123,9 +124,11 @@ function RemoveGame({ game, documents }: { game: Game; documents: string[] }) {
   const onTable = useNowPlaying()?.game.id === game.id;
   const chats = useLive<ChatSummary[]>(`chats:${game.id}`) ?? [];
   const asked = chats.reduce((sum, chat) => sum + chat.questions, 0);
-  // What goes with it. Tutorials join this list as the app gains them.
+  // What goes with it.
+  const tutorial = useLive<Tutorial | null>(`tutorial:${game.id}`);
   const goesWith = ["Its details: players, time and Modes", ...game.expansions.map((expansion) => `The Expansion ${expansion.name}`)];
   if (documents.length > 0) goesWith.push(`Its Rulebook: ${documents.join(", ")}`);
+  if (tutorial) goesWith.push("Its Tutorial");
   if (chats.length > 0) goesWith.push(`Its Chats: ${chats.length === 1 ? "1 Chat" : `${chats.length} Chats`}, ${asked === 1 ? "1 Question" : `${asked} Questions`}`);
   if (onTable) goesWith.push("Its place on the table, which is cleared for everyone");
   return <RemoveFromLibrary name={game.name} path="/api/games/remove" id={game.id} goesWith={goesWith} onRemoved={() => router.replace("/library")} />;

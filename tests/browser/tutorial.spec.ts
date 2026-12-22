@@ -107,6 +107,10 @@ for (const [name, use] of [["a phone", {}], ["a laptop", { viewport: { width: 12
       await expect(page.getByText("Play the first round, phase by phase")).toBeVisible();
       await expect(page.getByRole("img", { name: /^Flowchart\. A round in the burrow\. Your turn: Dig a burrow/ })).toBeVisible();
       await shot(page, `${at}-ready`);
+
+      await page.getByRole("tab", { name: "About" }).click();
+      await page.getByRole("button", { name: "Remove from the Library" }).click();
+      await expect(page.getByRole("dialog").getByText("Its Tutorial")).toBeVisible();
       expect(problems).toEqual([]);
     });
   });
