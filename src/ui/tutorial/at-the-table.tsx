@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import type { PlayingNow, PlayState, Session } from "@/shared/play";
+import type { PlayingNow, PlayState, TutorialRound } from "@/shared/play";
 import type { Tutorial } from "@/shared/tutorials";
 import { Avatar } from "../kit";
 import { useLive } from "../live";
@@ -69,11 +69,11 @@ export function RejoinCard() {
 function PlayRound({ playing }: { playing: PlayingNow }) {
   const play = usePlay(playing.gameId);
   const tutorial = useLive<Tutorial | null>(`tutorial:${playing.gameId}`);
-  if (!play?.session || !tutorial || play.session.endedAt) return null;
+  if (!play?.current || !tutorial || play.current.endedAt) return null;
   return (
     <Table
       playing={playing}
-      play={play as PlayState & { session: Session }}
+      play={play as PlayState & { current: TutorialRound }}
       tutorial={tutorial}
     />
   );
@@ -85,10 +85,10 @@ function Table({
   tutorial,
 }: {
   playing: PlayingNow;
-  play: PlayState & { session: Session };
+  play: PlayState & { current: TutorialRound };
   tutorial: Tutorial;
 }) {
-  const { session, cites } = play;
+  const { current, cites } = play;
   const { me } = useSignIn();
   const { send, problem, lost } = usePlaySend();
   const flagging = useFlagging(playing.gameId, play.flags);
@@ -96,28 +96,28 @@ function Table({
   const [reading, setReading] = useState<number | null>(null);
   const [later, setLater] = useState(false);
 
-  const leads = session.leader.id === me.member.id;
-  const { lesson: at, checking } = session.at;
+  const leads = current.leader.id === me.member.id;
+  const { lesson: at, checking } = current.at;
   const lesson = tutorial.lessons[at]!;
-  const place = session.round.indexOf(at);
-  const upNext = tutorial.lessons[session.round[place + 1] ?? -1];
+  const place = current.round.indexOf(at);
+  const upNext = tutorial.lessons[current.round[place + 1] ?? -1];
   const ribbon = useRef<HTMLOListElement>(null);
   // The strip scrolls on a phone: keep the lesson the table is at in view.
   useEffect(() => {
     const chip = ribbon.current?.querySelector('[aria-current="step"]');
     if (chip instanceof HTMLElement && ribbon.current) ribbon.current.scrollTo({ left: Math.max(0, chip.offsetLeft - 16), behavior: "smooth" });
   }, [place]);
-  const leave = () => leaveRound(session.id);
+  const leave = () => leaveRound(current.id);
   const ticked = (step: number) =>
-    session.ticks.find((tick) => tick.lesson === at && tick.step === step)
+    current.ticks.find((tick) => tick.lesson === at && tick.step === step)
       ?.by ?? [];
   const everyone = lesson.steps.every(
-    (_, i) => ticked(i).length >= session.table.length,
+    (_, i) => ticked(i).length >= current.table.length,
   );
   const names = (ids: number[]) =>
-    session.table.filter((member) => ids.includes(member.id));
+    current.table.filter((member) => ids.includes(member.id));
   const label = upNext ? `On to ${upNext.title}` : "Finish the round";
-  const move = () => send("next", { id: session.id, lesson: at, checking });
+  const move = () => send("next", { id: current.id, lesson: at, checking });
   const leadOn = (
     <button
       type="button"
@@ -152,8 +152,8 @@ function Table({
                 Learning {playing.game}
               </div>
               <div className="font-sans text-[12px] text-muted">
-                Led by {session.leader.name} · live on {session.table.length}{" "}
-                {session.table.length === 1 ? "phone" : "phones"}
+                Led by {current.leader.name} · live on {current.table.length}{" "}
+                {current.table.length === 1 ? "phone" : "phones"}
               </div>
             </div>
             {tutorial.round ? (
@@ -175,7 +175,7 @@ function Table({
             className="relative mx-auto mt-1.5 flex max-w-xl gap-1.5 overflow-x-auto py-1 pr-8 pl-0.5 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] [scrollbar-width:none]"
             aria-label="Where the table is"
           >
-            {session.round.map((index, i) => (
+            {current.round.map((index, i) => (
               <li
                 key={index}
                 aria-current={i === place ? "step" : undefined}
@@ -249,7 +249,7 @@ function Table({
                   {lesson.steps.map((step, i) => {
                     const by = ticked(i);
                     const mine = by.includes(me.member.id);
-                    const all = by.length >= session.table.length;
+                    const all = by.length >= current.table.length;
                     const flag = flagging.of(at, i);
                     return (
                       <li
@@ -265,7 +265,7 @@ function Table({
                             aria-label={`I've done step ${i + 1}`}
                             onClick={() =>
                               void send("tick", {
-                                id: session.id,
+                                id: current.id,
                                 lesson: at,
                                 step: i,
                                 on: !mine,
@@ -296,7 +296,7 @@ function Table({
                                 <span className="font-sans text-[12px] text-muted">
                                   {all
                                     ? "everyone"
-                                    : `${by.length} of ${session.table.length}`}
+                                    : `${by.length} of ${current.table.length}`}
                                   {by.length > 0 && (
                                     <span className="sr-only">
                                       :{" "}
@@ -330,7 +330,7 @@ function Table({
                 {leads && (
                   <button
                     type="button"
-                    onClick={() => void send("end", { id: session.id })}
+                    onClick={() => void send("end", { id: current.id })}
                     className="mt-6 min-h-11 font-sans text-[14px] text-muted underline underline-offset-4"
                   >
                     End the Tutorial for everyone
@@ -353,7 +353,7 @@ function Table({
               leadOn
             ) : (
               <div className="flex min-h-14 items-center justify-center rounded-md border border-line font-sc text-[17px] text-muted">
-                {session.leader.name} moves the table on
+                {current.leader.name} moves the table on
               </div>
             )}
             <div className="mt-2 text-center font-sans text-[13px] text-muted">
@@ -362,7 +362,7 @@ function Table({
                 : "Not everyone has ticked yet; the leader can move on anyway."}{" "}
               {leads
                 ? "Only you see this button."
-                : `Only ${session.leader.name} sees this button.`}
+                : `Only ${current.leader.name} sees this button.`}
             </div>
           </div>
         </footer>
@@ -377,7 +377,7 @@ function Table({
               leadOn
             ) : (
               <p className="py-3 text-center font-sc text-[17px] text-muted">
-                {session.leader.name} moves the table on
+                {current.leader.name} moves the table on
               </p>
             )
           }

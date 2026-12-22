@@ -13,7 +13,7 @@ export const inFirstRound = (lesson: Lesson) =>
 /** `lesson` is the index in the Tutorial's lessons. `checking`: the check after it is on every screen. */
 export type Position = { lesson: number; checking: boolean };
 
-export type Session = {
+export type TutorialRound = {
   id: number;
   leader: Member;
   startedAt: string;
@@ -40,7 +40,7 @@ export type Flag = {
 
 /** "play:<gameId>": the open round of that Game, else the last one played. */
 export type PlayState = {
-  session: Session | null;
+  current: TutorialRound | null;
   cites: Record<number, Cite>;
   flags: Flag[];
 };

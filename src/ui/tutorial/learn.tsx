@@ -90,9 +90,9 @@ function Landing({ gameId, tutorial }: { gameId: number; tutorial: Tutorial }) {
   const play = usePlay(gameId);
   const { send, problem, lost } = usePlaySend();
   const { lost: gone } = useLaptop();
-  const session = play?.session;
-  const open = session && !session.endedAt ? session : null;
-  const played = session?.endedAt ? session : null;
+  const current = play?.current;
+  const open = current && !current.endedAt ? current : null;
+  const played = current?.endedAt ? current : null;
   const later = lessons.some((lesson) => lesson.kind !== "setup" && lesson.kind !== "turn");
   const groups = [
     { title: "Set up together", icon: Hand, lessons: lessons.filter((lesson) => lesson.kind === "setup") },

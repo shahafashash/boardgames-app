@@ -147,7 +147,7 @@ async function listenOnce(who: Who, topic: string) {
 const start = (who: Who, gameId: number) =>
   who("POST", "/api/tutorial/start", { gameId });
 const openId = async (who: Who, game: number) =>
-  (await state(who, game)).session!.id;
+  (await state(who, game)).current!.id;
 
 describe("starting a Tutorial at the table", () => {
   test("opens it on every signed-in phone, led by the Member who started it", async () => {
@@ -168,21 +168,21 @@ describe("starting a Tutorial at the table", () => {
       number: 1,
       of: 3,
     });
-    const { session } = await heard.state<PlayState>(`play:${game}`, (it) =>
-      expect(it.session).not.toBeNull(),
+    const { current } = await heard.state<PlayState>(`play:${game}`, (it) =>
+      expect(it.current).not.toBeNull(),
     );
     const firstRound = tutorial.lessons.flatMap(
       (one: { kind: string }, i: number) =>
         one.kind === "setup" || one.kind === "turn" ? [i] : [],
     );
-    expect(session).toMatchObject({
+    expect(current).toMatchObject({
       leader: { name: "Maya" },
       endedAt: null,
       at: { lesson: firstRound[0], checking: false },
       round: firstRound,
       ticks: [],
     });
-    expect(session!.table.map((one) => one.name)).toEqual([
+    expect(current!.table.map((one) => one.name)).toEqual([
       "Maya",
       "Dan",
       "Noa",
@@ -206,7 +206,7 @@ describe("starting a Tutorial at the table", () => {
       on: true,
     });
     expect((await start(maya, game)).status).toBe(201);
-    const again = (await state(maya, game)).session!;
+    const again = (await state(maya, game)).current!;
     expect(again.id).not.toBe(first);
     expect(again.ticks).toEqual([]);
     expect(again.at.lesson).toBe(1);
@@ -273,10 +273,10 @@ describe("the ticks of a lesson", () => {
       on: true,
     });
     const both = await heard.state<PlayState>(`play:${game}`, (it) =>
-      expect(it.session!.ticks).toHaveLength(1),
+      expect(it.current!.ticks).toHaveLength(1),
     );
-    expect(both.session!.ticks[0]).toMatchObject({ lesson: 1, step: 0 });
-    expect(both.session!.ticks[0]!.by).toHaveLength(2);
+    expect(both.current!.ticks[0]).toMatchObject({ lesson: 1, step: 0 });
+    expect(both.current!.ticks[0]!.by).toHaveLength(2);
 
     await dan("POST", "/api/tutorial/tick", {
       id,
@@ -285,9 +285,9 @@ describe("the ticks of a lesson", () => {
       on: false,
     });
     const one = await heard.state<PlayState>(`play:${game}`, (it) =>
-      expect(it.session!.ticks[0]!.by).toHaveLength(1),
+      expect(it.current!.ticks[0]!.by).toHaveLength(1),
     );
-    expect(one.session!.table.map((x) => x.name)).toContain("Dan");
+    expect(one.current!.table.map((x) => x.name)).toContain("Dan");
   });
 
   test("refuse a step the table is not at, a step that is not there, and a round that is over", async () => {
@@ -340,7 +340,7 @@ describe("moving the table on", () => {
     expect((await dan("POST", "/api/tutorial/end", { id })).status).toBe(403);
     // Nobody has ticked anything.
     expect((await maya("POST", "/api/tutorial/next", from)).status).toBe(200);
-    expect((await state(dan, game)).session!.at).toEqual({
+    expect((await state(dan, game)).current!.at).toEqual({
       lesson: 1,
       checking: true,
     });
@@ -357,12 +357,12 @@ describe("moving the table on", () => {
       lesson: 1,
       checking: false,
     });
-    expect((await state(dan, game)).session!.at).toEqual({
+    expect((await state(dan, game)).current!.at).toEqual({
       lesson: 1,
       checking: true,
     });
     await maya("POST", "/api/tutorial/next", { id, lesson: 1, checking: true });
-    expect((await state(dan, game)).session!.at).toEqual({
+    expect((await state(dan, game)).current!.at).toEqual({
       lesson: 2,
       checking: false,
     });
@@ -379,7 +379,7 @@ describe("moving the table on", () => {
       lesson: 1,
       checking: false,
     });
-    expect((await state(maya, game)).session!.at).toEqual({
+    expect((await state(maya, game)).current!.at).toEqual({
       lesson: 2,
       checking: false,
     });
@@ -400,14 +400,14 @@ describe("moving the table on", () => {
           })
         ).status,
       ).toBe(200);
-    const done = (await state(dan, game)).session!;
+    const done = (await state(dan, game)).current!;
     expect(done.endedAt).not.toBeNull();
     expect(done.leader.name).toBe("Maya");
     expect(await listenOnce(dan, "play")).toBeNull();
     expect(last).toBe(5);
 
     expect((await start(dan, game)).status).toBe(201);
-    expect((await state(maya, game)).session).toMatchObject({
+    expect((await state(maya, game)).current).toMatchObject({
       leader: { name: "Dan" },
       endedAt: null,
       at: { lesson: 1 },
@@ -430,7 +430,7 @@ describe("moving the table on", () => {
         checking: false,
       }),
     ).toMatchObject({ status: 409, body: { problem: "tutorial-moved" } });
-    expect((await state(maya, game)).session!.at.lesson).toBe(2);
+    expect((await state(maya, game)).current!.at.lesson).toBe(2);
     expect(
       (
         await maya("POST", "/api/tutorial/next", {
@@ -555,7 +555,7 @@ describe("a dropped connection and a restart", () => {
       cookie: () => dan.cookie(),
     });
     const after = (await listenOnce(again, `play:${game}`)) as PlayState;
-    expect(after.session).toMatchObject({
+    expect(after.current).toMatchObject({
       id,
       at: { lesson: 1, checking: true },
       ticks: [{ lesson: 1, step: 0 }],
@@ -626,7 +626,7 @@ describe("bodies the app does not understand", () => {
     await bad("/api/tutorial/flag", { gameId: game, step: 0, on: true });
     await bad("/api/tutorial/flag", { gameId: game, lesson: 1, on: true });
     await bad("/api/tutorial/flag", { gameId: game, lesson: 1, step: 0 });
-    expect((await state(maya, game)).session).toMatchObject({
+    expect((await state(maya, game)).current).toMatchObject({
       endedAt: null,
       ticks: [],
     });
