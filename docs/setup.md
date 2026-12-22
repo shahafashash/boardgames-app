@@ -82,3 +82,11 @@ All saved data is in `~/Library/Application Support/gamenight`. There are no bac
 | `GAMENIGHT_RELEASES` | where `gamenight update` looks | this app's latest GitHub release |
 
 If Ollama is already running (the Ollama app keeps it running), `gamenight` uses it, and leaves it running afterwards with the models unloaded.
+
+## Testing
+
+`npm test` runs the unit and API tests, and `npm run test:browser` the browser flows. `npm run test:mutation` runs Stryker over `src/server` and `src/shared` and fails below 80%.
+
+Stryker leaves out four files: `src/server/main.ts`, `src/server/gamenight/cli.ts`, `src/server/update/launch.ts` and `src/server/library/list/setup.ts`. They are thin entry points that only start things (the server, the `gamenight` command, the update, the Game list setup), so a mutant there says nothing the browser flows don't already show.
+
+`scripts/guard-score.mjs` runs after Stryker and holds only the files in `src/server/guards` (the checks on what the model says) to 90%. Everything else needs 80%.
