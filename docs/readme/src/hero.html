@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  .card { width: 880px; height: 400px; --glow-x: 22%; --glow-y: 30%; }
+  .words { position: absolute; left: 56px; top: 0; bottom: 0; width: 340px; display: flex; flex-direction: column; justify-content: center; z-index: 3; }
+  .emblem { width: 74px; height: 74px; margin-bottom: 14px; margin-left: -6px; }
+  .eyebrow { font-family: "Alegreya SC", serif; font-weight: 700; font-size: 15px; letter-spacing: 0.32em; color: var(--gold); }
+  h1 { font-family: "Alegreya SC", serif; font-weight: 800; font-size: 74px; line-height: 0.92; letter-spacing: 0.005em; color: var(--ink); margin: 8px 0 0; }
+  .rule { display: flex; align-items: center; gap: 10px; margin: 20px 0 16px; width: 250px; }
+  .rule span { flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold), transparent); }
+  .rule span:first-child { background: linear-gradient(270deg, var(--gold), transparent); flex: 0 0 26px; }
+  .rule b { width: 8px; height: 8px; background: var(--gold); transform: rotate(45deg); }
+  .tag { font-style: italic; font-size: 27px; line-height: 1.2; color: var(--muted); }
+
+  .laptop { left: 404px; top: 64px; width: 448px; }
+  .phone { left: 360px; top: 118px; width: 172px; z-index: 3; border-radius: 28px; padding: 6px; }
+  .phone .screen { border-radius: 22px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="frame"><i></i><i></i></div>
+  <div class="words">
+    <svg class="emblem" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gold)" aria-hidden="true">
+      <defs>
+        <radialGradient id="g"><stop offset="0" stop-color="#f4c86a" stop-opacity="0.75"/><stop offset="1" stop-color="#f4c86a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="32" cy="9" r="12" fill="url(#g)" stroke="none"/>
+      <path d="M32 3.5c2.6 3 3.6 5.2 3.6 7a3.6 3.6 0 0 1-7.2 0c0-1.8 1-4 3.6-7z" fill="#e9b04f" stroke="#c98a2a" stroke-width="1"/>
+      <path d="M32 9.5c.9 1 1.2 1.7 1.2 2.4a1.2 1.2 0 0 1-2.4 0c0-.7.3-1.4 1.2-2.4z" fill="#fff4d6" stroke="none"/>
+      <line x1="32" y1="14.5" x2="32" y2="16.5"/>
+      <rect x="28.5" y="16.5" width="7" height="14" rx="1"/>
+      <path d="M26 30.5h12"/>
+      <path d="M32 54c-6-4.6-15-5.6-24-3.6V30.6c9-2 18-1 24 3.6 6-4.6 15-5.6 24-3.6v19.8c-9-2-18-1-24 3.6z"/>
+      <path d="M32 34.2V54"/>
+      <path d="M12 36.6c5-.9 10-.6 14.5 1M12 41.6c5-.9 10-.6 14.5 1M12 46.6c5-.9 10-.6 14.5 1" stroke-width="1" opacity="0.7"/>
+      <path d="M52 36.6c-5-.9-10-.6-14.5 1M52 41.6c-5-.9-10-.6-14.5 1M52 46.6c-5-.9-10-.6-14.5 1" stroke-width="1" opacity="0.7"/>
+      <path d="M8 50.4v3.2c9-2 18-1 24 3.6 6-4.6 15-5.6 24-3.6v-3.2"/>
+    </svg>
+    <div class="eyebrow">The Companion for</div>
+    <h1>Game<br>Night</h1>
+    <div class="rule"><span></span><b></b><span></span></div>
+    <div class="tag">A rulebook that<br>answers back.</div>
+  </div>
+
+  <div class="laptop">
+    <div class="lid"><div class="screen"><img id="laptop" alt=""></div></div>
+    <div class="base"></div>
+  </div>
+  <div class="phone"><div class="screen"><img id="phone" alt=""></div></div>
+</div>
+<script>
+  const theme = new URLSearchParams(location.search).get("theme") || "vellum";
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("laptop").src = `../../screenshots/laptop-sketch-${theme}.webp`;
+  document.getElementById("phone").src = `../../screenshots/phone-answer-${theme}.webp`;
+</script>
+</body>
+</html>

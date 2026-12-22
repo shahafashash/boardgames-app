@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  /* Two phones side by side, running off the bottom edge. */
+  .card { width: 880px; height: 520px; --glow-x: 50%; --glow-y: 18%; }
+  .phone { top: 50px; width: 300px; }
+  .phone .screen { height: 600px; }
+  .phone:nth-of-type(2) { left: 124px; }
+  .phone:nth-of-type(3) { left: 456px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="frame"><i></i><i></i></div>
+  <div class="phone"><div class="screen"><img id="a" alt=""></div></div>
+  <div class="phone"><div class="screen"><img id="b" alt=""></div></div>
+</div>
+<script>
+  // ?theme=vellum&a=phone-library&b=phone-wheel&cropB=122 (crops are in screenshot pixels)
+  const q = new URLSearchParams(location.search);
+  const theme = q.get("theme") || "vellum";
+  document.documentElement.dataset.theme = theme;
+  for (const id of ["a", "b"]) {
+    const img = document.getElementById(id);
+    img.src = `../../screenshots/${q.get(id)}-${theme}.webp`;
+    const crop = Number(q.get("crop" + id.toUpperCase()) || 0);
+    // Screenshots are 480px wide, shown at 286px.
+    img.style.marginTop = `${(-crop * 286) / 480}px`;
+  }
+  document.querySelectorAll(".screen").forEach((s) => (s.style.background = theme === "candlelit" ? "#13100d" : "#e9dfc8"));
+</script>
+</body>
+</html>
