@@ -74,7 +74,18 @@ export type Context = {
   replying?: boolean;
   /** An Expansion is in play, so the base game has something to disagree with. */
   expansions?: boolean;
+  /**
+   * The Question asks to be shown something, or what a word means: what it names, or "" when its
+   * words don't say. Absent for any other Question.
+   */
+  shows?: string;
 };
+
+/** How a decline begins, by the prompt's words. */
+const DECLINES = /^the rulebook doesn['’]t cover this/i;
+
+/** What heads a settled answer the model gave no words to head. */
+const NO_HEADLINE = "See the Rule";
 
 /** What a Verdict reads like when it only says what is drawn, not what is ruled. */
 const NAMES_A_PICTURE = /^(an? |the )?(flow ?chart|diagram|chart|sketch|picture|drawing|comparison|table|grid|scene)( (of|for|showing) [^.]+)?\.?$/i;
@@ -83,7 +94,7 @@ const NAMES_A_PICTURE = /^(an? |the )?(flow ?chart|diagram|chart|sketch|picture|
  * The answer a phone may see, from what the model wrote. Null when it isn't the shape asked for, or
  * says nothing at all.
  */
-export function checkAnswer(written: string, rules: Supplied[], { replying = false, expansions = false }: Context = {}): Answer | null {
+export function checkAnswer(written: string, rules: Supplied[], { replying = false, expansions = false, shows }: Context = {}): Answer | null {
   let said: Record<string, unknown>;
   try {
     // `null` or a bare number has none of the fields, like an empty object.
@@ -107,29 +118,34 @@ export function checkAnswer(written: string, rules: Supplied[], { replying = fal
   const sidesRules = [form.sides?.base.rule, form.sides?.expansion.rule].filter((id) => id !== null && id !== undefined);
   // A Rule quoted is a Rule relied on, and so is one an Expansion is set beside.
   const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : []), ...sidesRules], rules);
-  // Settled means the model says so and can show a Rule for it.
-  const settled = said.answerable === true && (says === undefined || says === "full") && cites.length > 0;
+  // What only has to be shown needs no ruling, so it stands though the model saw none to give,
+  // unless the model also says the Rulebook falls short.
+  const shown = shows !== undefined && !suggestion && !DECLINES.test(text);
+  // Settled means the model can show a Rule for it, and says it answers or there is nothing to rule on.
+  const settled = (said.answerable === true || shown) && (says === undefined || says === "full") && cites.length > 0;
   const spoken = clean(said.verdict);
   // A "Verdict" that only names the picture ("Flowchart") rules on nothing: it is what is shown.
   const naming = NAMES_A_PICTURE.test(spoken);
-  const caption = clean(said.caption) || (naming ? spoken : "");
-  const verdict = naming ? "" : spoken;
+  // Where nothing is ruled, no Verdict.
+  const verdict = naming || said.answerable !== true ? "" : spoken;
+  // Something asked to be shown is headed by its name when nothing else heads it.
+  const caption = clean(said.caption) || (naming ? spoken : "") || (verdict || shows === undefined ? "" : shows || NO_HEADLINE);
   const kind = askBack ? "ask-back" : !settled ? "not-covered" : verdict || !caption ? "verdict" : "caption";
 
   // Only where nothing is ruled is the Rulebook partly, or not at all, the answer.
   const coverage: Coverage = kind !== "not-covered" ? "full" : says === "part" ? "part" : says === "gap" || !suggestion ? "gap" : "outside";
 
   const visual = (typeof said.visual === "object" && said.visual !== null ? said.visual : {}) as Record<string, unknown>;
-  const shown = kind === "verdict" || kind === "caption" ? form : PLAIN;
+  const laid = kind === "verdict" || kind === "caption" ? form : PLAIN;
   return {
     kind,
     // A settled answer always leads with something.
-    verdict: kind === "verdict" ? verdict || "See the Rule" : "",
+    verdict: kind === "verdict" ? verdict || NO_HEADLINE : "",
     caption: kind === "caption" ? caption : "",
     // Quoting a Rule under "not in the Rulebook" would read as a ruling.
     quote: settled ? quote : null,
     text: text || askBack,
-    ...shown,
+    ...laid,
     cases: kind === "verdict" && DEPENDS.test(verdict) ? cases(said.cases) : [],
     coverage,
     cites: cites.length || kind !== "not-covered" ? cites : rules.slice(0, CLOSEST).map((rule) => rule.id),

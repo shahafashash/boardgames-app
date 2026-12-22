@@ -62,6 +62,25 @@ const COMPARING = /\b(compar\w*|versus|vs|differ\w*|side by side)\b/i;
 /** Whether the Member's words ask to be shown something. */
 export const asksForSketch = (text: string) => ASKED.some((one) => one.test(text));
 
+/** "What does exhaust mean": the word asked about. */
+const MEANING = /^\s*(?:(?:so|and|but),? )?what (?:does|do) (.+?) mean\b/i;
+const SHOWING = /^\s*(?:(?:please|can you|could you),? )?(?:show|draw|sketch)(?: (?:me|us))?\b(.*)$/i;
+/** Words that point at something and don't name it. */
+const UNNAMED = /^(it|that|this|those|them|these)\b/i;
+/** Longer than this it is a whole question, and no heading. */
+const NAME_MAX = 60;
+
+/**
+ * What a Question asks to be shown, or to have explained: its name as the Member wrote it, or ""
+ * when the words don't name it. Nothing for any other Question.
+ */
+export function shows(text: string): string | undefined {
+  const named = MEANING.exec(text) ?? (asksForSketch(text) ? (SHOWING.exec(text) ?? ["", ""]) : null);
+  if (!named) return undefined;
+  const name = named[1]!.replace(/["“”]/g, "").replace(/[\s.?!]+$/, "").trim();
+  return !name || UNNAMED.test(name) || name.length > NAME_MAX ? "" : name[0]!.toUpperCase() + name.slice(1);
+}
+
 /** Whether it asks to be shown what was said before, so that it can't be read on its own. */
 export const pointsBack = (text: string) => asksForSketch(text) && /\b(it|that|this|those|them|these)\b/i.test(text);
 
