@@ -195,6 +195,13 @@ describe("asked to be shown, with the model marking it not answerable", () => {
     ["Please show us a burrow.", "A burrow"],
     ["what does that mean", "See the Rule"],
     ["draw that as a flowchart", "See the Rule"],
+    ["and what does exhaust mean", "Exhaust"],
+    ["show me a burrow ?!", "A burrow"],
+    ["draw the order of a turn", "The order of a turn"],
+    ["sketch a burrow like this", "A burrow like this"],
+    ["for the diagram, show me a burrow", "See the Rule"],
+    [`show me ${"a".repeat(60)}`, `A${"a".repeat(59)}`],
+    [`show me ${"a".repeat(61)}`, "See the Rule"],
   ])("with no Caption written, “%s” is headed by what was asked about", async (text, caption) => {
     const { hear } = await table();
     expect((await hear(unsettled, text)).answer).toMatchObject({ kind: "caption", caption });
@@ -214,9 +221,9 @@ describe("asked to be shown, with the model marking it not answerable", () => {
     expect((await hear({ ...unsettled, caption: "Exhausted cards", ...changes }, "what does exhaust mean")).answer).toMatchObject({ kind: "not-covered", caption: "" });
   });
 
-  test("a Question that asks for a ruling is still declined", async () => {
+  test.each([tie, "Sam asks what does exhaust mean for a tie?"])("a Question that asks for a ruling is still declined (“%s”)", async (text) => {
     const { hear } = await table();
-    expect((await hear({ ...unsettled, coverage: "full", caption: "Ties" })).answer).toMatchObject({ kind: "not-covered", caption: "" });
+    expect((await hear({ ...unsettled, coverage: "full", caption: "Ties" }, text)).answer).toMatchObject({ kind: "not-covered", caption: "" });
   });
 
   test("the model is told that such a request is answered from the Rules that describe it", async () => {
