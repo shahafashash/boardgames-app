@@ -46,6 +46,7 @@ export function WheelStep({
     <PickFrame
       {...frame}
       at={results ? 5 : 4}
+      fifth={results ? undefined : "Spin"}
       problem={problem}
       main={
         winner ? (

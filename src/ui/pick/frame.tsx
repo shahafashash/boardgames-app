@@ -11,6 +11,8 @@ const STEPS = ["Players", "Filters", "Shortlist", "Way", "Vote", "Result"];
 export type FrameProps = {
   /** Which of the six steps. */
   at: number;
+  /** What the fifth step is called when it is not a Vote (the Wheel spins). */
+  fifth?: string;
   /** Under the title: who started it. */
   about: string;
   people?: Member[];
@@ -26,7 +28,8 @@ export type FrameProps = {
   problem?: string;
 };
 
-export function PickFrame({ at, about, people = [], onClose, closing, children, sub, main, hint, problem }: FrameProps) {
+export function PickFrame({ at, fifth = "Vote", about, people = [], onClose, closing, children, sub, main, hint, problem }: FrameProps) {
+  const steps = STEPS.map((step, i) => (i === 4 ? fifth : step));
   return (
     <Sheet full title="Pick" onClose={onClose}>
       <div className="flex min-h-full w-full shrink-0 flex-col">
@@ -47,8 +50,8 @@ export function PickFrame({ at, about, people = [], onClose, closing, children, 
               ))}
             </div>
           </div>
-          <div className="mx-auto mt-2 flex max-w-xl gap-1.5" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}: ${STEPS[at]}`}>
-            {STEPS.map((step, i) => (
+          <div className="mx-auto mt-2 flex max-w-xl gap-1.5" role="img" aria-label={`Step ${at + 1} of ${steps.length}: ${steps[at]}`}>
+            {steps.map((step, i) => (
               <div key={step} className="min-w-0 flex-1">
                 <div className="h-1 overflow-hidden rounded-full bg-line">
                   {i <= at && <motion.div initial={{ width: i === at ? 0 : "100%" }} animate={{ width: "100%" }} transition={{ duration: 0.4 }} className="h-full bg-gold" />}
