@@ -77,10 +77,8 @@ const written = () => ({
 });
 const round = (prompt: string) => ({
   title: "A round",
-  steps: [
-    { label: "Dig", rule: numberOf(prompt, "Digging") },
-    { label: "A badger bites", rule: numberOf(prompt, "Biting") },
-  ],
+  part_1: [{ label: "Dig", rule: numberOf(prompt, "Digging") }],
+  part_2: [{ label: "A badger bites", rule: numberOf(prompt, "Biting") }],
   ends_when: "one burrow is left",
 });
 
@@ -599,5 +597,38 @@ describe("a Tutorial that is replaced", () => {
     await vi.waitFor(async () =>
       expect(await listenOnce(maya, "play")).toBeNull(),
     );
+  });
+});
+
+describe("bodies the app does not understand", () => {
+  test("are answered with 400 not-understood, and change nothing", async () => {
+    const { maya, game } = await atTheTable();
+    const bad = async (path: string, body: object) =>
+      expect(await maya("POST", path, body)).toMatchObject({
+        status: 400,
+        body: { problem: "not-understood" },
+      });
+    await bad("/api/tutorial/start", {});
+    await bad("/api/tutorial/start", { gameId: "1" });
+    await bad("/api/tutorial/start", { gameId: 1.5 });
+    await start(maya, game);
+    const id = await openId(maya, game);
+    await bad("/api/tutorial/tick", { lesson: 1, step: 0, on: true });
+    await bad("/api/tutorial/tick", { id, step: 0, on: true });
+    await bad("/api/tutorial/tick", { id, lesson: 1, on: true });
+    await bad("/api/tutorial/tick", { id, lesson: 1, step: 0, on: "yes" });
+    await bad("/api/tutorial/tick", { id: 1.5, lesson: 1, step: 0, on: true });
+    await bad("/api/tutorial/next", { id, lesson: 1 });
+    await bad("/api/tutorial/next", { id, checking: false });
+    await bad("/api/tutorial/next", { lesson: 1, checking: false });
+    await bad("/api/tutorial/end", {});
+    await bad("/api/tutorial/flag", { lesson: 1, step: 0, on: true });
+    await bad("/api/tutorial/flag", { gameId: game, step: 0, on: true });
+    await bad("/api/tutorial/flag", { gameId: game, lesson: 1, on: true });
+    await bad("/api/tutorial/flag", { gameId: game, lesson: 1, step: 0 });
+    expect((await state(maya, game)).session).toMatchObject({
+      endedAt: null,
+      ticks: [],
+    });
   });
 });
