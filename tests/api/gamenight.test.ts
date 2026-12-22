@@ -182,10 +182,13 @@ describe("gamenight", { timeout: 30_000 }, () => {
     ["stops at once", "exit 1", 30_000],
     ["never answers", "exec /bin/sleep 600", 300],
   ])("says so when the Ollama it starts %s", async (_, script, ollamaWaitMs) => {
+    // Every look at the clock is a second later, so the wait runs out without waiting.
+    let at = 0;
+    const now = () => new Date((at += 1000));
     const { start, tools } = await laptop({ ollama: "not running" });
     await writeFile(join(tools.env.PATH, "ollama"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 
-    await expect(start({ ollamaWaitMs })).rejects.toThrow("Ollama didn't start. Open the Ollama app");
+    await expect(start({ ollamaWaitMs, now })).rejects.toThrow("Ollama didn't start. Open the Ollama app");
   });
 
   test("says which command downloads a model that's missing", async () => {

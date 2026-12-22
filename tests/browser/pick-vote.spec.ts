@@ -75,7 +75,7 @@ test("a ranked Vote that ties, on two phones, is settled by the Wheel", async ({
     for (const name of names) await flow(one).getByRole("button", { name, exact: true }).tap();
   };
 
-  await test.step("a ballot is tapped in order, and a tap takes one out again", async () => {
+  await test.step("a vote is tapped in order, and a tap takes one out again", async () => {
     await expect(flow(theirs).getByRole("heading", { name: "Your top 3" })).toBeVisible();
     await rank(page, "Cascadia");
     await flow(page).getByRole("button", { name: "Cascadia, your 1st choice" }).tap();
@@ -96,10 +96,10 @@ test("a ranked Vote that ties, on two phones, is settled by the Wheel", async ({
     await expect(flow(theirs)).toContainText("2 of 4 have locked their vote");
     await expect(flow(theirs).getByRole("button", { name: "Show results to everyone" })).toHaveCount(0);
     await shot("4-locked", [page, "iphone"]);
-    // Its own ballot is still on the phone after a reload.
+    // Its own vote is still on the phone after a reload.
     await theirs.reload();
     await theirs.getByRole("button", { name: "Join the Pick" }).tap();
-    await expect(flow(theirs).getByRole("list", { name: "Your ballot" }).getByRole("listitem")).toContainText(["Slay the Spire", "Root", "Wingspan"]);
+    await expect(flow(theirs).getByRole("list", { name: "Your vote" }).getByRole("listitem")).toContainText(["Slay the Spire", "Root", "Wingspan"]);
   });
 
   await test.step("the starter shows the results everywhere, and the tie is named", async () => {
@@ -108,11 +108,11 @@ test("a ranked Vote that ties, on two phones, is settled by the Wheel", async ({
       await expect(flow(one)).toContainText("Root and Slay the Spire tie on 5.");
       await expect(flow(one).getByRole("listitem", { name: "Wingspan: 2 points" })).toBeVisible();
     }
-    await flow(theirs).getByText("See every ballot").tap();
+    await flow(theirs).getByText("See every vote").tap();
     await expect(flow(theirs).getByRole("row", { name: /^Dan/ })).toContainText("Slay the SpireRootWingspan");
     await shot("5-tie", [page, "iphone"], [theirs, "iphone-other"], [desk, "laptop"]);
     await flow(theirs).getByRole("row", { name: /^Maya/ }).evaluate((row) => row.scrollIntoView({ block: "center" }));
-    await shot("5-ballots", [theirs, "iphone-other"]);
+    await shot("5-votes", [theirs, "iphone-other"]);
   });
 
   await test.step("the Wheel turns between the two, and the winner goes on the table", async () => {

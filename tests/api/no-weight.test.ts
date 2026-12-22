@@ -31,7 +31,7 @@ it("drops the weights a stored Pick holds, and keeps the rest of it", async () =
   const old = openDatabase(dataDir, appMigrations.filter(({ id }) => !id.endsWith("no-weight")));
   const at = Date.now();
   const starter = { id: 1, name: "Maya" };
-  const open = { id: 2, starter, startedAt: at, players: 3, time: 60, weight: "heavy", modes: ["solo"], step: "filters", way: null, nominations: [], spin: null, ballots: [], results: null };
+  const open = { id: 2, starter, startedAt: at, players: 3, time: 60, weight: "heavy", modes: ["solo"], step: "filters", way: null, nominations: [], spin: null, votes: [], results: null };
   const played = { name: "Root", minPlayers: 2, maxPlayers: 4, bestWith: null, time: null, weight: 3.8, modes: [] };
   const last = { id: 1, outcome: "won", startedBy: "Maya", startedAt: new Date(at).toISOString(), endedAt: new Date(at).toISOString(), played };
   old.prepare("INSERT INTO pick (id, state) VALUES (1, ?)").run(JSON.stringify({ count: 2, open, last }));

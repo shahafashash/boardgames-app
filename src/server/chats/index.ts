@@ -1,6 +1,7 @@
 // Chats: the Questions asked about a Game and their answers, kept for every Member. A Question is
 // saved as it is asked and answered on the laptop, whether or not the phone that asked is still there.
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import { FOLLOW_EXCHANGES, headline, type Answer, type AnswerKind, type AskedBefore, type Chat, type ChatProblem, type ChatSummary, type CitedTonight, type Question, type QuestionState, type SketchKind, type Unfinished } from "../../shared/chats.ts";
 import type { Earlier, openAnswers, Outcome } from "../answers/index.ts";
 import type { Migration } from "../db.ts";
@@ -111,7 +112,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
     return {
       id,
       by: { id: Number(row.by_id), name: String(row.by_name) },
-      askedAt: new Date(Number(row.asked_at)).toISOString(),
+      askedAt: iso(Number(row.asked_at)),
       text: String(row.text),
       expansions: json("expansions"),
       state: row.state as QuestionState,
@@ -233,7 +234,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       return {
         id: Number(row.id),
         gameId: Number(row.game_id),
-        lastAt: new Date(Number(row.last_at)).toISOString(),
+        lastAt: iso(Number(row.last_at)),
         tonight: tonight(Number(row.last_at)),
         questions: rows.length,
         last: { by: String(last.by_name), text: String(last.text), kind, headline: said(last), sketch: kind ? (last.sketch as SketchKind) : "none", flagged: last.flagged_by !== null, outdated: games.get(Number(row.game_id))!(JSON.parse(String(last.cites ?? "[]")), Number(last.asked_at)) },
@@ -275,7 +276,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
       return {
         id: chatId,
         gameId: Number(row.game_id),
-        startedAt: new Date(Number(row.started_at)).toISOString(),
+        startedAt: iso(Number(row.started_at)),
         tonight: tonight(Number(row.last_at)),
         questions: questionsOf(chatId, Number(row.game_id)),
       };

@@ -50,7 +50,7 @@ describe("a Vote", () => {
     await mine!.state("pick", (state) => expect(state.open.vote).toEqual({ locked: 2, mine: true }));
   });
 
-  test("nothing of a ballot is in anything sent before the results are shown", async () => {
+  test("nothing of a vote is in anything sent before the results are shown", async () => {
     const { maya, dan, noa, games, vote, show, id } = await voteOn("ranked");
     const [root, cascadia, spirit, azul] = games as [number, number, number, number];
     const without = await pickNow(noa);
@@ -58,7 +58,7 @@ describe("a Vote", () => {
     const replies = [await vote(dan, azul, spirit, cascadia)];
     replies.push(await vote(dan, root, cascadia, azul), await show(dan), await maya("POST", "/api/pick/spin", { id }));
     const after = await pickNow(noa);
-    // The one difference a ballot makes is the count.
+    // The one difference a vote makes is the count.
     expect(after).toEqual({ ...without, open: { ...without.open, vote: { locked: 1, mine: false } } });
     expect(await pickNow(dan)).toEqual({ ...his, open: { ...his.open, vote: { locked: 1, mine: true } } });
     expect(replies.map((one) => one.body)).toEqual([{}, { problem: "already-voted" }, { problem: "not-the-starter" }, { problem: "pick-moved" }]);
@@ -71,14 +71,14 @@ describe("a Vote", () => {
     await vote(dan, root);
     expect(await vote(dan, cascadia)).toMatchObject({ status: 409, body: { problem: "already-voted" } });
     await show(maya);
-    expect((await pickNow(dan)).last.results.ballots).toMatchObject([{ by: { name: "Dan" }, picks: [root] }]);
+    expect((await pickNow(dan)).last.results.votes).toMatchObject([{ by: { name: "Dan" }, picks: [root] }]);
   });
 
-  test("a ranked ballot is three different shortlisted Games", async () => {
+  test("a ranked vote is three different shortlisted Games", async () => {
     const { dan, games, vote } = await voteOn("ranked");
     const [a, b, c, d] = games as [number, number, number, number];
     for (const picks of [[], [a], [a, b], [a, b, c, d], [a, a, b], [a, b, 999]]) {
-      expect(await vote(dan, ...picks)).toMatchObject({ status: 409, body: { problem: "not-a-ballot" } });
+      expect(await vote(dan, ...picks)).toMatchObject({ status: 409, body: { problem: "not-a-vote" } });
     }
     expect((await pickNow(dan)).open.vote).toEqual({ locked: 0, mine: false });
   });
@@ -90,16 +90,16 @@ describe("a Vote", () => {
     expect(await vote(dan, b, a)).toMatchObject({ status: 200 });
   });
 
-  test("an unranked ballot is one Game", async () => {
+  test("an unranked vote is one Game", async () => {
     const { dan, games, vote } = await voteOn("unranked");
     const [a, b] = games as [number, number];
-    expect(await vote(dan, a, b)).toMatchObject({ status: 409, body: { problem: "not-a-ballot" } });
+    expect(await vote(dan, a, b)).toMatchObject({ status: 409, body: { problem: "not-a-vote" } });
     expect(await vote(dan)).toMatchObject({ status: 409 });
-    expect(await vote(dan, a, a)).toMatchObject({ status: 409, body: { problem: "not-a-ballot" } });
+    expect(await vote(dan, a, a)).toMatchObject({ status: 409, body: { problem: "not-a-vote" } });
     expect(await vote(dan, a)).toMatchObject({ status: 200 });
   });
 
-  test("ballots are only taken in a Vote, from signed-in phones, as a list of Games", async () => {
+  test("votes are only taken in a Vote, from signed-in phones, as a list of Games", async () => {
     const { server, maya, dan, id, games, vote } = await voteOn("unranked");
     expect(await vote(phone(server.url), games[0]!)).toMatchObject({ status: 401 });
     for (const picks of [undefined, "1", 1, ["1"], [1.5]]) {
@@ -124,7 +124,7 @@ describe("showing the results", () => {
     expect(await show(maya)).toMatchObject({ status: 404, body: { problem: "pick-gone" } });
   });
 
-  test("ranked scores 3, 2 and 1, shows every ballot and puts the winner on the table", async () => {
+  test("ranked scores 3, 2 and 1, shows every vote and puts the winner on the table", async () => {
     const { maya, dan, noa, mayaId, danId, games, vote, show } = await voteOn("ranked");
     const [root, cascadia, spirit, azul] = games as [number, number, number, number];
     await vote(dan, spirit, root, cascadia);
@@ -141,7 +141,7 @@ describe("showing the results", () => {
         { id: cascadia, name: "Cascadia", score: 4 },
         { id: azul, name: "Azul", score: 0 },
       ],
-      ballots: [
+      votes: [
         { by: { id: danId, name: "Dan" }, picks: [spirit, root, cascadia] },
         { by: { id: mayaId, name: "Maya" }, picks: [spirit, cascadia, root] },
         { by: { name: "Noa" }, picks: [root, spirit, cascadia] },
@@ -186,7 +186,7 @@ describe("a tie", () => {
       const { open, last } = await pickNow(noa);
       expect(last).toBeNull();
       expect(open).toMatchObject({ step: "results", results: { tied: [root, spirit] }, spin: null });
-      expect(open.results.ballots).toHaveLength(2);
+      expect(open.results.votes).toHaveLength(2);
       expect(await (await listen(noa, "now-playing")).state("now-playing")).toBeNull();
     });
   }

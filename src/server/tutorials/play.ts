@@ -2,6 +2,7 @@
 // step, and only the leader moves the table on. A flag on a step stays with the Tutorial for the
 // next group. `state(gameId, me)` is what the live topic "play:<gameId>" says to one Member.
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import type { Member, RosterMember } from "../../shared/members.ts";
 import {
   inFirstRound,
@@ -11,7 +12,7 @@ import {
   type PlayingNow,
   type PlayProblem,
   type PlayState,
-  type Session,
+  type TutorialRound,
 } from "../../shared/play.ts";
 import type { Tutorial } from "../../shared/tutorials.ts";
 import type { Migration } from "../db.ts";
@@ -96,7 +97,6 @@ export function openPlay(
         "SELECT * FROM tutorial_plays WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY id DESC LIMIT 1",
       )
       .get(gameId) as Row | undefined;
-  const iso = (at: number) => new Date(at).toISOString();
 
   /** The lessons of the first round, by index. */
   const roundOf = (tutorial: Tutorial) =>
@@ -110,7 +110,7 @@ export function openPlay(
     return tutorial?.state === "ready" ? { row, tutorial } : null;
   }
 
-  function view(row: Row, tutorial: Tutorial): Session {
+  function view(row: Row, tutorial: Tutorial): TutorialRound {
     const ticks = db
       .prepare(
         "SELECT lesson, step, member_id, member_name FROM tutorial_ticks WHERE play_id = ? ORDER BY lesson, step, rowid",
@@ -318,7 +318,7 @@ export function openPlay(
       const tutorial = tutorials.of(gameId);
       const tutorialId = tutorials.idOf(gameId);
       if (!tutorial || tutorial.state !== "ready" || tutorialId === null)
-        return { session: null, cites: {}, flags: [] };
+        return { current: null, cites: {}, flags: [] };
       const row = openRow();
       const shown = row?.game_id === gameId ? row : lastRow(gameId);
       if (!cited.has(tutorialId)) {
@@ -340,7 +340,7 @@ export function openPlay(
         cited.get(tutorialId)!.map((cite) => [cite.id, cite]),
       );
       return {
-        session:
+        current:
           shown && shown.tutorial_id === tutorialId
             ? view(shown, tutorial)
             : null,
