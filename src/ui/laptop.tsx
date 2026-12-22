@@ -71,8 +71,8 @@ function Join({ name, number }: JoinCodes) {
         <>
           <p className="mt-3 text-balance font-serif text-[19px] leading-snug text-muted">Join the house Wi-Fi, then point your phone&apos;s camera at a code.</p>
           <div className="mt-7 flex w-full flex-col items-center justify-center gap-5 md:flex-row md:items-stretch">
-            {name && <Code url={name} label="Scan this one" main />}
-            <Code url={number} label={name ? "If that one won't open" : "Scan this one"} main={!name} />
+            <Code url={number} label="Scan this one" main />
+            {name && <Code url={name} label="If that one won't open" />}
           </div>
         </>
       ) : (

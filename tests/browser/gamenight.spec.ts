@@ -58,7 +58,8 @@ test("gamenight opens a page of codes to scan, and Ctrl+C stops everything", asy
     await page.goto(`http://localhost:${port}/laptop`);
     await expect(page.getByRole("heading", { name: "Scan to join" })).toBeVisible();
     await expect(page.getByText("Plug the laptop in and leave the lid open.")).toBeVisible();
-    expect(await scan(page)).toEqual([`http://testnight.local:${port}`, `http://${address}:${port}`]);
+    expect(await scan(page)).toEqual([`http://${address}:${port}`, `http://testnight.local:${port}`]);
+    await expect(page.locator("figcaption")).toHaveText(["Scan this one", "If that one won't open"]);
     await shoot(page, "join");
 
     // The number code works from the address a phone would use.
@@ -66,6 +67,14 @@ test("gamenight opens a page of codes to scan, and Ctrl+C stops everything", asy
     // A tap, as on a phone: WebKit's emulated mouse misses once the page has scrolled.
     await page.getByRole("link", { name: "Use Game Night on this laptop" }).tap();
     await expect(page.getByLabel("Your name")).toBeVisible();
+
+    // The codes follow the laptop to a new Wi-Fi address while the page is open.
+    await page.goto(`http://localhost:${port}/laptop`);
+    const moved = { app: "game-night", name: `http://testnight.local:${port}`, number: `http://10.0.0.7:${port}` };
+    await page.route("**/api/join-codes", (route) => route.fulfill({ json: moved }));
+    await expect(page.getByRole("figure").first()).toContainText("10.0.0.7", { timeout: 10_000 });
+    expect(await scan(page)).toEqual([moved.number, moved.name]);
+    await page.unroute("**/api/join-codes");
 
     // Another device (stood in for, as a test can't be one) is told the page is the laptop's.
     await page.route("**/api/join-codes", (route) => route.fulfill({ status: 403, json: {} }));

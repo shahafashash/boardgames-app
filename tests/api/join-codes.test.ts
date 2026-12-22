@@ -20,12 +20,12 @@ describe("the laptop's page", () => {
 
   test("follows the laptop when its address changes", async () => {
     let address = "192.168.1.20";
-    const server = await app({ interfaces: () => wifi(address)() });
+    const server = await app({ name: "gamenight", interfaces: () => wifi(address)() });
     const laptop = phone(server.url);
 
     address = "10.0.0.7";
 
-    expect((await laptop("GET", "/api/join-codes")).body).toMatchObject({ name: null, number: `http://10.0.0.7:${server.port}` });
+    expect((await laptop("GET", "/api/join-codes")).body).toMatchObject({ name: `http://gamenight.local:${server.port}`, number: `http://10.0.0.7:${server.port}` });
   });
 
   test("has no addresses to show when the laptop isn't on Wi-Fi", async () => {
