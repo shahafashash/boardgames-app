@@ -4,7 +4,7 @@ import { BODIES, COVERAGES, SKETCH_KINDS, headline, type Answer, type Unfinished
 import { checkAnswer, clean, findQuote } from "../guards/index.ts";
 import type { openOllama } from "../model/index.ts";
 import type { ModelRule, openModelSearch } from "../search/model-search.ts";
-import { pointsBack } from "../sketches/kinds.ts";
+import { pointsBack, shows } from "../sketches/kinds.ts";
 import { field } from "./partial.ts";
 
 /** The most the model may write for one answer. */
@@ -65,7 +65,8 @@ A Rule that lets you do something in one case says nothing about other cases: ne
 When a Rule for one faction or character changes a general Rule, the specific Rule wins: say so and cite both. An errata note wins over the Rule it corrects.
 "body": "text", unless the answer is best read as steps, a sum, a table or base game beside Expansion. Then fill the one field of that name ("steps", "sum", "table" or "sides") and leave the others out. A "sum" is the working line by line, each line with its result. "sides" sets what the base game says beside what the Expansion says instead, each with the number of the Rule it is from; use it only when an Expansion is in play and its Rule changes the base game's.
 When the answer is "Depends", give one entry in "cases" for each case, and say in "verdict" just "Depends".
-"caption": only when the Member asked to be shown something and nothing is ruled on. Otherwise "".
+"caption": only when the Member asked to be shown something, or what a word means, and nothing is ruled on: name what is shown in a few words. Otherwise "".
+Such a request is answered when the Rules describe the thing, though no sentence "settles" it: answerable=true, verdict "", coverage "full". It is not answered when they don't describe it.
 
 "coverage": "full" when the Rules answer all of it, even when the answer is a condition, an exception or "it depends on". "part" when they answer some of it: say what they cover, citing it, and what they don't. "gap" when they say nothing on it. "outside" when it isn't about the rules at all.
 If the Rules do not answer the Question (all but "full"): set answerable=false, begin "answer" with "The Rulebook doesn't cover this." and cite the closest Rules. Never invent or guess a rule. Then:
@@ -156,7 +157,7 @@ export function openAnswers({ search, ollama, verdictLast = false }: Parts) {
             watch.writing({ quote: quote ?? null, text });
           },
         );
-        const answer = checkAnswer(written, rules, { replying: replying(history), expansions: about.expansions.length > 0 });
+        const answer = checkAnswer(written, rules, { replying: replying(history), expansions: about.expansions.length > 0, shows: shows(about.text) });
         if (answer) return { answer };
       } catch (error) {
         if (!signal.aborted) console.error(error);

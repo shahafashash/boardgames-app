@@ -177,6 +177,62 @@ describe("the headline", () => {
   });
 });
 
+describe("asked to be shown, with the model marking it not answerable", () => {
+  const unsettled = { answerable: false, verdict: "", suggestion: "", answer: "An exhausted card leaves your deck." };
+
+  test.each(["what does exhaust mean", "show me the order of a turn", "Can you draw the order of a turn?"])("“%s” gets a Caption with its citations", async (text) => {
+    const { hear } = await table();
+    const question = await hear({ ...unsettled, coverage: "full", caption: "Exhausted cards", verdict: "Removed" }, text);
+    expect(question.answer).toMatchObject({ kind: "caption", caption: "Exhausted cards", verdict: "", coverage: "full", suggestion: "" });
+    expect(question.answer!.cites).toEqual(ids(question, 1));
+  });
+
+  test.each([
+    ["what does exhaust mean", "Exhaust"],
+    ["So, what does “exhaust” mean?", "Exhaust"],
+    ["What do the hollow tokens mean in a fight?", "The hollow tokens"],
+    ["show me the order of a turn", "The order of a turn"],
+    ["Please show us a burrow.", "A burrow"],
+    ["what does that mean", "See the Rule"],
+    ["draw that as a flowchart", "See the Rule"],
+    ["and what does exhaust mean", "Exhaust"],
+    ["show me a burrow ?!", "A burrow"],
+    ["draw the order of a turn", "The order of a turn"],
+    ["sketch a burrow like this", "A burrow like this"],
+    ["for the diagram, show me a burrow", "See the Rule"],
+    [`show me ${"a".repeat(60)}`, `A${"a".repeat(59)}`],
+    [`show me ${"a".repeat(61)}`, "See the Rule"],
+  ])("with no Caption written, “%s” is headed by what was asked about", async (text, caption) => {
+    const { hear } = await table();
+    expect((await hear(unsettled, text)).answer).toMatchObject({ kind: "caption", caption });
+    // The same when the model did count it answered.
+    expect((await hear({ verdict: "" }, text)).answer).toMatchObject({ kind: "caption", caption });
+  });
+
+  test.each([
+    ["a gap", { coverage: "gap" }],
+    ["only part", { coverage: "part" }],
+    ["not about the rules", { coverage: "outside", suggestion: "Ask around." }],
+    ["a suggestion", { suggestion: "Ask around." }],
+    ["no Rule cited", { cited: [] }],
+    ["said so", { answer: "The Rulebook doesn't cover this. A burrow is near." }],
+  ])("a Question the Rulebook doesn't cover still says so (%s)", async (_name, changes) => {
+    const { hear } = await table();
+    expect((await hear({ ...unsettled, caption: "Exhausted cards", ...changes }, "what does exhaust mean")).answer).toMatchObject({ kind: "not-covered", caption: "" });
+  });
+
+  test.each([tie, "Sam asks what does exhaust mean for a tie?"])("a Question that asks for a ruling is still declined (“%s”)", async (text) => {
+    const { hear } = await table();
+    expect((await hear({ ...unsettled, coverage: "full", caption: "Ties" }, text)).answer).toMatchObject({ kind: "not-covered", caption: "" });
+  });
+
+  test("the model is told that such a request is answered from the Rules that describe it", async () => {
+    const { hear, ollama } = await table();
+    await hear({}, "what does exhaust mean");
+    expect(JSON.stringify(ollama.chats[0])).toContain("what a word means");
+  });
+});
+
 describe("the rest of the shape", () => {
   test("an unknown body or Sketch kind counts as none", async () => {
     const { hear } = await table();
