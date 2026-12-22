@@ -1,6 +1,7 @@
 // Members: joining, PINs, sign-ins and the reset of a forgotten PIN.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import { nameKey, tidyName, type ListedMember, type Me, type Member, type RosterMember } from "../../shared/members.ts";
 import type { Migration } from "../db.ts";
 
@@ -27,7 +28,7 @@ const hashPin = (pin: string, salt: Uint8Array) => scryptSync(pin, salt, 32);
 const hashToken = (token: string) => createHash("sha256").update(token).digest();
 // A reset leaves the Member with no hash at all, until they choose a new PIN.
 const isReset = (hash: unknown) => (hash as Uint8Array).length === 0;
-const iso = (time: unknown) => (time === null ? null : new Date(Number(time)).toISOString());
+const isoOrNull = (time: unknown) => (time === null ? null : iso(time));
 
 export type SignedIn = Me & { token: string };
 
@@ -50,7 +51,7 @@ export function openMembers(db: DatabaseSync, now: () => Date) {
     const endsAt = now().getTime() + SIGN_IN_LASTS_MS;
     db.prepare("UPDATE members SET last_signed_in_at = ? WHERE id = ?").run(now().getTime(), member.id);
     db.prepare("INSERT INTO sign_ins (token_hash, member_id, ends_at) VALUES (?, ?, ?)").run(hashToken(token), member.id, endsAt);
-    return { member, until: new Date(endsAt).toISOString(), token };
+    return { member, until: iso(endsAt), token };
   }
 
   return {
@@ -105,10 +106,10 @@ export function openMembers(db: DatabaseSync, now: () => Date) {
         .map((row) => ({
           id: Number(row.id),
           name: String(row.name),
-          joinedAt: iso(row.joined_at),
-          lastSignedInAt: iso(row.last_signed_in_at),
+          joinedAt: isoOrNull(row.joined_at),
+          lastSignedInAt: isoOrNull(row.last_signed_in_at),
           devices: Number(row.devices),
-          until: iso(row.until),
+          until: isoOrNull(row.until),
           newPin: isReset(row.pin_hash),
         }));
     },
@@ -119,7 +120,7 @@ export function openMembers(db: DatabaseSync, now: () => Date) {
         .prepare("SELECT m.id, m.name, s.ends_at FROM sign_ins s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ?")
         .get(hashToken(token));
       if (!row || Number(row.ends_at) <= now().getTime()) return null;
-      return { member: { id: Number(row.id), name: String(row.name) }, until: new Date(Number(row.ends_at)).toISOString() };
+      return { member: { id: Number(row.id), name: String(row.name) }, until: iso(Number(row.ends_at)) };
     },
   };
 }

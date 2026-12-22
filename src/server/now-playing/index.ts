@@ -1,5 +1,6 @@
 // Now Playing: the one Game on the table and its Expansions in play.
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import type { Game } from "../../shared/library.ts";
 import type { NowPlaying } from "../../shared/now-playing.ts";
 import type { Migration } from "../db.ts";
@@ -52,7 +53,7 @@ export function openNowPlaying(
       const on = row();
       if (!on) return null;
       const game = find(on.game_id)!;
-      return { game, inPlay: owned(game, JSON.parse(on.expansions)), since: new Date(on.since).toISOString(), hasRulebook: hasRulebook(game.id) };
+      return { game, inPlay: owned(game, JSON.parse(on.expansions)), since: iso(on.since), hasRulebook: hasRulebook(game.id) };
     },
   };
 }

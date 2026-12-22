@@ -6,6 +6,7 @@
 // included, until the starter has shown the results.
 import { randomInt } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import { combine } from "../../shared/expansions.ts";
 import { fit, find, NOTHING } from "../../shared/find.ts";
 import type { Member } from "../../shared/members.ts";
@@ -96,7 +97,7 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
   const ended = (open: Open) => ({
     id: open.id,
     startedBy: open.starter.name,
-    startedAt: new Date(open.startedAt).toISOString(),
+    startedAt: iso(open.startedAt),
     endedAt: now().toISOString(),
   });
 

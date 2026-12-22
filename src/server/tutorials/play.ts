@@ -2,6 +2,7 @@
 // step, and only the leader moves the table on. A flag on a step stays with the Tutorial for the
 // next group. `state(gameId, me)` is what the live topic "play:<gameId>" says to one Member.
 import type { DatabaseSync } from "node:sqlite";
+import { iso } from "../../shared/iso.ts";
 import type { Member, RosterMember } from "../../shared/members.ts";
 import {
   inFirstRound,
@@ -96,7 +97,6 @@ export function openPlay(
         "SELECT * FROM tutorial_plays WHERE game_id = ? AND ended_at IS NOT NULL ORDER BY id DESC LIMIT 1",
       )
       .get(gameId) as Row | undefined;
-  const iso = (at: number) => new Date(at).toISOString();
 
   /** The lessons of the first round, by index. */
   const roundOf = (tutorial: Tutorial) =>
