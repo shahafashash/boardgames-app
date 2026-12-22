@@ -46,7 +46,7 @@ Keep the folder where it is: `gamenight` runs from it.
 
 ## Each Game Night
 
-Type `gamenight` in Terminal. It starts the app and the model and opens the laptop's page, which has the codes friends scan. Plug the laptop in and leave the lid open. Press Ctrl+C to end the night.
+Type `gamenight` in Terminal. It starts the app and the model and opens the laptop's page, which has the codes friends scan. Friends scan the first one, the laptop's number address (`http://192.168.1.20`, say, which changes with the Wi-Fi). The second is the name, `gamenight.local`, which not every phone can open. Plug the laptop in and leave the lid open. Press Ctrl+C to end the night.
 
 If the model stops, Game Night starts it again by itself and asks the Question once more. If Questions still end in "No answer came", press Ctrl+C in Terminal and type `gamenight` again. Your Chats are kept.
 
@@ -76,7 +76,7 @@ All saved data is in `~/Library/Application Support/gamenight`. There are no bac
 |---|---|---|
 | `GAMENIGHT_DATA_DIR` | the folder for saved data | the one above |
 | `GAMENIGHT_PORT` | the port | 80 |
-| `GAMENIGHT_NAME` | phones open `<name>.local` | `gamenight` |
+| `GAMENIGHT_NAME` | the second code's address, `<name>.local` | `gamenight` |
 | `GAMENIGHT_MODEL`, `GAMENIGHT_EMBED_MODEL` | the Ollama models | the two above |
 | `OLLAMA_HOST` | where Ollama listens | `127.0.0.1:11434` |
 | `GAMENIGHT_RELEASES` | where `gamenight update` looks | this app's latest GitHub release |

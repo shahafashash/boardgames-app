@@ -140,7 +140,7 @@ The offline game list is made from BoardGameGeek's data, for non-commercial use;
 gamenight
 ```
 
-It starts the app and the model, and opens the laptop's page with the code friends scan to join. Phones open `gamenight.local`. Plug the laptop in, leave the lid open, and press <kbd>Ctrl</kbd>+<kbd>C</kbd> to end the night. If the model stops, the app starts it again and asks the Question once more. Chats are kept across nights.
+It starts the app and the model, and opens the laptop's page with the codes friends scan to join. The first code is the laptop's number address; the second opens `gamenight.local`, for if the first one won't open. Plug the laptop in, leave the lid open, and press <kbd>Ctrl</kbd>+<kbd>C</kbd> to end the night. If the model stops, the app starts it again and asks the Question once more. Chats are kept across nights.
 
 The first time, macOS may ask whether `node` may accept incoming connections. Allow it, or no phone can join.
 
@@ -162,7 +162,7 @@ All saved data is in `~/Library/Application Support/gamenight`, and there are no
 |---|---|---|
 | `GAMENIGHT_DATA_DIR` | the folder for saved data | the one above |
 | `GAMENIGHT_PORT` | the port | `80` |
-| `GAMENIGHT_NAME` | phones open `<name>.local` | `gamenight` |
+| `GAMENIGHT_NAME` | the second code's address, `<name>.local` | `gamenight` |
 | `GAMENIGHT_MODEL`, `GAMENIGHT_EMBED_MODEL` | the Ollama models | `gemma4:12b`, `qwen3-embedding:0.6b` |
 | `OLLAMA_HOST` | where Ollama listens | `127.0.0.1:11434` |
 | `GAMENIGHT_RELEASES` | where `gamenight update` looks | this repository's latest GitHub release |
