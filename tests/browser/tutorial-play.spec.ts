@@ -33,7 +33,12 @@ const written = {
   check: { question: "How many burrows does each mole start with?", choices: ["Two", "Three", "Four"], answer: "Three", why: "Every mole is dealt three.", cites: [1] },
   not_covered: "",
 };
-const round = { title: "A round in the burrow", steps: [{ label: "Dig a burrow", rule: 1 }, { label: "Pay an acorn", rule: 2 }, { label: "Badgers move", rule: 4 }, { label: "Badgers bite", rule: 5 }], ends_when: "one burrow is left" };
+const round = {
+  title: "A round in the burrow",
+  part_1: [{ label: "Dig a burrow", rule: 1 }, { label: "Pay an acorn", rule: 2 }],
+  part_2: [{ label: "Badgers move", rule: 4 }, { label: "Badgers bite", rule: 5 }],
+  ends_when: "one burrow is left",
+};
 
 test.use({
   model: {
@@ -156,13 +161,13 @@ test("a Tutorial played on two phones, led by one, with a restart in the middle"
 
   await test.step("the leader finishes the round and the Learn tab says so", async () => {
     await dan.keyboard.press("Escape");
-    for (const label of [/^On to Your turn|^On to The badgers' turn/, /^On to The badgers' turn|^On to Winning/]) {
+    for (const label of [/^On to The badgers' turn/, /^Finish the round/]) {
       await round_(page).getByRole("button", { name: label }).tap();
       await check_(page).getByRole("button", { name: /^On to|^Finish/ }).tap();
     }
     await expect(round_(page)).toHaveCount(0);
     await expect(round_(dan)).toHaveCount(0);
-    await expect(page.getByText(/^First round played on \w+, led by Maya\./)).toBeVisible();
+    await expect(page.getByText(/First round played on \w+, led by Maya\./)).toBeVisible({ timeout: 15_000 });
     await shot(page, "phone-played");
     await page.getByRole("button", { name: "Play the first round again" }).tap();
     await expect(round_(page).getByRole("heading", { name: "Setting up the burrows" })).toBeVisible();

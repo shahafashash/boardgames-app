@@ -15,7 +15,7 @@ import { PickFlow } from "./flow";
 import { Players } from "./players";
 import { usePick } from "./state";
 
-const STEP_AT = { filters: "2 of 6: Filters", shortlist: "3 of 6: Shortlist", way: "4 of 6: Way", vote: "5 of 6: Vote", results: "6 of 6: Result", wheel: "5 of 6: Vote" };
+const STEP_AT = { filters: "2 of 6: Filters", shortlist: "3 of 6: Shortlist", way: "4 of 6: Way", vote: "5 of 6: Vote", results: "6 of 6: Result", wheel: "5 of 6: Spin" };
 const WAY_NAME = { wheel: "The Wheel", ranked: "Ranked Vote", unranked: "Vote" };
 
 export function PickTab() {

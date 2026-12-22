@@ -13,11 +13,18 @@ async function listensOn(port: number) {
   });
 }
 
-/** A port that is free now, from below where outgoing connections are given theirs. */
+/** Ports this process was given: a test that has not started its server yet must not be given the same one twice. */
+const given = new Set<number>();
+
+/** A port that is free now, from below where outgoing connections are given theirs. Looked at twice, a moment apart, since another process can take one between. */
 export async function freePort(tries = 50): Promise<number> {
   for (let i = 0; i < tries; i++) {
     const port = FROM + Math.floor(Math.random() * (BELOW - FROM));
-    if (await listensOn(port)) return port;
+    if (given.has(port) || !(await listensOn(port))) continue;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    if (!(await listensOn(port))) continue;
+    given.add(port);
+    return port;
   }
   // Every one tried was busy: let the system choose.
   const server = createServer();
