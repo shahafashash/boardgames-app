@@ -158,7 +158,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
   }
 
   /** Asks the model, and once more after starting it again if it had stopped. */
-  async function work(id: number, gameId: number, expansions: string[], text: string, follows: number | null, signal: AbortSignal) {
+  async function work(id: number, gameId: number, expansions: Asked["expansions"], text: string, follows: number | null, signal: AbortSignal) {
     const game = nameOf(gameId);
     if (!game) return; // Removed while the Question waited.
     const started = now().getTime();
@@ -194,7 +194,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
     if ("answer" in outcome && kept) sketches.answered({ questionId: id, game, text, answer: outcome.answer, found: question(kept, unchanged).found });
   }
 
-  function answer(id: number, gameId: number, expansions: string[], text: string, follows: number | null, by: string) {
+  function answer(id: number, gameId: number, expansions: Asked["expansions"], text: string, follows: number | null, by: string) {
     const job = queue.add(
       async (signal) => {
         try {
@@ -266,7 +266,7 @@ export function openChats(db: DatabaseSync, now: () => Date, { answers, queue, k
           .prepare("INSERT INTO questions (chat_id, by_id, by_name, asked_at, text, expansions, state, follows) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)")
           .run(chat, by.id, by.name, at, text, JSON.stringify(expansions), before ? Number(before.id) : null).lastInsertRowid,
       );
-      answer(id, gameId, expansions.map((one) => one.name), text, before ? Number(before.id) : null, by.name);
+      answer(id, gameId, expansions, text, before ? Number(before.id) : null, by.name);
       return { chatId: chat, questionId: id };
     },
 

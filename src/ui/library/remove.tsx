@@ -12,10 +12,12 @@ type Props = {
   path: "/api/games/remove" | "/api/expansions/remove";
   id: number;
   goesWith: string[];
+  /** What was tied to it and is kept. */
+  stays?: string;
   onRemoved: () => void;
 };
 
-export function RemoveFromLibrary({ name, path, id, goesWith, onRemoved }: Props) {
+export function RemoveFromLibrary({ name, path, id, goesWith, stays, onRemoved }: Props) {
   const { say } = useSignIn();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,6 +83,7 @@ export function RemoveFromLibrary({ name, path, id, goesWith, onRemoved }: Props
               </ul>
             </>
           )}
+          {stays && <p className="mt-3 break-words font-sans text-[15px] leading-snug">{stays}</p>}
         </Sheet>
       )}
     </div>

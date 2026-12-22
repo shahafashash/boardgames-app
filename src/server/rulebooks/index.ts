@@ -45,6 +45,8 @@ export const rulebooksMigrations: Migration[] = [
       CREATE INDEX rule_changes_game ON rule_changes(game_id);
     `,
   },
+  // A document may be an Expansion's; without it, it is the Game's own again.
+  { id: "rulebooks-expansion", sql: "ALTER TABLE documents ADD COLUMN expansion_id INTEGER REFERENCES expansions(id) ON DELETE SET NULL" },
 ];
 
 /** Measured on the Host's laptop (#15: 32 pages in 126 s), until it has read something itself. */
@@ -57,6 +59,13 @@ const PAGES_GUESS = 30;
 const LEAST_SECONDS = 5;
 
 type Row = Record<string, string | number | null>;
+
+/** The Game's own documents and those of the Expansions named; bound twice to the list, or to null for every one. */
+const IN_PLAY = "(? IS NULL OR expansion_id IS NULL OR expansion_id IN (SELECT value FROM json_each(?)))";
+const bound = (inPlay: number[] | undefined) => {
+  const list = inPlay ? JSON.stringify(inPlay) : null;
+  return [list, list];
+};
 
 /** What is kept of a PDF: itself, Docling's JSON and a folder with an image of each page. */
 type Kind = "pdf" | "json" | "pages";
@@ -126,6 +135,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     name: String(row.name),
     fileName: String(row.file_name),
     kind: row.kind as RulebookDocument["kind"],
+    expansionId: row.expansion_id as number | null,
     state: row.state as RulebookDocument["state"],
     // Cutting takes no time worth showing: while a document is being read, it is Docling at work.
     stage: row.state === "reading" ? "pages" : null,
@@ -161,8 +171,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     })) satisfies LinkRule[];
 
   /** A Game's readable documents and their Rules, for the links among them. */
-  const linkBooks = (gameId: number): (LinkBook & { id: number })[] =>
-    (db.prepare("SELECT id, name, kind FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[]).map((row) => ({
+  const linkBooks = (gameId: number, inPlay?: number[]): (LinkBook & { id: number })[] =>
+    (db.prepare(`SELECT id, name, kind FROM documents WHERE game_id = ? AND state = 'ready' AND ${IN_PLAY} ORDER BY id`).all(gameId, ...bound(inPlay)) as Row[]).map((row) => ({
       id: Number(row.id),
       name: String(row.name),
       kind: row.kind as DocumentKind,
@@ -329,9 +339,13 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     if (!now) next();
   });
 
+  const hasExpansion = (gameId: number, id: number) => db.prepare("SELECT 1 FROM expansions WHERE id = ? AND game_id = ?").get(id, gameId) !== undefined;
+
   return {
     list,
     sweep,
+    /** Whether this is an Expansion of the Game. */
+    hasExpansion,
 
     /** The ids of the Games with a document that was read, or still may be. */
     gamesWithOne: () => (db.prepare("SELECT DISTINCT game_id FROM documents WHERE state != 'failed' ORDER BY game_id").all() as Row[]).map((row) => Number(row.game_id)),
@@ -346,7 +360,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
      * Takes an uploaded PDF as a Game's document and queues it. A failed one of the same name makes
      * way. Replacing one with Rules leaves it readable until this one is read; null if it isn't there.
      */
-    add(gameId: number, fileName: string, uploaded: string, by: string, kind?: DocumentKind, replaces?: number): RulebookDocument | null {
+    add(gameId: number, fileName: string, uploaded: string, by: string, kind?: DocumentKind, replaces?: number, expansionId?: number | null): RulebookDocument | null {
       const old = replaces === undefined ? undefined : find(replaces);
       if (replaces !== undefined && old?.game_id !== gameId) return null;
       db.prepare("DELETE FROM documents WHERE game_id = ? AND file_name = ? AND state = 'failed'").run(gameId, fileName);
@@ -355,6 +369,8 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       const keeps = old?.state === "ready";
       if (old && !keeps) db.prepare("DELETE FROM documents WHERE id = ?").run(replaces!);
       const id = insertDocument(gameId, fileName, by, kind ?? (old?.kind as DocumentKind | undefined));
+      // Left unsaid, a newer copy is whose the old one was.
+      db.prepare("UPDATE documents SET expansion_id = ? WHERE id = ?").run(expansionId === undefined ? ((old?.expansion_id as number | null | undefined) ?? null) : expansionId, id);
       if (keeps) db.prepare("UPDATE documents SET replaces = ? WHERE id = ?").run(replaces!, id);
       renameSync(uploaded, file(id, "pdf"));
       sweep();
@@ -391,6 +407,16 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
       // A Member opened this one already, or never needed to: the guessed outline will do.
       publish(id, book.complete ? book : { rules: book.rules, outline: browsable(book.outline) });
       return true;
+    },
+
+    /** Says whose a document is: an Expansion of its Game, or with null the Game's own. */
+    assign(id: number, expansionId: number | null): "assigned" | "document-gone" | "expansion-gone" {
+      const row = find(id);
+      if (!row) return "document-gone";
+      if (expansionId !== null && !hasExpansion(Number(row.game_id), expansionId)) return "expansion-gone";
+      // A newer copy on its way goes with it.
+      db.prepare("UPDATE documents SET expansion_id = ? WHERE id = ? OR replaces = ?").run(expansionId, id, id);
+      return "assigned";
     },
 
     changes: (gameId: number): RuleChange[] =>
@@ -488,11 +514,14 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     },
 
     /** What ties each of a Game's Rules to others, by its id. */
-    links: (gameId: number) => linkRules(linkBooks(gameId)),
+    links: (gameId: number, inPlay?: number[]) => linkRules(linkBooks(gameId, inPlay)),
 
-    /** The Game's readable documents as search wants them: every Rule, and what Docling read. */
-    searchable: (gameId: number) =>
-      (db.prepare("SELECT id, name FROM documents WHERE game_id = ? AND state = 'ready' ORDER BY id").all(gameId) as Row[]).map((row) => ({
+    /**
+     * The Game's readable documents as search wants them: every Rule, and what Docling read. With the
+     * Expansions in play named, those of the other Expansions are left out.
+     */
+    searchable: (gameId: number, inPlay?: number[]) =>
+      (db.prepare(`SELECT id, name FROM documents WHERE game_id = ? AND state = 'ready' AND ${IN_PLAY} ORDER BY id`).all(gameId, ...bound(inPlay)) as Row[]).map((row) => ({
         id: Number(row.id),
         name: String(row.name),
         rules: (db.prepare("SELECT id, number, title, path, page, text, subs FROM rules WHERE document_id = ? ORDER BY position").all(row.id!) as Row[]).map((rule) => ({

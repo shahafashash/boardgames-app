@@ -14,8 +14,8 @@ const turnedAway = (status: number, body: ChatProblem): Reply => ({ status, body
 type Parts = {
   find: (gameId: number) => Game | undefined;
   table: () => NowPlaying | null;
-  /** Whether any of the Game's documents can be read. */
-  readable: (gameId: number) => boolean;
+  /** Whether any document searched with these Expansions in play can be read. */
+  readable: (gameId: number, inPlay: number[]) => boolean;
   fromLaptop: (req: IncomingMessage) => boolean;
   /** Aborted when the app stops. */
   stopping: AbortSignal;
@@ -42,9 +42,10 @@ export function chatRoutes(chats: ReturnType<typeof openChats>, { find, table, r
         if (text.length > QUESTION_MAX) return turnedAway(413, { problem: "too-long" });
         const game = find(gameId as number);
         if (!game) return turnedAway(404, { problem: "game-gone" });
-        if (!readable(game.id)) return turnedAway(409, { problem: "no-rulebook" });
+        const playing = inPlay(game, expansions as number[] | undefined);
+        if (!readable(game.id, playing.map((one) => one.id))) return turnedAway(409, { problem: "no-rulebook" });
         const asked = chats.ask(
-          { gameId: game.id, chatId: chatId as number | undefined, follows: follows as number | undefined, fresh: fresh as boolean | undefined, text, expansions: inPlay(game, expansions as number[] | undefined) },
+          { gameId: game.id, chatId: chatId as number | undefined, follows: follows as number | undefined, fresh: fresh as boolean | undefined, text, expansions: playing },
           { id: me.member.id, name: me.member.name },
         );
         if (!("problem" in asked)) return { status: 201, body: asked };

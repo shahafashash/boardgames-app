@@ -69,10 +69,15 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
         const kind = asked(req).get("kind") ?? undefined;
         if (kind !== undefined && !isKind(kind)) return notUnderstood();
         const replaces = asked(req).has("replaces") ? Number(asked(req).get("replaces")) : undefined;
+        // 0 says the Game's own; left out, a newer copy stays whose the old one was.
+        const expansion = asked(req).has("expansion") ? Number(asked(req).get("expansion")) || null : undefined;
+        const lost = () => expansion && !rulebooks.hasExpansion(gameId, expansion);
+        if (lost()) return turnedAway(404, { problem: "expansion-gone" });
         return pdf(req, (path, fileName) => {
           // It may have been removed while the PDF was on its way.
           if (!hasGame(gameId)) return gone();
-          const document = rulebooks.add(gameId, fileName, path, me.member.name, kind, replaces);
+          if (lost()) return turnedAway(404, { problem: "expansion-gone" });
+          const document = rulebooks.add(gameId, fileName, path, me.member.name, kind, replaces, expansion);
           return document ? { status: 201, body: { document } } : turnedAway(404, { problem: "document-gone" });
         });
       },
@@ -88,6 +93,15 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
       handle: ({ body }) => {
         if (!isKind(body.kind)) return notUnderstood();
         return rulebooks.mark(Number(body.id), body.kind) ? { status: 200 } : turnedAway(404, { problem: "document-gone" });
+      },
+    },
+    {
+      method: "POST",
+      path: "/api/rulebooks/expansion",
+      handle: ({ body }) => {
+        if (body.expansionId !== null && !Number.isSafeInteger(body.expansionId)) return notUnderstood();
+        const outcome = rulebooks.assign(Number(body.id), body.expansionId as number | null);
+        return outcome === "assigned" ? { status: 200 } : turnedAway(404, { problem: outcome });
       },
     },
     { method: "GET", path: "/api/rulebooks/changes", handle: ({ req }) => ({ status: 200, body: { changes: rulebooks.changes(Number(asked(req).get("game"))) } }) },

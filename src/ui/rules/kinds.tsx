@@ -1,5 +1,6 @@
 "use client";
 // What a document is marked as, and why one couldn't be read.
+import type { Expansion } from "@/shared/expansions";
 import type { DocumentKind, ReadingProblem } from "@/shared/rules";
 import { DOCUMENT_KINDS } from "@/shared/rules";
 
@@ -8,9 +9,25 @@ export const KIND_LABEL: Record<DocumentKind, string> = { rulebook: "Rulebook", 
 /** A first guess from the file's name; the Member sees it and can change it. */
 export const guessKind = (name: string): DocumentKind => (/errata|faq/i.test(name) ? "errata" : /learn/i.test(name) ? "learn-to-play" : "rulebook");
 
+const select = "h-11 min-w-0 rounded-md border border-line bg-bg-2 px-2 font-sc text-[15px] text-ink";
+
+/** Whose a document is: the base Game's own, or one of its Expansions'. */
+export function ExpansionSelect({ label, expansions, value, onChange }: { label: string; expansions: Expansion[]; value: number | null; onChange: (expansionId: number | null) => void }) {
+  return (
+    <select aria-label={label} value={value ?? ""} onChange={(event) => onChange(Number(event.target.value) || null)} className={`${select} max-w-full`}>
+      <option value="">Base game</option>
+      {expansions.map((expansion) => (
+        <option key={expansion.id} value={expansion.id}>
+          {expansion.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function KindSelect({ label, value, onChange }: { label: string; value: DocumentKind; onChange: (kind: DocumentKind) => void }) {
   return (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as DocumentKind)} className="h-11 min-w-0 rounded-md border border-line bg-bg-2 px-2 font-sc text-[15px] text-ink">
+    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value as DocumentKind)} className={select}>
       {DOCUMENT_KINDS.map((kind) => (
         <option key={kind} value={kind}>
           {KIND_LABEL[kind]}

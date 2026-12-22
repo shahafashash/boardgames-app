@@ -159,7 +159,9 @@ export async function startServer({
     changes: rulebooks.changes,
     vectors: openVectors(db, ollama.models.embedModel, model.embed, { table: "question_vectors", key: "question_id", of: "questions" }),
   });
-  const readable = (gameId: number) => rulebooks.list(gameId).some((document) => document.state === "ready");
+  /** Whether a Question with these Expansions in play has a document to be answered from. */
+  const readable = (gameId: number, inPlay: number[]) =>
+    rulebooks.list(gameId).some(({ state, expansionId }) => state === "ready" && (expansionId === null || inPlay.includes(expansionId)));
   const fromLaptop = connectionIsFrom(laptopAddresses);
   const routes = [
     ...memberRoutes(members, fromLaptop),

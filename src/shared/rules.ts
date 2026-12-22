@@ -17,6 +17,8 @@ export type RulebookDocument = {
   name: string;
   fileName: string;
   kind: DocumentKind;
+  /** The Expansion it belongs to; null for the Game's own. */
+  expansionId: number | null;
   /** "check": read, but its outline needs a look before its Rules open. */
   state: "waiting" | "reading" | "ready" | "check" | "failed";
   /** Only while reading. */
@@ -109,7 +111,7 @@ export type RuleChange = {
   at: string;
 };
 
-export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" | "document-gone" };
+export type UploadProblem = { problem: "not-a-pdf" | "too-big" | "game-gone" | "draft-gone" | "document-gone" | "expansion-gone" };
 
 /** A line of the outline check: a heading a Member can move, or an example that joins the Rule above. */
 export type OutlineRow = { title: string; number: string | null; page: number; level: number; example: boolean };
