@@ -1,7 +1,7 @@
 "use client";
 // The Tutorial at the table: full screen on every signed-in phone while a round is played, one
 // Member leading. A card above the ribbon takes back a phone that stepped out.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -101,6 +101,12 @@ function Table({
   const lesson = tutorial.lessons[at]!;
   const place = session.round.indexOf(at);
   const upNext = tutorial.lessons[session.round[place + 1] ?? -1];
+  const ribbon = useRef<HTMLOListElement>(null);
+  // The strip scrolls on a phone: keep the lesson the table is at in view.
+  useEffect(() => {
+    const chip = ribbon.current?.querySelector('[aria-current="step"]');
+    if (chip instanceof HTMLElement && ribbon.current) ribbon.current.scrollTo({ left: Math.max(0, chip.offsetLeft - 16), behavior: "smooth" });
+  }, [place]);
   const leave = () => leaveRound(session.id);
   const ticked = (step: number) =>
     session.ticks.find((tick) => tick.lesson === at && tick.step === step)
@@ -165,24 +171,25 @@ function Table({
             )}
           </div>
           <ol
-            className="mx-auto mt-1.5 flex max-w-xl gap-1.5 overflow-x-auto pb-1"
+            ref={ribbon}
+            className="relative mx-auto mt-1.5 flex max-w-xl gap-1.5 overflow-x-auto py-1 pr-8 pl-0.5 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] [scrollbar-width:none]"
             aria-label="Where the table is"
           >
             {session.round.map((index, i) => (
               <li
                 key={index}
                 aria-current={i === place ? "step" : undefined}
-                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 font-sc text-[13px] tracking-wide ${i === place ? "bg-gold text-gold-ink" : i < place ? "text-gold ring-1 ring-gold/50" : "text-muted ring-1 ring-line"}`}
+                className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-sc text-[13px] tracking-wide ${i === place ? "bg-gold text-gold-ink" : i < place ? "text-gold ring-1 ring-gold/50" : "text-muted ring-1 ring-line"}`}
               >
                 {i < place && <Check size={13} aria-hidden />}
                 {tutorial.lessons[index]!.title}
               </li>
             ))}
-            <li>
+            <li className="shrink-0">
               <button
                 type="button"
                 onClick={() => setLater(true)}
-                className="flex h-8 shrink-0 items-center rounded-full px-3 font-sc text-[13px] text-muted ring-1 ring-dashed ring-line"
+                className="flex h-8 items-center whitespace-nowrap rounded-full px-3 font-sc text-[13px] text-muted ring-1 ring-dashed ring-line"
               >
                 Then as it comes up
               </button>
