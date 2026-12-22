@@ -23,7 +23,7 @@ type Row = { game_id: number; expansions: string; since: number };
 export function openNowPlaying(
   db: DatabaseSync,
   now: () => Date,
-  { find, hasRulebook }: { find: (gameId: number) => Game | undefined; hasRulebook: (gameId: number) => boolean },
+  { find, hasRulebook }: { find: (gameId: number) => Game | undefined; hasRulebook: (gameId: number, inPlay: number[]) => boolean },
 ) {
   const row = () => db.prepare("SELECT game_id, expansions, since FROM now_playing").get() as Row | undefined;
   /** The ids that are still Expansions of the Game, in the order it lists them. */
@@ -53,7 +53,8 @@ export function openNowPlaying(
       const on = row();
       if (!on) return null;
       const game = find(on.game_id)!;
-      return { game, inPlay: owned(game, JSON.parse(on.expansions)), since: iso(on.since), hasRulebook: hasRulebook(game.id) };
+      const inPlay = owned(game, JSON.parse(on.expansions));
+      return { game, inPlay, since: iso(on.since), hasRulebook: hasRulebook(game.id, inPlay) };
     },
   };
 }

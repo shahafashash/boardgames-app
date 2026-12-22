@@ -1,6 +1,7 @@
 // A document marked as an Expansion's is searched only while that Expansion is in play.
 import { describe, expect, test } from "vitest";
 import { askAndHear, askingTable } from "./chat.ts";
+import { listen } from "./live.ts";
 import { documents, heading, item, read, rulebook, type Phone } from "./rulebook.ts";
 
 const otters = [heading("4. The Otters"), item("4.1 Otter dams. An otter dam stops a dig in its burrow.")];
@@ -117,5 +118,19 @@ describe("a document of an Expansion", () => {
 
     expect(await maya("POST", "/api/questions", { gameId: game, text: dams })).toMatchObject({ status: 409, body: { problem: "no-rulebook" } });
     expect((await askAndHear(maya, game, dams, { expansions: [river] })).state).toBe("answered");
+  });
+
+  test("alone, is no Rulebook on the table until its Expansion is in play", async () => {
+    const { maya, game } = await askingTable({ lines: [] });
+    const river = await addExpansion(maya, game);
+    await send(maya, `game=${game}&name=River.pdf&expansion=${river}`);
+    await read(maya, game);
+    const theirs = await listen(maya, "now-playing");
+
+    await maya("POST", "/api/now-playing", { gameId: game, expansions: [] });
+    await theirs.state("now-playing", (state) => expect(state).toMatchObject({ hasRulebook: false }));
+
+    await maya("POST", "/api/now-playing/expansions", { gameId: game, expansions: [river] });
+    await theirs.state("now-playing", (state) => expect(state).toMatchObject({ hasRulebook: true }));
   });
 });

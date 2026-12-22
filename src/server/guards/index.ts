@@ -5,6 +5,7 @@ import { COVERAGES, SKETCH_KINDS, type Answer, type Coverage } from "../../share
 
 import { cases, formOf, PLAIN } from "./forms.ts";
 import { cited, clean, type Supplied } from "./support.ts";
+import type { Shown } from "../sketches/kinds.ts";
 
 export { clean, type Supplied };
 
@@ -74,15 +75,14 @@ export type Context = {
   replying?: boolean;
   /** An Expansion is in play, so the base game has something to disagree with. */
   expansions?: boolean;
-  /**
-   * The Question asks to be shown something, or what a word means: what it names, or "" when its
-   * words don't say. Absent for any other Question.
-   */
-  shows?: string;
+  /** The Question asks to be shown something, or what a word means; null or absent for any other. */
+  shows?: Shown | null;
 };
 
-/** How a decline begins, by the prompt's words. */
-const DECLINES = /^the rulebook doesn['’]t cover this/i;
+/** How the prompt tells the model to begin a decline. */
+export const DECLINE = "The Rulebook doesn't cover this.";
+/** The same words as the model may write them: either apostrophe, any case, no matter how it goes on. */
+const DECLINES = new RegExp(`^${DECLINE.slice(0, -1).replace("'", "['’]")}`, "i");
 
 /** What heads a settled answer the model gave no words to head. */
 const NO_HEADLINE = "See the Rule";
@@ -94,7 +94,7 @@ const NAMES_A_PICTURE = /^(an? |the )?(flow ?chart|diagram|chart|sketch|picture|
  * The answer a phone may see, from what the model wrote. Null when it isn't the shape asked for, or
  * says nothing at all.
  */
-export function checkAnswer(written: string, rules: Supplied[], { replying = false, expansions = false, shows }: Context = {}): Answer | null {
+export function checkAnswer(written: string, rules: Supplied[], { replying = false, expansions = false, shows = null }: Context = {}): Answer | null {
   let said: Record<string, unknown>;
   try {
     // `null` or a bare number has none of the fields, like an empty object.
@@ -120,7 +120,7 @@ export function checkAnswer(written: string, rules: Supplied[], { replying = fal
   const cites = withTheirs([...cited(said.cited, rules), ...(quote ? [quote.rule] : []), ...sidesRules], rules);
   // What only has to be shown needs no ruling, so it stands though the model saw none to give,
   // unless the model also says the Rulebook falls short.
-  const shown = shows !== undefined && !suggestion && !DECLINES.test(text);
+  const shown = shows !== null && !suggestion && !DECLINES.test(text);
   // Settled means the model can show a Rule for it, and says it answers or there is nothing to rule on.
   const settled = (said.answerable === true || shown) && (says === undefined || says === "full") && cites.length > 0;
   const spoken = clean(said.verdict);
@@ -129,7 +129,7 @@ export function checkAnswer(written: string, rules: Supplied[], { replying = fal
   // Where nothing is ruled, no Verdict.
   const verdict = naming || said.answerable !== true ? "" : spoken;
   // Something asked to be shown is headed by its name when nothing else heads it.
-  const caption = clean(said.caption) || (naming ? spoken : "") || (verdict || shows === undefined ? "" : shows || NO_HEADLINE);
+  const caption = clean(said.caption) || (naming ? spoken : "") || (verdict || !shows ? "" : (shows.name ?? NO_HEADLINE));
   const kind = askBack ? "ask-back" : !settled ? "not-covered" : verdict || !caption ? "verdict" : "caption";
 
   // Only where nothing is ruled is the Rulebook partly, or not at all, the answer.

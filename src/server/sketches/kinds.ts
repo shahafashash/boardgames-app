@@ -62,23 +62,52 @@ const COMPARING = /\b(compar\w*|versus|vs|differ\w*|side by side)\b/i;
 /** Whether the Member's words ask to be shown something. */
 export const asksForSketch = (text: string) => ASKED.some((one) => one.test(text));
 
-/** "What does exhaust mean": the word asked about. */
-const MEANING = /^\s*(?:(?:so|and|but),? )?what (?:does|do) (.+?) mean\b/i;
-const SHOWING = /^\s*(?:(?:please|can you|could you),? )?(?:show|draw|sketch)(?: (?:me|us))?\b(.*)$/i;
+/** Where a sentence begins, and what may come before what it asks. */
+const BEGINS = String.raw`(?:^|[.!?]\s+)\s*(?:(?:so|and|but|ok|okay),? )?`;
+const POLITE = String.raw`(?:(?:please|can you|could you|would you),? )?`;
+const PICTURE = "(?:flow ?chart|diagram|sketch|chart|picture|drawing)";
+
+/**
+ * The words that ask to be shown something: stricter than `ASKED`, which only decides what to draw
+ * under an answer already given. "Show me whether I can" asks for a ruling.
+ */
+const REQUESTS = [
+  `${POLITE}(?:show|draw|sketch) (?:me|us|it|that|this)\\b(?! (?:whether|if|how (?:many|much))\\b)`,
+  `${POLITE}(?:draw|sketch) (?:a|an|the|how)\\b(?!.*\\b(?:card|tile|die|dice|token)s?\\b)`,
+  `(?:(?:can|could|may) (?:i|we) (?:see|have|get)|(?:(?:can|could) you )?(?:please )?(?:give|make) (?:me|us)|i(?:'d| would) like|i want) an? ${PICTURE}\\b`,
+  `an? ${PICTURE} (?:of|for|showing)\\b`,
+].map((words) => new RegExp(BEGINS + words, "i"));
+
+/** Words that make "what is …" a ruling about the game in hand, not a term to be explained. */
+const NOT_A_TERM = String.raw`(?!(?:the|a|an|my|our|your|his|her|their|its|this|that|these|those|them|it|next|there|up|allowed|left|wrong|new|different|happening|maximum|minimum|limit|most|least|best|how|why|when|where|what|which|who|whether|if|in|on|of|for|to|with)\b)`;
+const WORD = `${NOT_A_TERM}[\\p{L}'’-]+`;
+/** One or two words. More is a whole question. */
+const TERM = `${WORD}(?: (?!(?:limit|maximum|minimum)\\b)${WORD})?`;
+
+/** The words that ask what something means; the group is what is asked about. */
+const MEANINGS = [
+  String.raw`what (?:does|do) (.+?) mean\b`,
+  // Only "a" or nothing before the term: "what is the …" mostly asks for a ruling.
+  `what(?: is|['’]s) ((?:an? )?${TERM}) ?\\?*$`,
+  `${POLITE}explain ((?:an? |the )?${TERM})(?: to (?:me|us))? ?[.?!]*$`,
+].map((words) => new RegExp(String.raw`^\s*(?:(?:so|and|but|ok|okay),? )?` + words, "iu"));
+
+const SHOWING = /\b(?:show|draw|sketch)(?: (?:me|us))?\b(.*)$/i;
 /** Words that point at something and don't name it. */
 const UNNAMED = /^(it|that|this|those|them|these)\b/i;
 /** Longer than this it is a whole question, and no heading. */
 const NAME_MAX = 60;
 
-/**
- * What a Question asks to be shown, or to have explained: its name as the Member wrote it, or ""
- * when the words don't name it. Nothing for any other Question.
- */
-export function shows(text: string): string | undefined {
-  const named = MEANING.exec(text) ?? (asksForSketch(text) ? (SHOWING.exec(text) ?? ["", ""]) : null);
-  if (!named) return undefined;
-  const name = named[1]!.replace(/["“”]/g, "").replace(/[\s.?!]+$/, "").trim();
-  return !name || UNNAMED.test(name) || name.length > NAME_MAX ? "" : name[0]!.toUpperCase() + name.slice(1);
+/** A request to be shown something, or to have it explained. `name` is null when the words don't name it. */
+export type Shown = { name: string | null };
+
+/** What a Question asks to be shown or explained, as the Member wrote it; null for any other Question. */
+export function shows(text: string): Shown | null {
+  const meant = MEANINGS.map((one) => one.exec(text)).find(Boolean);
+  if (!meant && !REQUESTS.some((one) => one.test(text))) return null;
+  const written = (meant ?? SHOWING.exec(text))?.[1] ?? "";
+  const name = written.replace(/["“”]/g, "").replace(/[\s.?!]+$/, "").trim();
+  return { name: !name || UNNAMED.test(name) || name.length > NAME_MAX ? null : name[0]!.toUpperCase() + name.slice(1) };
 }
 
 /** Whether it asks to be shown what was said before, so that it can't be read on its own. */

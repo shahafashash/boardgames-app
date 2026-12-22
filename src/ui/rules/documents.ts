@@ -20,7 +20,7 @@ async function send<T>(path: string, file: File) {
 }
 
 /** Sends a PDF to be read. With no `expansionId` said, a newer copy stays whose the old one was. */
-export const sendPdf = (gameId: number, file: File, kind: DocumentKind, replaces?: number, expansionId?: number | null) =>
+export const sendPdf = (gameId: number, file: File, kind: DocumentKind, { replaces, expansionId }: { replaces?: number; expansionId?: number | null } = {}) =>
   send<{ document?: RulebookDocument }>(
     `/api/rulebooks?game=${gameId}&kind=${kind}&${replaces ? `replaces=${replaces}&` : ""}${expansionId === undefined ? "" : `expansion=${expansionId ?? 0}&`}`,
     file,

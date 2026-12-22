@@ -49,6 +49,8 @@ export function openExpansions(db: DatabaseSync) {
   return {
     of,
 
+    has: (gameId: number, id: number) => db.prepare("SELECT 1 FROM expansions WHERE id = ? AND game_id = ?").get(id, gameId) !== undefined,
+
     /** Adds an Expansion to a Game; or, when the Game has one of the name, offers that one. */
     add(gameId: number, details: ExpansionDetails, by: string): { added: Expansion } | { exists: Expansion } | { gone: true } {
       if (!db.prepare("SELECT 1 FROM games WHERE id = ?").get(gameId)) return { gone: true };

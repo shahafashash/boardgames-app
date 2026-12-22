@@ -77,6 +77,9 @@ export function openLibrary(db: DatabaseSync, gameList: ReturnType<typeof openGa
       return row?.list_id == null ? [] : gameList.expansionsOf(Number(row.list_id));
     },
 
+    /** Whether this is an Expansion of the Game. */
+    hasExpansion: expansions.has,
+
     addExpansion: expansions.add,
     editExpansion: expansions.edit,
     removeExpansion: expansions.remove,

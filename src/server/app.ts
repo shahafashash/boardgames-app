@@ -115,7 +115,7 @@ export async function startServer({
     prepare();
     if (writeTutorials) tutorials.look();
   };
-  const rulebooks = openRulebooks(db, now, { dataDir, docling, ready: () => read(), yieldTo: { busy: () => queue.has("question"), watch: queue.watch } });
+  const rulebooks = openRulebooks(db, now, { dataDir, docling, hasExpansion: library.hasExpansion, ready: () => read(), yieldTo: { busy: () => queue.has("question"), watch: queue.watch } });
   const search = openModelSearch({ rulebooks, vectors: openVectors(db, ollama.models.embedModel, model.embed), rerank: scorer.score, limits });
   /** Embeds what has been read ahead of the first Question; without a model now, it is done then. One waiting is enough. */
   let preparing = false;
@@ -145,7 +145,7 @@ export async function startServer({
   const hasGame = (id: number) => library.list().some((game) => game.id === id);
   const nowPlaying = openNowPlaying(db, now, {
     find: library.find,
-    hasRulebook: (gameId) => rulebooks.list(gameId).some((document) => document.state !== "failed"),
+    hasRulebook: rulebooks.hasOne,
   });
   // `live` is made below; the Pick only calls this later, when a Wheel has stopped.
   const pick = openPick(db, now, { library, nowPlaying, draw, spinMs, changed: () => live.changed() });
@@ -159,16 +159,13 @@ export async function startServer({
     changes: rulebooks.changes,
     vectors: openVectors(db, ollama.models.embedModel, model.embed, { table: "question_vectors", key: "question_id", of: "questions" }),
   });
-  /** Whether a Question with these Expansions in play has a document to be answered from. */
-  const readable = (gameId: number, inPlay: number[]) =>
-    rulebooks.list(gameId).some(({ state, expansionId }) => state === "ready" && (expansionId === null || inPlay.includes(expansionId)));
   const fromLaptop = connectionIsFrom(laptopAddresses);
   const routes = [
     ...memberRoutes(members, fromLaptop),
     ...libraryRoutes(library, { removed: rulebooks.sweep, inPick: pick.shortlisted }),
-    ...rulebookRoutes(rulebooks, hasGame, pdfMaxBytes),
+    ...rulebookRoutes(rulebooks, { hasGame, hasExpansion: library.hasExpansion }, pdfMaxBytes),
     ...searchRoutes(openRuleSearch(rulebooks)),
-    ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable, fromLaptop, stopping: stopping.signal }),
+    ...chatRoutes(chats, { find: library.find, table: nowPlaying.get, readable: rulebooks.readable, fromLaptop, stopping: stopping.signal }),
     ...joinCodeRoutes({ name, interfaces, fromLaptop }),
     ...nowPlayingRoutes(nowPlaying),
     ...pickRoutes(pick),

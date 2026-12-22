@@ -27,7 +27,7 @@ type Props = {
 };
 
 /** What went wrong, in words. A sign-in that ended is asked for over the screen instead. */
-const trouble = (status: number | undefined) => (status === undefined ? CANT_REACH : status === 409 ? "That Game has no Rulebook to read yet." : "The laptop didn't take that. Try again.");
+const trouble = (status: number | undefined) => (status === undefined ? CANT_REACH : status === 409 ? "There's no Rulebook to read for what's in play yet." : "The laptop didn't take that. Try again.");
 
 export function Composer({ gameId, placeholder, send, chip, gameName, other, askThere, follows, expansions }: Props) {
   const { lost } = useLaptop();

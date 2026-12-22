@@ -39,7 +39,9 @@ async function isPdf(path: string) {
   return buffer.subarray(0, bytesRead).includes("%PDF-");
 }
 
-export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => boolean, maxBytes = PDF_MAX_BYTES): Route[] {
+type Library = { hasGame: (id: number) => boolean; hasExpansion: (gameId: number, id: number) => boolean };
+
+export function rulebookRoutes(rulebooks: Rulebooks, { hasGame, hasExpansion }: Library, maxBytes = PDF_MAX_BYTES): Route[] {
   const gone = () => turnedAway(404, { problem: "game-gone" });
 
   /** Takes the PDF being sent, under the name it came with, and hands it to `taken`. */
@@ -71,13 +73,13 @@ export function rulebookRoutes(rulebooks: Rulebooks, hasGame: (id: number) => bo
         const replaces = asked(req).has("replaces") ? Number(asked(req).get("replaces")) : undefined;
         // 0 says the Game's own; left out, a newer copy stays whose the old one was.
         const expansion = asked(req).has("expansion") ? Number(asked(req).get("expansion")) || null : undefined;
-        const lost = () => expansion && !rulebooks.hasExpansion(gameId, expansion);
+        const lost = () => expansion && !hasExpansion(gameId, expansion);
         if (lost()) return turnedAway(404, { problem: "expansion-gone" });
         return pdf(req, (path, fileName) => {
           // It may have been removed while the PDF was on its way.
           if (!hasGame(gameId)) return gone();
           if (lost()) return turnedAway(404, { problem: "expansion-gone" });
-          const document = rulebooks.add(gameId, fileName, path, me.member.name, kind, replaces, expansion);
+          const document = rulebooks.add(gameId, fileName, path, me.member.name, { kind, replaces, expansionId: expansion });
           return document ? { status: 201, body: { document } } : turnedAway(404, { problem: "document-gone" });
         });
       },
