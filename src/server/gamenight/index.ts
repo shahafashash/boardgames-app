@@ -34,6 +34,8 @@ export type Options = {
   watchEveryMs?: number;
   /** How long to wait for an Ollama we started. */
   ollamaWaitMs?: number;
+  /** The clock, as everywhere else in the app. */
+  now?: () => Date;
 };
 
 export function checkBuilt(appDir: string) {
@@ -79,6 +81,7 @@ export async function startGamenight({
   signal = new AbortController().signal,
   watchEveryMs = 3000,
   ollamaWaitMs = 30_000,
+  now = () => new Date(),
 }: Options) {
   // Looked for before listening: macOS would let us share the port with an app listening elsewhere on it.
   if (port !== 0 && ((await answers(port, "127.0.0.1")) || (await answers(port, "::1")))) throw await portTaken(port);
@@ -103,10 +106,10 @@ export async function startGamenight({
       serve = run("ollama", ["serve"], { ...env, OLLAMA_HOST: host, OLLAMA_NUM_PARALLEL: "1", OLLAMA_KEEP_ALIVE: "-1" });
       let gone: "missing" | "ended" | undefined;
       void serve.ended.then((how) => (gone = how));
-      const giveUp = Date.now() + ollamaWaitMs;
+      const giveUp = now().getTime() + ollamaWaitMs;
       while (!(await ollama.reachable())) {
         if (gone === "missing") throw new Stop("Ollama isn't on this laptop. Install it from https://ollama.com/download, then type gamenight again.");
-        if (gone === "ended" || Date.now() > giveUp) throw new Stop("Ollama didn't start. Open the Ollama app, then type gamenight again.");
+        if (gone === "ended" || now().getTime() > giveUp) throw new Stop("Ollama didn't start. Open the Ollama app, then type gamenight again.");
         await pause(100, undefined, { signal });
       }
     }
