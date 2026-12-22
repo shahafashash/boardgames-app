@@ -17,7 +17,7 @@ const STATUS: Record<Refusal, number> = {
   "not-yours": 403,
   "nothing-shortlisted": 409,
   "already-voted": 409,
-  "not-a-ballot": 409,
+  "not-a-vote": 409,
   "no-votes": 409,
 };
 

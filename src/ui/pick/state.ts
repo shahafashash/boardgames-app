@@ -18,7 +18,7 @@ const SAID: Record<PickProblem["problem"], string> = {
   "does-not-fit": "That Game doesn't fit this Pick.",
   "not-yours": "Only the Member who nominated it can take it back.",
   "nothing-shortlisted": "Nominate a Game first.",
-  "not-a-ballot": "That vote doesn't fit the shortlist. Try again.",
+  "not-a-vote": "That vote doesn't fit the shortlist. Try again.",
   "already-voted": "Your vote is already locked.",
   "no-votes": "Nobody has locked a vote yet.",
 };

@@ -29,18 +29,18 @@ export function whyNot(game: Game, wanted: DetailFilters): Why[] {
 }
 
 export type OnWheel = { id: number; name: string };
-/** How many Games a ballot names: the top three of a ranked Vote (or all of fewer), one otherwise. */
-export const ballotSize = (way: Way, candidates: number) => (way === "ranked" ? Math.min(3, candidates) : 1);
+/** How many Games a vote names: the top three of a ranked Vote (or all of fewer), one otherwise. */
+export const voteSize = (way: Way, candidates: number) => (way === "ranked" ? Math.min(3, candidates) : 1);
 
 /** `picks` are Game ids, the favourite first. */
-export type Ballot = { by: Member; picks: number[] };
+export type LockedVote = { by: Member; picks: number[] };
 
 /** Shown to every phone once the starter says so, and never before. */
 export type Results = {
   way: Exclude<Way, "wheel">;
   /** Points in a ranked Vote, votes in an unranked one. Most first. */
   rows: (OnWheel & { score: number })[];
-  ballots: Ballot[];
+  votes: LockedVote[];
   /** The Games level at the top, for the Wheel to decide between. Empty when one won. */
   tied: number[];
 };
@@ -90,5 +90,5 @@ export type EndedPick = { id: number; startedBy: string; startedAt: string; ende
 export type PickState = { open: OpenPick | null; last: EndedPick | null; games: number };
 
 export type PickProblem = {
-  problem: "pick-open" | "pick-gone" | "not-the-starter" | "pick-moved" | "shortlist-full" | "does-not-fit" | "not-yours" | "nothing-shortlisted" | "already-voted" | "not-a-ballot" | "no-votes";
+  problem: "pick-open" | "pick-gone" | "not-the-starter" | "pick-moved" | "shortlist-full" | "does-not-fit" | "not-yours" | "nothing-shortlisted" | "already-voted" | "not-a-vote" | "no-votes";
 };

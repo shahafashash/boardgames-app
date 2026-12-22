@@ -1,5 +1,5 @@
 "use client";
-// Step 6 of a Vote: a bar for each Game, and every ballot folded underneath.
+// Step 6 of a Vote: a bar for each Game, and every vote folded underneath.
 import { motion } from "motion/react";
 import { Dices, Swords } from "lucide-react";
 import type { Results } from "@/shared/pick";
@@ -10,17 +10,17 @@ import { tieLine } from "./state";
 const PLACES = ["1st", "2nd", "3rd"];
 
 export function ResultsStep({ results, frame, problem, main, hint }: { results: Results; frame: Omit<FrameProps, "at" | "children">; problem?: string; main?: React.ReactNode; hint?: string }) {
-  const { rows, ballots, tied } = results;
+  const { rows, votes, tied } = results;
   const top = rows[0]!.score;
   // The most one Game could have had.
-  const most = ballots.length * (results.way === "ranked" ? 3 : 1);
+  const most = votes.length * (results.way === "ranked" ? 3 : 1);
   const nameOf = new Map(rows.map((row) => [row.id, row.name]));
   const places = PLACES.slice(0, results.way === "ranked" ? Math.min(3, rows.length) : 1);
   const unit = results.way === "ranked" ? "points" : "votes";
 
   return (
     <PickFrame {...frame} at={5} problem={problem} main={main} hint={hint}>
-      <Heading sub={ballots.length === 1 ? "1 ballot, shown on every phone." : `All ${ballots.length} ballots, shown on every phone.`}>The results</Heading>
+      <Heading sub={votes.length === 1 ? "1 vote, shown on every phone." : `All ${votes.length} votes, shown on every phone.`}>The results</Heading>
       <ul aria-label="The results" className="space-y-3">
         {rows.map((row, i) => (
           <li key={row.id} aria-label={`${row.name}: ${row.score} ${row.score === 1 ? unit.slice(0, -1) : unit}`}>
@@ -41,7 +41,7 @@ export function ResultsStep({ results, frame, problem, main, hint }: { results: 
         </p>
       )}
       <details className="mt-5">
-        <summary className="flex min-h-11 cursor-pointer items-center font-sc text-[16px] text-gold">See every ballot</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-sc text-[16px] text-gold">See every vote</summary>
         <table className="mt-2 w-full font-sans text-[14px]">
           <thead>
             <tr className="text-left text-muted">
@@ -56,7 +56,7 @@ export function ResultsStep({ results, frame, problem, main, hint }: { results: 
             </tr>
           </thead>
           <tbody>
-            {ballots.map(({ by, picks }) => (
+            {votes.map(({ by, picks }) => (
               <tr key={by.id} className="border-t border-line align-top">
                 <th scope="row" className="py-2 pr-2 text-left font-bold">
                   {by.name}

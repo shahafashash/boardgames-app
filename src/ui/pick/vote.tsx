@@ -1,9 +1,9 @@
 "use client";
-// Step 5 of a Vote: a secret ballot, locked once. Phones hear only how many have locked.
+// Step 5 of a Vote: each vote secret and locked once. Phones hear only how many have locked.
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Eye, Lock } from "lucide-react";
-import { ballotSize, type OpenPick } from "@/shared/pick";
+import { voteSize, type OpenPick } from "@/shared/pick";
 import { Crest } from "../library/crest";
 import { statsLine } from "../library/games";
 import { useSignIn } from "../signed-in";
@@ -12,8 +12,8 @@ import { usePickSend } from "./state";
 
 const PLACES = ["1st", "2nd", "3rd"];
 
-/** This phone's own locked ballot. The laptop tells no phone what is on one, so it is kept here. */
-function ownBallot(key: string): number[] {
+/** This phone's own locked vote. The laptop tells no phone what is on one, so it is kept here. */
+function ownVote(key: string): number[] {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "[]");
   } catch {
@@ -24,13 +24,13 @@ function ownBallot(key: string): number[] {
 export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean; frame: Omit<FrameProps, "at" | "children"> }) {
   const { me } = useSignIn();
   const { send, problem, lost } = usePickSend();
-  const key = `pick-ballot:${open.id}:${me.member.id}`;
-  const [chosen, setChosen] = useState<number[]>(() => ownBallot(key));
+  const key = `pick-vote:${open.id}:${me.member.id}`;
+  const [chosen, setChosen] = useState<number[]>(() => ownVote(key));
   const [busy, setBusy] = useState(false);
 
   const ranked = open.way === "ranked";
   const games = open.shortlist.map((one) => one.game);
-  const size = ballotSize(open.way!, games.length);
+  const size = voteSize(open.way!, games.length);
   const locked = open.vote.mine;
   const full = chosen.length === size;
   const starter = open.starter.name;
@@ -44,7 +44,7 @@ export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean;
     try {
       localStorage.setItem(key, JSON.stringify(chosen));
     } catch {
-      // A phone that keeps nothing just doesn't show the ballot again after a reload.
+      // A phone that keeps nothing just doesn't show the vote again after a reload.
     }
     if (!(await send("vote", { id: open.id, picks: chosen }))) setBusy(false);
   }
@@ -67,7 +67,7 @@ export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean;
   const left = size - chosen.length;
   const hint = locked
     ? mine
-      ? "Only you see this button. Nobody sees a ballot until then."
+      ? "Only you see this button. Nobody sees a vote until then."
       : `${starter} shows the results when ready.`
     : full
       ? "Once locked, it can't change."
@@ -95,7 +95,7 @@ export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean;
       hint={hint}
     >
       {locked ? (
-        <Heading sub={`Your ballot is sealed. Nobody sees it until ${mine ? "you show" : `${starter} shows`} the results.`}>Vote locked</Heading>
+        <Heading sub={`Your vote is sealed. Nobody sees it until ${mine ? "you show" : `${starter} shows`} the results.`}>Vote locked</Heading>
       ) : ranked ? (
         <Heading sub={size === 3 ? "Tap your favourite first, then your 2nd and 3rd. Tap again to take one out." : "Tap your favourite first and rank them all. Tap again to take one out."}>
           {size === 3 ? "Your top 3" : "Rank them"}
@@ -105,7 +105,7 @@ export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean;
       )}
 
       {locked ? (
-        <ol aria-label="Your ballot" className="space-y-2">
+        <ol aria-label="Your vote" className="space-y-2">
           {chosen.map((id, i) => (
             <li key={id} className="flex min-h-16 items-center gap-3 rounded-lg border border-line px-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-gold font-sc text-[20px] font-bold text-gold">
@@ -117,7 +117,7 @@ export function VoteStep({ open, mine, frame }: { open: OpenPick; mine: boolean;
           ))}
         </ol>
       ) : ranked ? (
-        <ul aria-label="Your ballot" className="space-y-2">
+        <ul aria-label="Your vote" className="space-y-2">
           {games.map((game) => {
             const at = chosen.indexOf(game.id);
             return (

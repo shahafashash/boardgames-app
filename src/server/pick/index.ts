@@ -2,7 +2,7 @@
 // laptop draws the Wheel's winner and puts it on the table once every phone has seen the spin, or
 // the Vote's winner as soon as the results are shown.
 //
-// `state(me)` is what the live topic "pick" says to one Member. No ballot is in it, their own
+// `state(me)` is what the live topic "pick" says to one Member. No vote is in it, their own
 // included, until the starter has shown the results.
 import { randomInt } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -10,11 +10,11 @@ import { combine } from "../../shared/expansions.ts";
 import { fit, find, NOTHING } from "../../shared/find.ts";
 import type { Member } from "../../shared/members.ts";
 import {
-  ballotSize,
+  voteSize,
   SHORTLIST_MAX,
   SPIN_MS,
   whyNot,
-  type Ballot,
+  type LockedVote,
   type EndedPick,
   type OnWheel,
   type OpenPick,
@@ -53,7 +53,7 @@ type Open = PickFilters & {
   nominations: { gameId: number; by: Member | null }[];
   spin: (Spin & { at: number }) | null;
   /** In the order they were locked. Leaves this module only as `results`. */
-  ballots: Ballot[];
+  votes: LockedVote[];
   results: Results | null;
 };
 
@@ -108,15 +108,15 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
 
   function count(open: Open): Results {
     const way = open.way as Results["way"];
-    // The favourite of a ranked ballot gets 3, the next 2, the next 1.
+    // The favourite of a ranked vote gets 3, the next 2, the next 1.
     const worth = (place: number) => (way === "ranked" ? 3 - place : 1);
     const score = (gameId: number) =>
-      open.ballots.reduce((sum, { picks }) => sum + (picks.includes(gameId) ? worth(picks.indexOf(gameId)) : 0), 0);
+      open.votes.reduce((sum, { picks }) => sum + (picks.includes(gameId) ? worth(picks.indexOf(gameId)) : 0), 0);
     const rows = nominated(open)
       .map((game) => ({ ...game, score: score(game.id) }))
       .sort((a, b) => b.score - a.score);
     const top = rows.filter((row) => row.score === rows[0]!.score).map((row) => row.id);
-    return { way, rows, ballots: open.ballots, tied: top.length > 1 ? top : [] };
+    return { way, rows, votes: open.votes, tied: top.length > 1 ? top : [] };
   }
 
   /** The spin is over. */
@@ -182,10 +182,10 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
     const games = library.list();
     const found = find(games, wanted(open), new Set());
     const offered = new Set(found.map((one) => one.game.id));
-    const { nominations, ballots, spin, startedAt: _, ...rest } = open;
+    const { nominations, votes, spin, startedAt: _, ...rest } = open;
     return {
       ...rest,
-      vote: { locked: ballots.length, mine: ballots.some(({ by }) => by.id === me.id) },
+      vote: { locked: votes.length, mine: votes.some(({ by }) => by.id === me.id) },
       fitting: found,
       leftOut: games.filter((game) => !offered.has(game.id)).map((game) => ({ name: game.name, why: whyNot(game, wanted(open)) })),
       // A Game that changed since it was nominated stays, fitting or not.
@@ -207,7 +207,7 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
       const stored = read();
       if (stored.open) return "pick-open";
       const id = stored.count + 1;
-      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, modes: [], step: "filters", way: null, nominations: [], spin: null, ballots: [], results: null };
+      const open: Open = { id, starter, startedAt: now().getTime(), players, time: null, modes: [], step: "filters", way: null, nominations: [], spin: null, votes: [], results: null };
       write({ ...stored, count: id, open });
       return null;
     },
@@ -253,20 +253,20 @@ export function openPick(db: DatabaseSync, now: () => Date, { library, nowPlayin
         open.step = way === "wheel" ? "wheel" : "vote";
       }),
 
-    /** One ballot each, and it stays as it is. */
+    /** One vote each, and it stays as it is. */
     vote: (id: number, by: Member, picks: number[]) =>
       move(id, { at: "vote" }, (open) => {
-        if (open.ballots.some((one) => one.by.id === by.id)) return "already-voted";
+        if (open.votes.some((one) => one.by.id === by.id)) return "already-voted";
         const listed = new Set(open.nominations.map((one) => one.gameId));
-        const size = ballotSize(open.way!, listed.size);
-        if (picks.length !== size || new Set(picks).size !== size || !picks.every((gameId) => listed.has(gameId))) return "not-a-ballot";
-        open.ballots.push({ by, picks });
+        const size = voteSize(open.way!, listed.size);
+        if (picks.length !== size || new Set(picks).size !== size || !picks.every((gameId) => listed.has(gameId))) return "not-a-vote";
+        open.votes.push({ by, picks });
       }),
 
-    /** The starter's word: every ballot is shown, and one winner goes straight on the table. */
+    /** The starter's word: every vote is shown, and one winner goes straight on the table. */
     reveal: (id: number, as: Member) =>
       move(id, { as, at: "vote" }, (open, stored) => {
-        if (!open.ballots.length) return "no-votes";
+        if (!open.votes.length) return "no-votes";
         open.results = count(open);
         const { rows, tied } = open.results;
         if (tied.length) open.step = "results";
