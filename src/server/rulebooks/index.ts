@@ -95,9 +95,18 @@ const named = (fileName: string) => fileName.replace(/\.pdf$/i, "").replaceAll("
  * `ready` is told whenever a document's Rules are saved. `yieldTo`: while it says true, no reading goes on,
  * so that a Question is answered with the laptop's memory to itself; `watch` is told when that may have changed.
  */
-type Options = { dataDir: string; docling: string[]; ready?: () => void; yieldTo?: { busy: () => boolean; watch: (heard: () => void) => void } };
+type Options = {
+  dataDir: string;
+  docling: string[];
+  /** Whether this is an Expansion of the Game; the library knows. */
+  hasExpansion: (gameId: number, id: number) => boolean;
+  ready?: () => void; yieldTo?: { busy: () => boolean; watch: (heard: () => void) => void };
+};
 
-export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling, ready, yieldTo }: Options) {
+/** What may be said of a new document. Left out, a newer copy takes it from the old one. */
+type Added = { kind?: DocumentKind; replaces?: number; expansionId?: number | null };
+
+export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docling, hasExpansion, ready, yieldTo }: Options) {
   // Made with the first upload.
   const folder = join(dataDir, "documents");
   const files = () => (existsSync(folder) ? readdirSync(folder) : []);
@@ -339,13 +348,16 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
     if (!now) next();
   });
 
-  const hasExpansion = (gameId: number, id: number) => db.prepare("SELECT 1 FROM expansions WHERE id = ? AND game_id = ?").get(id, gameId) !== undefined;
-
   return {
     list,
     sweep,
-    /** Whether this is an Expansion of the Game. */
-    hasExpansion,
+    /** Whether a Question with these Expansions in play has a document to be answered from. */
+    readable: (gameId: number, inPlay: number[]) =>
+      db.prepare(`SELECT 1 FROM documents WHERE game_id = ? AND state = 'ready' AND ${IN_PLAY}`).get(gameId, ...bound(inPlay)) !== undefined,
+
+    /** Whether a document searched with these Expansions in play was read, or still may be. */
+    hasOne: (gameId: number, inPlay: number[]) =>
+      db.prepare(`SELECT 1 FROM documents WHERE game_id = ? AND state != 'failed' AND ${IN_PLAY}`).get(gameId, ...bound(inPlay)) !== undefined,
 
     /** The ids of the Games with a document that was read, or still may be. */
     gamesWithOne: () => (db.prepare("SELECT DISTINCT game_id FROM documents WHERE state != 'failed' ORDER BY game_id").all() as Row[]).map((row) => Number(row.game_id)),
@@ -360,7 +372,7 @@ export function openRulebooks(db: DatabaseSync, now: () => Date, { dataDir, docl
      * Takes an uploaded PDF as a Game's document and queues it. A failed one of the same name makes
      * way. Replacing one with Rules leaves it readable until this one is read; null if it isn't there.
      */
-    add(gameId: number, fileName: string, uploaded: string, by: string, kind?: DocumentKind, replaces?: number, expansionId?: number | null): RulebookDocument | null {
+    add(gameId: number, fileName: string, uploaded: string, by: string, { kind, replaces, expansionId }: Added = {}): RulebookDocument | null {
       const old = replaces === undefined ? undefined : find(replaces);
       if (replaces !== undefined && old?.game_id !== gameId) return null;
       db.prepare("DELETE FROM documents WHERE game_id = ? AND file_name = ? AND state = 'failed'").run(gameId, fileName);

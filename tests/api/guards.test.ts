@@ -199,7 +199,14 @@ describe("asked to be shown, with the model marking it not answerable", () => {
     ["show me a burrow ?!", "A burrow"],
     ["draw the order of a turn", "The order of a turn"],
     ["sketch a burrow like this", "A burrow like this"],
-    ["for the diagram, show me a burrow", "See the Rule"],
+    ["Can I see a flow chart?", "See the Rule"],
+    ["Could you make me a diagram of digging?", "See the Rule"],
+    ["So, show me a burrow", "A burrow"],
+    ["What is exhaust?", "Exhaust"],
+    ["What's a burrow?", "A burrow"],
+    ["what’s an outcast", "An outcast"],
+    ["Explain ambush", "Ambush"],
+    ["Please explain the hollow tokens to me.", "The hollow tokens"],
     [`show me ${"a".repeat(60)}`, `A${"a".repeat(59)}`],
     [`show me ${"a".repeat(61)}`, "See the Rule"],
   ])("with no Caption written, “%s” is headed by what was asked about", async (text, caption) => {
@@ -221,7 +228,23 @@ describe("asked to be shown, with the model marking it not answerable", () => {
     expect((await hear({ ...unsettled, caption: "Exhausted cards", ...changes }, "what does exhaust mean")).answer).toMatchObject({ kind: "not-covered", caption: "" });
   });
 
-  test.each([tie, "Sam asks what does exhaust mean for a tie?"])("a Question that asks for a ruling is still declined (“%s”)", async (text) => {
+  test.each([
+    tie,
+    "Sam asks what does exhaust mean for a tie?",
+    "Can I keep a card after a drawing?",
+    "Does the chart let me move twice?",
+    "Show me whether I can move after a battle",
+    "Can you show me if a tie counts?",
+    "Show me how many cards I keep",
+    "A drawing lets me keep a card?",
+    "What is the maximum hand size?",
+    "What's the penalty?",
+    "What is a hand limit?",
+    "What is next?",
+    "What is in my hand worth?",
+    "Explain how ties work",
+    "Explain whether I can dig",
+  ])("a Question that asks for a ruling is still declined (“%s”)", async (text) => {
     const { hear } = await table();
     expect((await hear({ ...unsettled, coverage: "full", caption: "Ties" }, text)).answer).toMatchObject({ kind: "not-covered", caption: "" });
   });

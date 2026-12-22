@@ -7,7 +7,7 @@ export type NowPlaying = {
   inPlay: number[];
   /** When the Game was put on the table, as an ISO time. */
   since: string;
-  /** False when it has no Rulebook, or only ones that couldn't be read. */
+  /** False when it has no Rulebook for what is in play, or only ones that couldn't be read. */
   hasRulebook: boolean;
 };
 

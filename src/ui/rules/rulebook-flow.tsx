@@ -57,7 +57,7 @@ export function RulebookFlow({ game }: { game: Game }) {
     for (const file of chosen) {
       try {
         const replaces = Number(query.get("replace")) || undefined;
-        const answer = await sendPdf(game.id, file, kindOf(file), replaces, replaces ? undefined : whoseOf(file));
+        const answer = await sendPdf(game.id, file, kindOf(file), { replaces, expansionId: replaces ? undefined : whoseOf(file) });
         if (answer.document) {
           setSent((ids) => [...ids, answer.document!.id]);
           setChosen((files) => files.filter((one) => one !== file));

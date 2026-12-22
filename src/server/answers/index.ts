@@ -1,7 +1,7 @@
 // Answering one Question: find the Rules, ask the model for JSON of a fixed shape, and let the guards
 // check what it wrote. No tools and no second guess: a fixed pipeline.
 import { BODIES, COVERAGES, SKETCH_KINDS, headline, type Answer, type Unfinished } from "../../shared/chats.ts";
-import { checkAnswer, clean, findQuote } from "../guards/index.ts";
+import { checkAnswer, clean, DECLINE, findQuote } from "../guards/index.ts";
 import type { openOllama } from "../model/index.ts";
 import type { ModelRule, openModelSearch } from "../search/model-search.ts";
 import { pointsBack, shows } from "../sketches/kinds.ts";
@@ -69,7 +69,7 @@ When the answer is "Depends", give one entry in "cases" for each case, and say i
 Such a request is answered when the Rules describe the thing, though no sentence "settles" it: answerable=true, verdict "", coverage "full". It is not answered when they don't describe it.
 
 "coverage": "full" when the Rules answer all of it, even when the answer is a condition, an exception or "it depends on". "part" when they answer some of it: say what they cover, citing it, and what they don't. "gap" when they say nothing on it. "outside" when it isn't about the rules at all.
-If the Rules do not answer the Question (all but "full"): set answerable=false, begin "answer" with "The Rulebook doesn't cover this." and cite the closest Rules. Never invent or guess a rule. Then:
+If the Rules do not answer the Question (all but "full"): set answerable=false, begin "answer" with "${DECLINE}" and cite the closest Rules. Never invent or guess a rule. Then:
 - If the Question is outside the rules (strategy, how long a game takes, packing it away) or only partly covered, put a short helpful suggestion from general knowledge in "suggestion". It is shown under "Not from the Rulebook", so say it may be wrong when unsure.
 - If it is a gap in the rules themselves, do NOT state a ruling, not even as a suggestion: "suggestion" is "": the app itself tells the table to agree on one.
 "suggestion" is "" when the Rules answer the Question.
