@@ -15,7 +15,7 @@ The source text of a **Game**'s rules, supplied by the group as one or more docu
 _Avoid_: Manual, rules PDF
 
 **Expansion**:
-A **Game** that extends a base **Game** in the **Library**, with its own **Rulebook**; it can change what the base supports, such as its player count, or add **Modes**.
+A **Game** that extends a base **Game** in the **Library**; documents of the base **Game**'s **Rulebook** can be marked as its own, and a **Question** draws on them only while it is in play. It can change what the base supports, such as its player count, or add **Modes**.
 _Avoid_: Add-on, DLC, module
 
 **Mode**:

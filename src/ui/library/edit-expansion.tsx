@@ -11,6 +11,7 @@ import { Flow, StepHeading } from "../flow";
 import { bigButton, Empty } from "../kit";
 import { EmptyShelf } from "../plates";
 import { useSignIn } from "../signed-in";
+import { useDocuments } from "../rules/documents";
 import { BackHeader } from "./back-header";
 import { draftOfChanges, readChanges } from "./expansion-draft";
 import { ExpansionFields } from "./expansion-fields";
@@ -76,6 +77,10 @@ function Edit({ game, expansion }: { game: Game; expansion: Expansion }) {
   }
 
   const says = saysLine(seen);
+  const documents = (useDocuments(game.id) ?? []).filter((document) => document.expansionId === seen.id).map((document) => document.name);
+  const stays = documents.length
+    ? `${documents.length === 1 ? "This document stays" : "These documents stay"}, as ${game.name}'s own: ${documents.join(", ")}`
+    : undefined;
   return (
     <Flow title="Edit details" steps={["Details"]} at={0} closeLabel="Close without saving" onClose={back} next="Save" onNext={save} busy={busy} problem={problem}>
       <StepHeading sub={`An Expansion of ${game.name}. Everyone sees the change.`}>{seen.name}</StepHeading>
@@ -94,7 +99,7 @@ function Edit({ game, expansion }: { game: Game; expansion: Expansion }) {
         {/* Keyed by version: the newest one someone else saved starts with its own rows open. */}
         <ExpansionFields key={seen.version} game={game} draft={draft} onChange={setDraft} />
         <div className="pt-6">
-          <RemoveFromLibrary name={seen.name} path="/api/expansions/remove" id={seen.id} goesWith={says ? [`What it changes: ${says}`] : []} onRemoved={back} />
+          <RemoveFromLibrary name={seen.name} path="/api/expansions/remove" id={seen.id} goesWith={says ? [`What it changes: ${says}`] : []} stays={stays} onRemoved={back} />
         </div>
       </div>
     </Flow>

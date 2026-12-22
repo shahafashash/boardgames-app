@@ -1,5 +1,6 @@
 // The model's search: which Rules a Question is answered from. Keyword and embedding search give about
-// twenty candidates, Rules linked to them join, and the reranker picks. Only the Game's own Rules.
+// twenty candidates, Rules linked to them join, and the reranker picks. Only the Game's own Rules
+// and those of the Expansions in play.
 import type { FoundRule } from "../../shared/chats.ts";
 import { sought } from "../../shared/words.ts";
 import type { openRulebooks } from "../rulebooks/index.ts";
@@ -59,9 +60,9 @@ const order = (scores: number[]) => scores.map((_, at) => at).sort((a, b) => sco
 export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
   const at = { ...LIMITS, ...limits };
 
-  /** Every Rule of a Game's readable documents, as it is searched. */
-  const rulesOf = (gameId: number) =>
-    rulebooks.searchable(gameId).flatMap((book) =>
+  /** Every Rule of a Game's readable documents, as it is searched; of the Expansions in play only, when named. */
+  const rulesOf = (gameId: number, inPlay?: number[]) =>
+    rulebooks.searchable(gameId, inPlay).flatMap((book) =>
       book.rules.map((rule) => {
         const label = [...rule.path.map((h) => h.title), [rule.number, rule.title].filter(Boolean).join(" ")].join(" › ");
         const body = [rule.text, ...rule.subs.map((sub) => `${sub.mark} ${sub.text}`)].filter(Boolean).join("\n");
@@ -89,8 +90,8 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
     },
 
     /** The Rules to answer from, best first; none when the Game has nothing readable. */
-    async find(gameId: number, question: string, signal: AbortSignal): Promise<ModelRule[]> {
-      const all = rulesOf(gameId);
+    async find(gameId: number, inPlay: number[], question: string, signal: AbortSignal): Promise<ModelRule[]> {
+      const all = rulesOf(gameId, inPlay);
       if (!all.length) return [];
       const made = await vectorsOf(all, signal);
       const asked = await vectors.query(INSTRUCT + question, signal);
@@ -106,7 +107,7 @@ export function openModelSearch({ rulebooks, vectors, rerank, limits }: Parts) {
 
       const byId = new Map(all.map((rule) => [rule.id, rule]));
       const books = [...new Set(all.map((rule) => rule.book.id))].map((id) => all.filter((rule) => rule.book.id === id));
-      const links = rulebooks.links(gameId);
+      const links = rulebooks.links(gameId, inPlay);
       const along = alongWith(links);
       const linked = new Set(candidates.flatMap((rule) => along.get(rule.id) ?? []));
       for (const rules of books) {

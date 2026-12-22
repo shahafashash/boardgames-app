@@ -1,4 +1,6 @@
+import { mkdirSync } from "node:fs";
 import { lanterns, setUpList } from "../api/made-up-list.ts";
+import { heading, item, rulebook } from "../api/rulebook.ts";
 import { expect, test, type Page } from "./app.ts";
 
 async function join(page: Page, name: string) {
@@ -109,4 +111,97 @@ test("a Member ticks Expansions, says what one changes, and removes it", async (
   });
 
   expect(problems).toEqual([]);
+});
+
+/** Set SHOTS to a folder to keep a picture of each screen, in both looks. */
+async function shot(page: Page, name: string) {
+  const folder = process.env.SHOTS;
+  if (!folder) return;
+  mkdirSync(folder, { recursive: true });
+  await page.waitForTimeout(900);
+  for (const look of ["vellum", "candlelit"]) {
+    await page.evaluate((look) => (look === "candlelit" ? (document.documentElement.dataset.theme = "candlelit") : delete document.documentElement.dataset.theme), look);
+    await page.screenshot({ path: `${folder}/${name}-${page.viewportSize()!.width}-${look}.png`, fullPage: true });
+  }
+  await page.evaluate(() => delete document.documentElement.dataset.theme);
+}
+
+const law = [heading("1. The Burrow"), item("1.1 Digging. Dig once a turn, under your own burrows.")];
+const river = [heading("2. The River"), item("2.1 Dams. A dam stops a dig.")];
+
+test("a document is marked as an Expansion's, when added and later, and kept when it goes", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.goto("/");
+  const ids = await page.evaluate(async (pdf) => {
+    const post = (path: string, body: string, type = "application/json") => fetch(path, { method: "POST", headers: { "content-type": type }, body });
+    await post("/api/members", JSON.stringify({ name: "Maya", pin: "4711" }));
+    const { game } = await (await post("/api/games", JSON.stringify({ name: "Root", minPlayers: 2, maxPlayers: 4 }))).json();
+    await post(`/api/rulebooks?game=${game.id}&name=Law.pdf`, pdf, "application/pdf");
+    const { expansion } = await (await post("/api/expansions", JSON.stringify({ gameId: game.id, name: "The Riverfolk Expansion" }))).json();
+    return { game: game.id, expansion: expansion.id };
+  }, rulebook(law));
+  const settled = () => expect(page.getByRole("dialog").last().locator("> div")).toHaveCSS("transform", "none");
+
+  await test.step("adding it, the Member says whose it is", async () => {
+    await page.goto(`/library/${ids.game}/rulebook`);
+    await page.locator('input[type="file"]').setInputFiles({ name: "River.pdf", mimeType: "application/pdf", buffer: Buffer.from(rulebook(river)) });
+    await expect(page.getByLabel("River.pdf belongs to")).toHaveValue("");
+    await page.getByLabel("River.pdf belongs to").selectOption("The Riverfolk Expansion");
+    await shot(page, "add");
+    await page.getByRole("button", { name: "Read them" }).tap();
+    await page.getByRole("button", { name: "Done" }).tap();
+    await page.getByRole("tab", { name: "About" }).tap();
+    await expect(page.getByLabel("River belongs to")).toHaveValue(String(ids.expansion));
+  });
+
+  await test.step("About changes it", async () => {
+    await page.getByLabel("Law belongs to").selectOption("The Riverfolk Expansion");
+    await expect(page.getByLabel("Law belongs to")).toHaveValue(String(ids.expansion));
+    await page.getByLabel("Law belongs to").selectOption("Base game");
+    await expect(page.getByLabel("Law belongs to")).toHaveValue("");
+    await shot(page, "about");
+  });
+
+  await test.step("removing the Expansion names its document, which stays", async () => {
+    await page.getByRole("link", { name: /The Riverfolk Expansion changes nothing/ }).tap();
+    await page.getByRole("button", { name: "Remove from the Library" }).tap();
+    await settled();
+    await expect(page.getByText("This document stays, as Root's own: River")).toBeVisible();
+    await shot(page, "remove");
+    await page.getByRole("button", { name: "Remove for everyone" }).tap();
+    await expect(page.getByRole("button", { name: "Remove River", exact: true })).toBeVisible();
+    await expect(page.getByLabel("River belongs to")).toHaveCount(0);
+  });
+
+  expect(problems).toEqual([]);
+});
+
+test.describe("on the laptop", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("the same screens at its width", async ({ page }) => {
+    await page.goto("/");
+    const game = await page.evaluate(async ([pdf, other]) => {
+      const post = (path: string, body: string, type = "application/json") => fetch(path, { method: "POST", headers: { "content-type": type }, body });
+      await post("/api/members", JSON.stringify({ name: "Maya", pin: "4711" }));
+      const { game } = await (await post("/api/games", JSON.stringify({ name: "Root", minPlayers: 2, maxPlayers: 4 }))).json();
+      const { expansion } = await (await post("/api/expansions", JSON.stringify({ gameId: game.id, name: "The Riverfolk Expansion" }))).json();
+      await post(`/api/rulebooks?game=${game.id}&name=Law.pdf`, pdf!, "application/pdf");
+      await post(`/api/rulebooks?game=${game.id}&name=River.pdf&expansion=${expansion.id}`, other!, "application/pdf");
+      return { id: game.id, expansion: expansion.id };
+    }, [rulebook(law), rulebook(river)]);
+    await page.goto(`/library/${game.id}?tab=about`);
+    await expect(page.getByLabel("River belongs to")).toHaveValue(String(game.expansion));
+    await shot(page, "about");
+    await page.goto(`/library/${game.id}/expansions/${game.expansion}`);
+    // WebKit sometimes reports the page itself at the button's point though a hit test finds the button: press it from the keyboard.
+    await page.getByRole("button", { name: "Remove from the Library" }).press("Enter");
+    await expect(page.getByText("This document stays, as Root's own: River")).toBeVisible();
+    await shot(page, "remove");
+    await page.goto(`/library/${game.id}/rulebook`);
+    await page.locator('input[type="file"]').setInputFiles({ name: "More.pdf", mimeType: "application/pdf", buffer: Buffer.from(rulebook(river)) });
+    await expect(page.getByLabel("More.pdf belongs to")).toBeVisible();
+    await shot(page, "add");
+  });
 });

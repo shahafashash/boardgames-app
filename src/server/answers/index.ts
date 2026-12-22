@@ -80,7 +80,7 @@ If the Rules do not answer the Question (all but "full"): set answerable=false, 
 export type Earlier = { question: string; answer: Answer; found: number[] };
 
 /** `history` is what the Question follows up on, the oldest first; nothing for a Question of its own. */
-export type About = { gameId: number; game: string; expansions: string[]; text: string; history?: Earlier[] };
+export type About = { gameId: number; game: string; expansions: { id: number; name: string }[]; text: string; history?: Earlier[] };
 
 /** How much of an earlier answer the model is shown. */
 const EARLIER_CHARS = 400;
@@ -97,7 +97,7 @@ function prompt({ game, expansions, text }: About, history: Earlier[], rules: Mo
   const general = (rule: ModelRule) =>
     rule.changes.filter((one) => number(one.id)).map((one) => `\nChanges the general Rule [${number(one.id)}] for this faction or character.`).join("");
   const numbered = rules.map((rule, i) => `[${i + 1}] ${rule.book.name}: ${rule.text}${general(rule)}${errata(rule)}`).join("\n\n");
-  const inPlay = expansions.length ? ` with ${expansions.join(", ")}` : "";
+  const inPlay = expansions.length ? ` with ${expansions.map((one) => one.name).join(", ")}` : "";
   const before = history.map((one) => `Earlier Question: ${one.question}\n${said(one)}`).join("\n\n");
   const now = replying(history) ? `The Member's reply: ${text}` : history.length ? `Follow-up Question: ${text}` : `Question: ${text}`;
   return `Game: ${game}${inPlay}\n\nRules:\n${numbered}\n\n${before ? `${before}\n\n` : ""}${now}`;
@@ -128,15 +128,16 @@ export function openAnswers({ search, ollama, verdictLast = false }: Parts) {
         let history = about.history ?? [];
         const last = history.at(-1);
         let rules: ModelRule[] | undefined;
+        const find = (text: string) => search.find(about.gameId, about.expansions.map((one) => one.id), text, signal);
         // A follow-up is searched for along with the Question before it, but only if it is about the same
         // Rules as that answer: a Question on its own is tried first, and a reply to a question back has no Rules of its own.
         // "Draw that" says nothing by itself, so it is never read alone.
         if (last && !replying(history) && !pointsBack(about.text)) {
-          rules = await search.find(about.gameId, about.text, signal);
+          rules = await find(about.text);
           if (!rules.some((rule) => last.found.includes(rule.id))) history = [];
         }
-        if (history.length) rules = await search.find(about.gameId, `${last!.question} ${about.text}`, signal);
-        rules ??= await search.find(about.gameId, about.text, signal);
+        if (history.length) rules = await find(`${last!.question} ${about.text}`);
+        rules ??= await find(about.text);
         if (!rules.length) return { failed: true };
         watch.found(rules, history.length > 0);
 

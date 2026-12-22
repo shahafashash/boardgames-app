@@ -9,7 +9,7 @@ import { Flow, StepHeading } from "../flow";
 import { ClosedTome } from "../plates";
 import { useSignIn } from "../signed-in";
 import { call, CANT_REACH } from "../api";
-import { ErrataNote, guessKind, KindSelect, notAPdf, PROBLEM } from "./kinds";
+import { ErrataNote, ExpansionSelect, guessKind, KindSelect, notAPdf, PROBLEM } from "./kinds";
 import { OutlineCheckStep } from "./outline-check";
 import { notTaken, sendPdf, useDocuments } from "./documents";
 import { FileRow, PickPdf } from "./pick-pdf";
@@ -31,6 +31,10 @@ export function RulebookFlow({ game }: { game: Game }) {
   const [busy, setBusy] = useState(false);
   /** The kinds the Member set; the rest are guessed from the file's name. */
   const [kinds, setKinds] = useState(() => new Map<File, DocumentKind>());
+  /** The Expansion a file was marked as; the rest are the base game's. */
+  const [whose, setWhose] = useState(() => new Map<File, number | null>());
+  /** An Expansion since removed is no longer a choice. */
+  const whoseOf = (file: File) => game.expansions.find((one) => one.id === whose.get(file))?.id ?? null;
   /** A file the laptop turned away as no PDF. */
   const [refused, setRefused] = useState<File>();
   const replacing = documents.find((document) => document.id === Number(query.get("replace")));
@@ -52,7 +56,8 @@ export function RulebookFlow({ game }: { game: Game }) {
     setProblem(undefined);
     for (const file of chosen) {
       try {
-        const answer = await sendPdf(game.id, file, kindOf(file), Number(query.get("replace")) || undefined);
+        const replaces = Number(query.get("replace")) || undefined;
+        const answer = await sendPdf(game.id, file, kindOf(file), replaces, replaces ? undefined : whoseOf(file));
         if (answer.document) {
           setSent((ids) => [...ids, answer.document!.id]);
           setChosen((files) => files.filter((one) => one !== file));
@@ -191,7 +196,12 @@ export function RulebookFlow({ game }: { game: Game }) {
         ))}
         {chosen.map((file) => (
           <FileRow key={`${file.name}/${file.size}`} file={file} onTakeOut={() => takeOut(file)}>
-            <KindSelect label={`${file.name} is marked`} value={kindOf(file)} onChange={(kind) => setKinds((set) => new Map(set).set(file, kind))} />
+            <div className="flex flex-wrap gap-2">
+              <KindSelect label={`${file.name} is marked`} value={kindOf(file)} onChange={(kind) => setKinds((set) => new Map(set).set(file, kind))} />
+              {game.expansions.length > 0 && (
+                <ExpansionSelect label={`${file.name} belongs to`} expansions={game.expansions} value={whoseOf(file)} onChange={(id) => setWhose((set) => new Map(set).set(file, id))} />
+              )}
+            </div>
           </FileRow>
         ))}
       </div>

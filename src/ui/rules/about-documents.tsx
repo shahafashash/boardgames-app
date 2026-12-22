@@ -3,34 +3,35 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, ScrollText } from "lucide-react";
+import type { Expansion } from "@/shared/expansions";
 import type { RulebookDocument } from "@/shared/rules";
 import { call, CANT_REACH } from "../api";
 import { Sheet } from "../sheet";
 import { useSignIn } from "../signed-in";
-import { KindSelect } from "./kinds";
+import { ExpansionSelect, KindSelect } from "./kinds";
 import { DocRow, Reading } from "./reading";
 
 const quiet = "flex h-11 items-center justify-center rounded-md border px-3 font-sc text-[15px]";
 
-export function Documents({ documents }: { documents: RulebookDocument[] }) {
+export function Documents({ documents, expansions }: { documents: RulebookDocument[]; expansions: Expansion[] }) {
   if (documents.length === 0) return null;
   return (
     <section>
       <h2 className="font-sc text-[19px] tracking-wide text-gold">Documents</h2>
       <div className="mt-2 space-y-2">
         {documents.map((document) => (
-          <Document key={document.id} document={document} />
+          <Document key={document.id} document={document} expansions={expansions} />
         ))}
       </div>
     </section>
   );
 }
 
-function Document({ document }: { document: RulebookDocument }) {
+function Document({ document, expansions }: { document: RulebookDocument; expansions: Expansion[] }) {
   const { say } = useSignIn();
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const { id, name, kind, gameId, state } = document;
+  const { id, name, kind, expansionId, gameId, state } = document;
 
   /** Whether the laptop did it. */
   async function change(path: string, body: object) {
@@ -52,6 +53,12 @@ function Document({ document }: { document: RulebookDocument }) {
         <span className="mr-auto">
           <KindSelect label={`${name} is marked`} value={kind} onChange={(next) => void change("/api/rulebooks/kind", { id, kind: next })} />
         </span>
+        {expansions.length > 0 && (
+          // Its own line, so a long name has room.
+          <span className="order-first w-full">
+            <ExpansionSelect label={`${name} belongs to`} expansions={expansions} value={expansionId} onChange={(next) => void change("/api/rulebooks/expansion", { id, expansionId: next })} />
+          </span>
+        )}
         <Link href={`/library/${gameId}/rulebook?replace=${id}`} aria-label={`Replace ${name}`} className={`${quiet} border-line`}>
           Replace
         </Link>

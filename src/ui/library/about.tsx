@@ -98,7 +98,7 @@ export function About({ game }: { game: Game }) {
     <div className="space-y-6">
       <StatBlock game={game} />
       {game.expansions.length > 0 && <Expansions game={game} />}
-      <Documents documents={documents} />
+      <Documents documents={documents} expansions={game.expansions} />
       <section>
         <h2 className="font-sc text-[19px] tracking-wide text-gold">Change {game.name}</h2>
         <ul className="mt-2 grid gap-2 lg:grid-cols-3">
